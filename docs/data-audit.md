@@ -1,0 +1,29 @@
+# Data audit
+
+Sample: 7 digital PDFs published on the CMF website. All have a text layer, so no OCR is needed for them.
+Scanned documents (`data/scanned/`) are audited separately.
+
+| File | Company type | Annual or interim | Individual or consolidated | Balance sheet page | Unit | Anything strange |
+|---|---|---|---|---|---|---|
+| landor_efc311224.pdf | Industrial (food) | Annual 31/12/2024 | Consolidated | 2 | TND, no decimals | Negatives in parentheses `(4 020 398)`; notes numbered `3.1`, `3.2` |
+| office_plast_efc311224.pdf | Industrial (plastics) | Annual 31/12/2024 | Consolidated | 2 | TND, no decimals | Line codes `AC01`… in the notes column; negatives with `-` |
+| poulina (1).pdf | Holding (group) | **Interim** 30/06/2025 | Individual (file name says nothing) | 2 | TND | **3 columns**: 30/06/2025, 30/06/2024, 31/12/2024; notes `1`, `2`, `3`… |
+| sah_efd311224.pdf | Industrial (hygiene products) | Annual 31/12/2024 | Individual | 2 | TND | Dates written `31.12.2024`; **net subtotal lines have no label**, only a note `II.1`; `-` means zero; 65 pages |
+| sfbt_efd311225.pdf | Industrial (beverages) | Annual 31/12/2025 | Individual | 2 | TND **with 3 decimals** (millimes) | Decimal comma `5 577 515,245`; also exists as a scan |
+| telnet_holding_efi300625 (1).pdf | Holding (technology) | **Interim** 30/06/2025 | Individual | 2 | TND with 3 decimals | Decimal **point** `90 176.200` but a **comma** in the same table (`14 680 107,717`); `- 937 119.928` (space after minus); subtotals `S/Total B1`; 3 columns; also exists as a scan |
+| tgh_rcac_efc_pro_forma_efc311224.pdf | Holding (telecom) | Annual 31/12/2024, **pro forma** | Consolidated | **4** (auditor's report first) | TND | **4 columns**: 2024, adjustment, 2024 pro forma, 2023; notes `II-1`, `II-1-2` |
+
+## Biggest differences
+
+1. **Number formats are not consistent, even inside one table.** Thousands separated by spaces; decimals with a comma *or* a point; negatives as `-x`, `- x` or `(x)`; `-` alone meaning zero. One badly parsed number changes a ratio, so the number parser needs its own tests.
+2. **The number and meaning of columns change.** Annual: 2 columns (N, N-1). Interim: 3 columns (June N, June N-1, December N-1). Pro forma: 4 columns, including an adjustment. The extractor must read the column headers and attach a date to every value, never assume "first column = current year".
+3. **Each company references its notes differently** (`AC01`, `3.1`, `II.1`, `II-1-2`, `B1`, `1`). Note references sit in the same area as the numbers and can be mistaken for values.
+4. **Labels change and are sometimes missing.** Some net totals have no label at all, so their meaning comes only from their position in the table.
+5. **The balance sheet is not always on page 2.** When the auditor's report comes first, it's on page 4. Page detection must search, not assume.
+
+## Scope questions this raises
+
+- Accept **interim** statements, or annual only?
+- Accept **pro forma** statements?
+- **Consolidated or individual**, when both exist for a group?
+- Banks, insurers and funds (BIAT, COMAR, Tunisie SICAV in the scans) use different statement formats. Out of scope for version 1?
