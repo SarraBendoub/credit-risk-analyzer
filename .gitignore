@@ -2,3 +2,6 @@ data/
 __pycache__/
 .venv/
 .env
+CLAUDE.md
+PROGRESS.md
+notes/

@@ -1,6 +1,21 @@
 # Architecture
 
-This document describes **how** the system is built. What it must do is in the [scope](scope.md).
+This document describes **how** the system is built. What it must do is in the [scope](scope.md); why each major choice was made is in the [decision records](decisions/).
+
+**Contents**
+
+1. [Overview](#1-overview): the components and their roles
+2. [Main scenario](#2-main-scenario-from-upload-to-review): what happens when an analyst uploads a document
+3. [Document pipeline](#3-document-pipeline): the processing steps
+4. [Background processing](#4-background-processing): jobs and document statuses
+5. [Data model](#5-data-model): what is stored
+6. [API](#6-api): how the interface talks to the system
+7. [AI agent](#7-ai-agent): questions on figures and notes
+8. [Quality](#8-quality-evaluation-and-monitoring): evaluation and monitoring
+9. [Delivery](#9-delivery): Docker, CI/CD, data versioning
+10. [Failure handling](#10-failure-handling)
+11. [Scaling](#11-scaling-not-built-by-design)
+12. [Key decisions](#12-key-decisions)
 
 ## 1. Overview
 
@@ -43,7 +58,35 @@ flowchart LR
 
 The interface only talks to the API. It is built with Streamlit to keep the effort on the ML parts, and it can be replaced (for example by React) without changing the API, pipeline or database.
 
-## 2. Document pipeline
+## 2. Main scenario: from upload to review
+
+```mermaid
+sequenceDiagram
+    actor Analyst
+    participant UI as Interface
+    participant API
+    participant Files as File storage
+    participant DB as Database
+    participant Worker
+    participant LLM
+
+    Analyst->>UI: Upload a PDF
+    UI->>API: POST /documents
+    API->>Files: Save the PDF
+    API->>DB: Create the document and a queued job
+    API-->>UI: "Received, processing"
+    Worker->>DB: Take the next queued job
+    Worker->>Files: Read the PDF
+    Worker->>Worker: Read pages, detect statements, parse numbers
+    Worker->>LLM: Which field is this unknown label?
+    LLM-->>Worker: Field name from the fixed list
+    Worker->>DB: Save values, check results, job status
+    UI->>API: GET /documents/{id} (status)
+    API-->>UI: "Awaiting review"
+    Analyst->>UI: Review, correct, validate
+```
+
+## 3. Document pipeline
 
 The worker runs these steps for each uploaded document. Each step saves its result, so a failure can be retried from that step.
 
@@ -75,21 +118,32 @@ flowchart TD
 
 **Key rule:** the LLM never produces a number. It only decides *which field a label means*. Numbers come from the document through code, which removes the main hallucination risk. See [decision 003](decisions/003-llm-maps-labels-code-reads-numbers.md).
 
-### Statement types are configuration
+**Statement types are configuration.** Each statement type (non-financial company today; bank and insurer later) is a configuration file listing its fields, the synonyms of each field, the accounting checks and the ratios. Adding a type means adding a file, not changing the pipeline ([decision 001](decisions/001-version-1-scope.md)).
 
-Each statement type (non-financial company today; bank and insurer later) is a configuration file listing its fields, the synonyms of each field, the accounting checks and the ratios. Adding a type means adding a file, not changing the pipeline ([decision 001](decisions/001-version-1-scope.md)).
-
-## 3. Background processing
+## 4. Background processing
 
 Reading a scanned document can take several minutes, so uploads do not wait for the pipeline:
 
-1. The API saves the file, creates a row in the `jobs` table and answers immediately.
-2. The worker checks the `jobs` table, takes the next job and runs the pipeline, updating the job's status at each step.
-3. The interface shows the status (`queued`, `processing: step 4/7`, `awaiting review`, `failed`).
+1. The API saves the file, creates a row in the `job` table and answers immediately.
+2. The worker takes the next queued job and runs the pipeline, updating the status at each step. Row locking ensures two workers never take the same job.
+3. The interface shows the status to the analyst.
 
 The job queue is a PostgreSQL table, not a separate message broker, to keep the number of components low. It can be replaced by a dedicated queue (Redis, RabbitMQ) if volume grows.
 
-## 4. Data model
+**Document statuses**
+
+```mermaid
+stateDiagram-v2
+    [*] --> Queued: upload
+    Queued --> Processing: worker takes the job
+    Processing --> AwaitingReview: pipeline steps 1-7 done
+    Processing --> Failed: unrecoverable error
+    Failed --> Queued: retry
+    AwaitingReview --> Validated: analyst validates
+    Validated --> Reported: report generated
+```
+
+## 5. Data model
 
 ```mermaid
 erDiagram
@@ -107,14 +161,16 @@ erDiagram
 |---|---|
 | `company` | Name, sector, statement type |
 | `document` | Company, file path, file hash, fiscal year, unit, warnings, status |
-| `page` | Page number, digital or scanned, detected statement type |
+| `page` | Page number, digital or scanned, detected statement type, raw tables |
 | `extracted_value` | Field, period, column type, value, raw text, page, position, source (rule or LLM), check status |
 | `correction` | Old value, new value, reason, time |
 | `ratio` | Ratio name, period, value, formula version |
 | `note_chunk` | Text, page, embedding vector |
 | `job` / `step_run` | Pipeline status, duration of each step, errors (used by monitoring) |
 
-## 5. API
+## 6. API
+
+A REST API. Request and response formats are validated with Pydantic.
 
 | Method and path | Purpose |
 |---|---|
@@ -129,7 +185,7 @@ erDiagram
 | `POST /agent/ask` | Ask the agent a question about a document or company |
 | `GET /metrics` | Monitoring data |
 
-## 6. AI agent
+## 7. AI agent
 
 The agent is the local LLM plus a small set of tools it can call. It is built with **LangGraph**, because the agent loops between reasoning and tool calls until it can answer, which a linear chain does not model. **LangChain** components provide the connections to Ollama and to pgvector.
 
@@ -145,28 +201,31 @@ flowchart LR
 |---|---|
 | `get_values` | Validated figures for a company and period |
 | `get_ratios` | Calculated ratios and their change between periods |
-| `search_notes` | The most relevant note passages (vector search in pgvector), with page numbers |
+| `search_notes` | The most relevant note passages (vector search in pgvector), with page numbers. This is the retrieval (RAG) part of the agent. |
 
-The agent only answers from tool results and cites the page of every fact it uses from the notes. Every agent run is traced in MLflow.
+The agent only answers from tool results and cites the page of every fact it uses from the notes. It never calculates figures itself. Every agent run is traced in MLflow.
 
-## 7. Quality: evaluation and monitoring
+## 8. Quality: evaluation and monitoring
 
 | | Evaluation (before release) | Monitoring (during use) |
 |---|---|---|
 | Question | How good is the system? | Is it still working well? |
 | Data | Test set of hand-checked documents | Real documents processed |
-| Measures | Field accuracy (digital vs scanned), statement detection accuracy | Correction rate, failed checks, step durations, LLM errors |
-| Where | Evaluation script → MLflow | `job`, `step_run`, `correction` tables → monitoring page |
+| Measures | Field accuracy (digital vs scanned, dictionary vs LLM mappings), statement detection accuracy | Analyst correction rate, failed checks, step durations, LLM errors |
+| Tools | Evaluation script, results and settings tracked in MLflow | `job`, `step_run` and `correction` tables shown on the monitoring page |
 
-## 8. Delivery
+Documents that monitoring reveals as problematic are added to the test set, so evaluation keeps covering real failures.
+
+## 9. Delivery
 
 | Need | Tool |
 |---|---|
 | One-command start | Docker Compose: interface, API, worker, PostgreSQL, MLflow. Ollama runs on the host to use the GPU directly. |
-| Automatic tests | GitHub Actions: code style and unit tests on every push. The LLM-based evaluation runs locally, because the CI machines have no GPU. |
+| Automatic tests (CI) | GitHub Actions: code style and unit tests on every push. The LLM-based evaluation runs locally, because the CI machines have no GPU. |
+| Automatic packaging (CD) | GitHub Actions: on every merge into `main`, build the Docker images of the API, worker and interface and publish them to GitHub Container Registry, tagged with the commit. Anyone can run the latest version without building it. |
 | Data versioning | DVC for the test set and sample documents |
 
-## 9. Failure handling
+## 10. Failure handling
 
 | Failure | Behavior |
 |---|---|
@@ -176,7 +235,7 @@ The agent only answers from tool results and cites the page of every fact it use
 | A check fails | The values involved are flagged; validation stays possible after review |
 | The worker stops during a job | The job returns to the queue and restarts from the last completed step |
 
-## 10. Scaling (not built, by design)
+## 11. Scaling (not built, by design)
 
 Version 1 runs on one machine. With more volume:
 
@@ -185,3 +244,14 @@ Version 1 runs on one machine. With more volume:
 - move files to object storage (S3 or MinIO).
 
 None of these require changes to the pipeline steps.
+
+## 12. Key decisions
+
+| Decision | Summary |
+|---|---|
+| [001 – Version 1 scope](decisions/001-version-1-scope.md) | Annual, individual statements of non-financial companies; pro forma labeled; statement types as configuration |
+| [002 – PostgreSQL with pgvector](decisions/002-postgresql-with-pgvector.md) | One database for structured data, vector search and the job queue |
+| [003 – The LLM maps labels; code reads numbers](decisions/003-llm-maps-labels-code-reads-numbers.md) | Hallucinated figures are impossible by design |
+| Streamlit interface | Effort stays on the ML parts; replaceable because it only talks to the API |
+| LangGraph agent | The agent loops between reasoning and tools |
+| MLflow for tracking and tracing | One local tool for experiments and LLM traces; no document leaves the machine |
