@@ -47,6 +47,7 @@ These describe **what** the system must guarantee. The tools that provide them a
 | Persistent storage | Companies, figures, validations and searchable notes are saved |
 | One-command deployment | The whole application starts with a single command |
 | Continuous integration | Tests and checks run automatically on every change |
+| Continuous delivery | Every version merged into the main branch is packaged automatically, ready to run |
 | Data versioning | The test set and sample documents are versioned, so results can be reproduced |
 | Monitoring | A page showing, per document and over time: processing time, analyst correction rate, failed checks, LLM errors and response times |
 
