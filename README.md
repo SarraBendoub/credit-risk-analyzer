@@ -24,3 +24,7 @@ On Linux or macOS, activate with `source .venv/bin/activate`.
 pytest          # run the tests
 ruff check .    # check code style
 ```
+
+## Configuration
+
+Settings are read from environment variables starting with `CREDIT_RISK_`, or from a `.env` file. Copy `.env.example` to `.env` and change what you need. The defaults work for local development.
