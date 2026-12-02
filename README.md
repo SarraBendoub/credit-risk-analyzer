@@ -1,5 +1,7 @@
 # Credit Risk Analyzer
 
+[![CI](https://github.com/SarraBendoub/credit-risk-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/SarraBendoub/credit-risk-analyzer/actions/workflows/ci.yml)
+
 Extracts, checks and analyzes Tunisian company financial statements for credit risk analysts, using an LLM that runs locally.
 
 Project documents: [scope](docs/scope.md) · [architecture](docs/architecture.md) · [decisions](docs/decisions/) · [data audit](docs/data-audit.md)
