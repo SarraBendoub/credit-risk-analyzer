@@ -28,3 +28,19 @@ ruff check .    # check code style
 ## Configuration
 
 Settings are read from environment variables starting with `CREDIT_RISK_`, or from a `.env` file. Copy `.env.example` to `.env` and change what you need. The defaults work for local development.
+
+
+## Services
+
+PostgreSQL (with pgvector) and MLflow run in Docker. Start Docker Desktop, then:
+
+```powershell
+docker compose up -d     # start the services
+docker compose ps        # check they are running
+docker compose stop      # stop them
+```
+
+| Service | Address |
+|---|---|
+| PostgreSQL | `localhost:5433` (user, password and database: `credit_risk`) |
+| MLflow | http://localhost:5000 |
