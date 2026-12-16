@@ -21,9 +21,11 @@ On Linux or macOS, activate with `source .venv/bin/activate`.
 ## Checks
 
 ```powershell
-pytest          # run the tests
-ruff check .    # check code style
+python -m pytest   # run the tests
+ruff check .       # check code style
 ```
+
+The database tests need the services running (see below). On Windows, use `python -m pytest` rather than the `pytest` command: the `pytest.exe` launcher can make each test that uses a temporary folder about 30 seconds slower.
 
 ## Configuration
 
