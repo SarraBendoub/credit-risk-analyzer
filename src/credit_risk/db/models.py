@@ -50,11 +50,10 @@ class Page(Base):
     statement_type: Mapped[str | None] = mapped_column(String(30))
     raw_tables: Mapped[list | None] = mapped_column(JSONB)
 
+
 class ExtractedValue(Base):
     __tablename__ = "extracted_value"
-    __table_args__ = (
-        UniqueConstraint("document_id", "field", "period_end", "column_type"),
-    )
+    __table_args__ = (UniqueConstraint("document_id", "field", "period_end", "column_type"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     document_id: Mapped[int] = mapped_column(
@@ -96,6 +95,8 @@ class Ratio(Base):
     period_end: Mapped[date]
     value: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
     formula_version: Mapped[str] = mapped_column(String(20))
+
+
 class NoteChunk(Base):
     __tablename__ = "note_chunk"
 
@@ -132,4 +133,4 @@ class StepRun(Base):
     status: Mapped[str] = mapped_column(String(20))
     started_at: Mapped[datetime] = mapped_column(server_default=func.now())
     duration_seconds: Mapped[float | None]
-    error: Mapped[str | None]    
+    error: Mapped[str | None]
