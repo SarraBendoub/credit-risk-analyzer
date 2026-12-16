@@ -7,24 +7,22 @@ on:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
-    services:
-      db:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_USER: credit_risk
-          POSTGRES_PASSWORD: credit_risk
-          POSTGRES_DB: credit_risk
-        ports:
-          - 5433:5432
-        options: >-
-          --health-cmd "pg_isready -U credit_risk"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+    runs-on: ubuntu-24.04
     steps:
       - name: Get the code
         uses: actions/checkout@v4
+
+      # The runner already has PostgreSQL 16. Adding pgvector to it avoids
+      # downloading a database image from Docker Hub, which often refuses
+      # CI downloads (429 Too Many Requests).
+      - name: Start PostgreSQL with pgvector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16-pgvector
+          sudo sed -i "s/^port = .*/port = 5433/" /etc/postgresql/16/main/postgresql.conf
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -p 5433 -c "CREATE USER credit_risk WITH SUPERUSER PASSWORD 'credit_risk';"
+          sudo -u postgres createdb -p 5433 -O credit_risk credit_risk_test
 
       - name: Install Python
         uses: actions/setup-python@v5
@@ -36,9 +34,6 @@ jobs:
 
       - name: Check code style
         run: ruff check .
-
-      - name: Create the database tables
-        run: alembic upgrade head
 
       - name: Run tests
         run: pytest

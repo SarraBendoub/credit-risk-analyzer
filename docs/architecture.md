@@ -246,7 +246,7 @@ Documents that monitoring reveals as problematic are added to the test set, so e
 | A statement is not found | Document marked incomplete; the analyst sees which statement is missing |
 | The LLM is unavailable or returns invalid output | Retry, then leave the label unmapped and flag it for the analyst |
 | A check fails | The values involved are flagged; validation stays possible after review |
-| The worker stops during a job | The job returns to the queue and restarts from the last completed step |
+| The worker stops during a job | A job still running after 30 minutes returns to the queue and restarts from the last completed step; after 3 attempts it is marked failed |
 | Data loss (disk failure, accidental delete) | Daily database backup with `pg_dump`; PDFs kept in a separate volume |
 
 ## 12. Scaling (not built, by design)

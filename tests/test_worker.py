@@ -1,0 +1,153 @@
+"""Tests of the background worker: job claiming, step runs and resuming."""
+
+import uuid
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import delete, func, select, text
+
+from credit_risk.db.models import Document, Job, StepRun
+from credit_risk.db.session import SessionLocal
+from credit_risk.worker import MAX_ATTEMPTS, claim_next_job, requeue_stuck_jobs, run_job
+
+
+@pytest.fixture(autouse=True)
+def empty_queue():
+    """Start each test with no documents and no jobs in the test database."""
+    with SessionLocal() as session:
+        session.execute(delete(Document))
+        session.commit()
+
+
+def add_job(file_path: str) -> int:
+    """Create a document and its queued job, and return the job id."""
+    with SessionLocal() as session:
+        document = Document(file_path=file_path, file_hash=uuid.uuid4().hex)
+        session.add(document)
+        session.flush()
+        job = Job(document_id=document.id)
+        session.add(job)
+        session.commit()
+        return job.id
+
+
+def make_pdf(tmp_path) -> str:
+    """Write a small file that starts like a PDF and return its path."""
+    path = tmp_path / "report.pdf"
+    path.write_bytes(b"%PDF-1.7 test")
+    return path.as_posix()
+
+
+def test_no_queued_job_returns_none():
+    with SessionLocal() as session:
+        assert claim_next_job(session) is None
+
+
+def test_claimed_job_is_running():
+    job_id = add_job("missing.pdf")
+    with SessionLocal() as session:
+        job = claim_next_job(session)
+        assert job.id == job_id
+        assert job.status == "running"
+        assert job.attempts == 1
+        assert job.started_at is not None
+
+
+def test_two_workers_never_take_the_same_job():
+    first_id = add_job("first.pdf")
+    second_id = add_job("second.pdf")
+    with SessionLocal() as worker_a, SessionLocal() as worker_b:
+        # Worker A locks the first job and has not finished claiming it yet.
+        locked = worker_a.scalar(
+            select(Job).where(Job.id == first_id).with_for_update(skip_locked=True)
+        )
+        assert locked is not None
+        # Worker B must skip the locked job instead of waiting for it.
+        worker_b.execute(text("SET lock_timeout = '2s'"))
+        job = claim_next_job(worker_b)
+        assert job.id == second_id
+        worker_a.rollback()
+
+
+def test_successful_job_records_its_steps(tmp_path):
+    add_job(make_pdf(tmp_path))
+    with SessionLocal() as session:
+        job = claim_next_job(session)
+        run_job(session, job)
+        steps = session.scalars(select(StepRun).where(StepRun.job_id == job.id)).all()
+        document = session.get(Document, job.document_id)
+
+        assert job.status == "done"
+        assert job.finished_at is not None
+        assert document.status == "awaiting_review"
+        assert [(step.step, step.status) for step in steps] == [("check_file", "done")]
+        assert steps[0].duration_seconds is not None
+
+
+def test_failed_step_marks_the_job_failed():
+    add_job("does_not_exist.pdf")
+    with SessionLocal() as session:
+        job = claim_next_job(session)
+        run_job(session, job)
+        step = session.scalar(select(StepRun).where(StepRun.job_id == job.id))
+        document = session.get(Document, job.document_id)
+
+        assert job.status == "failed"
+        assert job.error.startswith("check_file:")
+        assert document.status == "failed"
+        assert step.status == "failed"
+        assert "File not found" in step.error
+
+
+def test_restarted_job_skips_the_steps_already_done():
+    # The file is missing, so check_file would fail if it ran again.
+    job_id = add_job("does_not_exist.pdf")
+    with SessionLocal() as session:
+        session.add(StepRun(job_id=job_id, step="check_file", status="done"))
+        session.commit()
+
+        job = claim_next_job(session)
+        run_job(session, job)
+        runs = session.scalars(select(StepRun).where(StepRun.job_id == job_id)).all()
+
+        assert job.status == "done"
+        assert len(runs) == 1
+
+
+def make_running(job_id: int, started_ago: timedelta, attempts: int = 1) -> None:
+    """Mark a job as running since some time ago, as a stopped worker would leave it."""
+    with SessionLocal() as session:
+        job = session.get(Job, job_id)
+        job.status = "running"
+        job.attempts = attempts
+        job.started_at = func.now() - started_ago
+        session.commit()
+
+
+def test_stuck_job_goes_back_to_the_queue():
+    job_id = add_job("report.pdf")
+    make_running(job_id, started_ago=timedelta(hours=1))
+    with SessionLocal() as session:
+        assert requeue_stuck_jobs(session) == 1
+        job = session.get(Job, job_id)
+        assert job.status == "queued"
+        assert session.get(Document, job.document_id).status == "queued"
+
+
+def test_recent_running_job_is_left_alone():
+    job_id = add_job("report.pdf")
+    make_running(job_id, started_ago=timedelta(minutes=1))
+    with SessionLocal() as session:
+        assert requeue_stuck_jobs(session) == 0
+        assert session.get(Job, job_id).status == "running"
+
+
+def test_stuck_job_without_attempts_left_fails():
+    job_id = add_job("report.pdf")
+    make_running(job_id, started_ago=timedelta(hours=1), attempts=MAX_ATTEMPTS)
+    with SessionLocal() as session:
+        requeue_stuck_jobs(session)
+        job = session.get(Job, job_id)
+        assert job.status == "failed"
+        assert job.error == f"Stopped after {MAX_ATTEMPTS} attempts"
+        assert session.get(Document, job.document_id).status == "failed"
