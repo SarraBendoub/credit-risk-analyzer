@@ -1,21 +1,22 @@
-# Architecture
+﻿# Architecture
 
 This document describes **how** the system is built. What it must do is in the [scope](scope.md); why each major choice was made is in the [decision records](decisions/).
 
 **Contents**
 
 1. [Overview](#1-overview): the components and their roles
-2. [Main scenario](#2-main-scenario-from-upload-to-review): what happens when an analyst uploads a document
-3. [Document pipeline](#3-document-pipeline): the processing steps
-4. [Background processing](#4-background-processing): jobs and document statuses
-5. [Data model](#5-data-model): what is stored
-6. [API](#6-api): how the interface talks to the system
-7. [AI agent](#7-ai-agent): questions on figures and notes
-8. [Quality](#8-quality-evaluation-and-monitoring): evaluation and monitoring
-9. [Delivery](#9-delivery): Docker, CI/CD, data versioning
-10. [Failure handling](#10-failure-handling)
-11. [Scaling](#11-scaling-not-built-by-design)
-12. [Key decisions](#12-key-decisions)
+2. [Non-functional requirements](#2-non-functional-requirements): the constraints that explain the design
+3. [Main scenario](#3-main-scenario-from-upload-to-review): what happens when an analyst uploads a document
+4. [Document pipeline](#4-document-pipeline): the processing steps
+5. [Background processing](#5-background-processing): jobs and document statuses
+6. [Data model](#6-data-model): what is stored
+7. [API](#7-api): how the interface talks to the system
+8. [AI agent](#8-ai-agent): questions on figures and notes
+9. [Quality](#9-quality-evaluation-and-monitoring): evaluation and monitoring
+10. [Delivery](#10-delivery): Docker, CI/CD, data versioning
+11. [Failure handling](#11-failure-handling)
+12. [Scaling](#12-scaling-not-built-by-design)
+13. [Key decisions](#13-key-decisions)
 
 ## 1. Overview
 
@@ -58,7 +59,19 @@ flowchart LR
 
 The interface only talks to the API. It is built with Streamlit to keep the effort on the ML parts, and it can be replaced (for example by React) without changing the API, pipeline or database.
 
-## 2. Main scenario: from upload to review
+## 2. Non-functional requirements
+
+These requirements explain the architecture choices. Where the real figure is unknown, the value is an assumption.
+
+| Question | Answer | Consequence for the architecture |
+|---|---|---|
+| How many users? | About 5 to 20 credit analysts in one bank, and a few dozen documents per day at most (assumption) | The load is small: one server is enough, with no load balancer and no cache. One worker at up to 10 minutes per document handles about 50 documents in a working day. |
+| Read-heavy or write-heavy? | Read-heavy: a document is written once, then its values, ratios, report and notes are read many times | Ratios are calculated once, after validation, and stored |
+| What data can never be lost? | The values validated by the analyst, their corrections and the reports: this human work cannot be redone automatically. The PDFs are kept too, as the source of every number. | Daily database backup; PDFs kept in a separate volume |
+| What latency is acceptable? | PDF processing: under 10 minutes. Opening a page: under 2 seconds. Agent answer: under 30 seconds. | PDF processing runs in a background worker, so the analyst never waits on a frozen screen |
+| What does it cost? | No licence or API cost: all tools are open source and the LLM runs locally. The limit is the hardware: a 6 GB GPU holds one ~7B model at a time. | One model at a time; the worker processes documents one by one. Ollama switches between the LLM and the embedding model when needed, which adds a few seconds. In production, the bank would need one GPU server. |
+
+## 3. Main scenario: from upload to review
 
 ```mermaid
 sequenceDiagram
@@ -86,7 +99,7 @@ sequenceDiagram
     Analyst->>UI: Review, correct, validate
 ```
 
-## 3. Document pipeline
+## 4. Document pipeline
 
 The worker runs these steps for each uploaded document. Each step saves its result, so a failure can be retried from that step.
 
@@ -120,7 +133,7 @@ flowchart TD
 
 **Statement types are configuration.** Each statement type (non-financial company today; bank and insurer later) is a configuration file listing its fields, the synonyms of each field, the accounting checks and the ratios. Adding a type means adding a file, not changing the pipeline ([decision 001](decisions/001-version-1-scope.md)).
 
-## 4. Background processing
+## 5. Background processing
 
 Reading a scanned document can take several minutes, so uploads do not wait for the pipeline:
 
@@ -143,7 +156,7 @@ stateDiagram-v2
     Validated --> Reported: report generated
 ```
 
-## 5. Data model
+## 6. Data model
 
 ```mermaid
 erDiagram
@@ -168,7 +181,7 @@ erDiagram
 | `note_chunk` | Text, page, embedding vector |
 | `job` / `step_run` | Pipeline status, duration of each step, errors (used by monitoring) |
 
-## 6. API
+## 7. API
 
 A REST API. Request and response formats are validated with Pydantic.
 
@@ -185,7 +198,7 @@ A REST API. Request and response formats are validated with Pydantic.
 | `POST /agent/ask` | Ask the agent a question about a document or company |
 | `GET /metrics` | Monitoring data |
 
-## 7. AI agent
+## 8. AI agent
 
 The agent is the local LLM plus a small set of tools it can call. It is built with **LangGraph**, because the agent loops between reasoning and tool calls until it can answer, which a linear chain does not model. **LangChain** components provide the connections to Ollama and to pgvector.
 
@@ -205,7 +218,7 @@ flowchart LR
 
 The agent only answers from tool results and cites the page of every fact it uses from the notes. It never calculates figures itself. Every agent run is traced in MLflow.
 
-## 8. Quality: evaluation and monitoring
+## 9. Quality: evaluation and monitoring
 
 | | Evaluation (before release) | Monitoring (during use) |
 |---|---|---|
@@ -216,7 +229,7 @@ The agent only answers from tool results and cites the page of every fact it use
 
 Documents that monitoring reveals as problematic are added to the test set, so evaluation keeps covering real failures.
 
-## 9. Delivery
+## 10. Delivery
 
 | Need | Tool |
 |---|---|
@@ -225,7 +238,7 @@ Documents that monitoring reveals as problematic are added to the test set, so e
 | Automatic packaging (CD) | GitHub Actions: on every merge into `main`, build the Docker images of the API, worker and interface and publish them to GitHub Container Registry, tagged with the commit. Anyone can run the latest version without building it. |
 | Data versioning | DVC for the test set and sample documents |
 
-## 10. Failure handling
+## 11. Failure handling
 
 | Failure | Behavior |
 |---|---|
@@ -234,8 +247,9 @@ Documents that monitoring reveals as problematic are added to the test set, so e
 | The LLM is unavailable or returns invalid output | Retry, then leave the label unmapped and flag it for the analyst |
 | A check fails | The values involved are flagged; validation stays possible after review |
 | The worker stops during a job | The job returns to the queue and restarts from the last completed step |
+| Data loss (disk failure, accidental delete) | Daily database backup with `pg_dump`; PDFs kept in a separate volume |
 
-## 11. Scaling (not built, by design)
+## 12. Scaling (not built, by design)
 
 Version 1 runs on one machine. With more volume:
 
@@ -245,7 +259,7 @@ Version 1 runs on one machine. With more volume:
 
 None of these require changes to the pipeline steps.
 
-## 12. Key decisions
+## 13. Key decisions
 
 | Decision | Summary |
 |---|---|
