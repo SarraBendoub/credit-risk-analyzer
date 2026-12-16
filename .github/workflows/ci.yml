@@ -8,6 +8,23 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
+      checks:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: credit_risk
+          POSTGRES_PASSWORD: credit_risk
+          POSTGRES_DB: credit_risk
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U credit_risk"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
     steps:
       - name: Get the code
         uses: actions/checkout@v4
