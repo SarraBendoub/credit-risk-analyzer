@@ -2,6 +2,7 @@
 
 import logging
 import time
+from datetime import timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -11,8 +12,35 @@ from credit_risk.db.session import SessionLocal
 from credit_risk.pipeline.steps import STEPS
 
 POLL_SECONDS = 2
+STUCK_AFTER = timedelta(minutes=30)
+MAX_ATTEMPTS = 3
 
 logger = logging.getLogger(__name__)
+
+
+def requeue_stuck_jobs(session: Session, stuck_after: timedelta = STUCK_AFTER) -> int:
+    """Put back in the queue the jobs left running by a worker that stopped.
+
+    A job that already used all its attempts is marked failed instead, so that a
+    document that always crashes the worker does not loop forever.
+    """
+    stuck = session.scalars(
+        select(Job)
+        .where(Job.status == "running", Job.started_at < func.now() - stuck_after)
+        .with_for_update(skip_locked=True)
+    ).all()
+    for job in stuck:
+        document = session.get(Document, job.document_id)
+        if job.attempts >= MAX_ATTEMPTS:
+            job.status = "failed"
+            job.error = f"Stopped after {job.attempts} attempts"
+            job.finished_at = func.now()
+            document.status = "failed"
+        else:
+            job.status = "queued"
+            document.status = "queued"
+    session.commit()
+    return len(stuck)
 
 
 def claim_next_job(session: Session) -> Job | None:
@@ -91,6 +119,9 @@ def main() -> None:
     while True:
         try:
             with SessionLocal() as session:
+                requeued = requeue_stuck_jobs(session)
+                if requeued:
+                    logger.warning("%s stuck job(s) put back in the queue or failed", requeued)
                 job = claim_next_job(session)
                 if job is None:
                     time.sleep(POLL_SECONDS)

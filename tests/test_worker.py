@@ -1,13 +1,14 @@
 """Tests of the background worker: job claiming, step runs and resuming."""
 
 import uuid
+from datetime import timedelta
 
 import pytest
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, func, select, text
 
 from credit_risk.db.models import Document, Job, StepRun
 from credit_risk.db.session import SessionLocal
-from credit_risk.worker import claim_next_job, run_job
+from credit_risk.worker import MAX_ATTEMPTS, claim_next_job, requeue_stuck_jobs, run_job
 
 
 @pytest.fixture(autouse=True)
@@ -111,3 +112,42 @@ def test_restarted_job_skips_the_steps_already_done():
 
         assert job.status == "done"
         assert len(runs) == 1
+
+
+def make_running(job_id: int, started_ago: timedelta, attempts: int = 1) -> None:
+    """Mark a job as running since some time ago, as a stopped worker would leave it."""
+    with SessionLocal() as session:
+        job = session.get(Job, job_id)
+        job.status = "running"
+        job.attempts = attempts
+        job.started_at = func.now() - started_ago
+        session.commit()
+
+
+def test_stuck_job_goes_back_to_the_queue():
+    job_id = add_job("report.pdf")
+    make_running(job_id, started_ago=timedelta(hours=1))
+    with SessionLocal() as session:
+        assert requeue_stuck_jobs(session) == 1
+        job = session.get(Job, job_id)
+        assert job.status == "queued"
+        assert session.get(Document, job.document_id).status == "queued"
+
+
+def test_recent_running_job_is_left_alone():
+    job_id = add_job("report.pdf")
+    make_running(job_id, started_ago=timedelta(minutes=1))
+    with SessionLocal() as session:
+        assert requeue_stuck_jobs(session) == 0
+        assert session.get(Job, job_id).status == "running"
+
+
+def test_stuck_job_without_attempts_left_fails():
+    job_id = add_job("report.pdf")
+    make_running(job_id, started_ago=timedelta(hours=1), attempts=MAX_ATTEMPTS)
+    with SessionLocal() as session:
+        requeue_stuck_jobs(session)
+        job = session.get(Job, job_id)
+        assert job.status == "failed"
+        assert job.error == f"Stopped after {MAX_ATTEMPTS} attempts"
+        assert session.get(Document, job.document_id).status == "failed"
