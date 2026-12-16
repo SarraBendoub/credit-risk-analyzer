@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="CREDIT_RISK_")
 
-    database_url: str = "postgresql://credit_risk:credit_risk@localhost:5433/credit_risk"
+    database_url: str = "postgresql+psycopg://credit_risk:credit_risk@localhost:5433/credit_risk"
     ollama_url: str = "http://localhost:11434"
     llm_model: str = "qwen2.5:7b"
     embedding_model: str = "bge-m3"
