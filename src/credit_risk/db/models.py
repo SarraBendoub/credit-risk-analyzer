@@ -1,0 +1,97 @@
+"""Database tables, described as Python classes (SQLAlchemy ORM)."""
+
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import ForeignKey, Numeric, String, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    """Parent class of every table. Alembic reads the list of tables from it."""
+
+
+class Company(Base):
+    __tablename__ = "company"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+    sector: Mapped[str | None]
+    statement_type: Mapped[str] = mapped_column(String(50), default="non_financial")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Document(Base):
+    __tablename__ = "document"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int | None] = mapped_column(ForeignKey("company.id"), index=True)
+    file_path: Mapped[str]
+    file_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    fiscal_year: Mapped[int | None]
+    unit: Mapped[str | None] = mapped_column(String(20))
+    warnings: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(String(30), default="queued", index=True)
+    uploaded_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Page(Base):
+    __tablename__ = "page"
+    __table_args__ = (UniqueConstraint("document_id", "number"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("document.id", ondelete="CASCADE"), index=True
+    )
+    number: Mapped[int]
+    is_scanned: Mapped[bool]
+    statement_type: Mapped[str | None] = mapped_column(String(30))
+    raw_tables: Mapped[list | None] = mapped_column(JSONB)
+
+class ExtractedValue(Base):
+    __tablename__ = "extracted_value"
+    __table_args__ = (
+        UniqueConstraint("document_id", "field", "period_end", "column_type"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("document.id", ondelete="CASCADE"), index=True
+    )
+    field: Mapped[str] = mapped_column(String(100))
+    period_end: Mapped[date]
+    column_type: Mapped[str] = mapped_column(String(20), default="real")
+    value: Mapped[Decimal] = mapped_column(Numeric(20, 3))
+    raw_text: Mapped[str]
+    page_number: Mapped[int]
+    position: Mapped[dict | None] = mapped_column(JSONB)
+    source: Mapped[str] = mapped_column(String(10))
+    check_status: Mapped[str] = mapped_column(String(20), default="pending")
+
+
+class Correction(Base):
+    __tablename__ = "correction"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    extracted_value_id: Mapped[int] = mapped_column(
+        ForeignKey("extracted_value.id", ondelete="CASCADE"), index=True
+    )
+    old_value: Mapped[Decimal | None] = mapped_column(Numeric(20, 3))
+    new_value: Mapped[Decimal] = mapped_column(Numeric(20, 3))
+    reason: Mapped[str]
+    corrected_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Ratio(Base):
+    __tablename__ = "ratio"
+    __table_args__ = (UniqueConstraint("document_id", "name", "period_end"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("document.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(50))
+    period_end: Mapped[date]
+    value: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
+    formula_version: Mapped[str] = mapped_column(String(20))
