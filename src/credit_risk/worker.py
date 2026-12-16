@@ -1,12 +1,18 @@
 """The background worker: takes queued jobs and runs the pipeline steps."""
 
+import logging
 import time
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from credit_risk.db.models import Document, Job, StepRun
+from credit_risk.db.session import SessionLocal
 from credit_risk.pipeline.steps import STEPS
+
+POLL_SECONDS = 2
+
+logger = logging.getLogger(__name__)
 
 
 def claim_next_job(session: Session) -> Job | None:
@@ -76,3 +82,26 @@ def run_job(session: Session, job: Job) -> None:
     job.finished_at = func.now()
     document.status = "awaiting_review"
     session.commit()
+
+
+def main() -> None:
+    """Take and run jobs forever. Stop with Ctrl+C."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logger.info("Worker started, waiting for jobs")
+    while True:
+        try:
+            with SessionLocal() as session:
+                job = claim_next_job(session)
+                if job is None:
+                    time.sleep(POLL_SECONDS)
+                    continue
+                logger.info("Job %s started (document %s)", job.id, job.document_id)
+                run_job(session, job)
+                logger.info("Job %s finished with status %s", job.id, job.status)
+        except Exception:
+            logger.exception("Unexpected error, retrying in a moment")
+            time.sleep(POLL_SECONDS)
+
+
+if __name__ == "__main__":
+    main()
