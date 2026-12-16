@@ -27,7 +27,7 @@ def upload_document(file: UploadFile, session: Annotated[Session, Depends(get_se
         raise HTTPException(409, f"This file was already uploaded as document {existing.id}.")
 
     path = save_file(content, file_hash, settings.storage_dir)
-    document = Document(file_path=str(path), file_hash=file_hash)
+    document = Document(file_path=path.as_posix(), file_hash=file_hash)
     session.add(document)
     session.flush()
     session.add(Job(document_id=document.id))
