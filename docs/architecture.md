@@ -119,7 +119,7 @@ flowchart TD
 | # | Step | How | Uses the LLM? |
 |---|---|---|---|
 | 1 | Ingest | Save the file, compute its hash (detects duplicates), create a document and a job | No |
-| 2 | Page type | A page with a usable text layer is digital; otherwise it is scanned | No |
+| 2 | Page type | A page is scanned when it has fewer than 50 characters of text and images cover at least half of it; otherwise it is digital. Thresholds chosen from the samples: digital pages have at least 15 characters and at most 20% image cover; scanned pages have no text and a full-page image. | No |
 | 3 | Convert | Docling extracts text and tables with page positions; OCR in French for scanned pages | No |
 | 4 | Detect statements | Keyword rules classify each page (assets, liabilities, income, cash flow, notes, other); the LLM only decides unclear pages | Fallback only |
 | 5 | Metadata | Company name, period end dates, unit (DT, thousands, millions), column types (real / adjustment / pro forma). Warnings for interim, consolidated or financial-sector documents. | Fallback only |

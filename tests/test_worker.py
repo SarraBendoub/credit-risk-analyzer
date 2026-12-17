@@ -3,11 +3,13 @@
 import uuid
 from datetime import timedelta
 
+import pypdfium2 as pdfium
 import pytest
 from sqlalchemy import delete, func, select, text
 
-from credit_risk.db.models import Document, Job, StepRun
+from credit_risk.db.models import Document, Job, Page, StepRun
 from credit_risk.db.session import SessionLocal
+from credit_risk.pipeline.steps import STEPS
 from credit_risk.worker import MAX_ATTEMPTS, claim_next_job, requeue_stuck_jobs, run_job
 
 
@@ -32,9 +34,13 @@ def add_job(file_path: str) -> int:
 
 
 def make_pdf(tmp_path) -> str:
-    """Write a small file that starts like a PDF and return its path."""
+    """Write a small two-page PDF and return its path."""
     path = tmp_path / "report.pdf"
-    path.write_bytes(b"%PDF-1.7 test")
+    pdf = pdfium.PdfDocument.new()
+    for _ in range(2):
+        pdf.new_page(595, 842).close()
+    pdf.save(path)
+    pdf.close()
     return path.as_posix()
 
 
@@ -74,14 +80,18 @@ def test_successful_job_records_its_steps(tmp_path):
     with SessionLocal() as session:
         job = claim_next_job(session)
         run_job(session, job)
-        steps = session.scalars(select(StepRun).where(StepRun.job_id == job.id)).all()
+        steps = session.scalars(
+            select(StepRun).where(StepRun.job_id == job.id).order_by(StepRun.id)
+        ).all()
         document = session.get(Document, job.document_id)
+        pages = session.scalars(select(Page).where(Page.document_id == document.id)).all()
 
         assert job.status == "done"
         assert job.finished_at is not None
         assert document.status == "awaiting_review"
-        assert [(step.step, step.status) for step in steps] == [("check_file", "done")]
-        assert steps[0].duration_seconds is not None
+        assert [(step.step, step.status) for step in steps] == [(name, "done") for name, _ in STEPS]
+        assert all(step.duration_seconds is not None for step in steps)
+        assert sorted(page.number for page in pages) == [1, 2]
 
 
 def test_failed_step_marks_the_job_failed():
@@ -99,19 +109,19 @@ def test_failed_step_marks_the_job_failed():
         assert "File not found" in step.error
 
 
-def test_restarted_job_skips_the_steps_already_done():
-    # The file is missing, so check_file would fail if it ran again.
-    job_id = add_job("does_not_exist.pdf")
+def test_restarted_job_skips_the_steps_already_done(tmp_path):
+    # check_file finished before the crash: only the later steps must run again.
+    job_id = add_job(make_pdf(tmp_path))
     with SessionLocal() as session:
         session.add(StepRun(job_id=job_id, step="check_file", status="done"))
         session.commit()
 
         job = claim_next_job(session)
         run_job(session, job)
-        runs = session.scalars(select(StepRun).where(StepRun.job_id == job_id)).all()
+        runs = session.scalars(select(StepRun.step).where(StepRun.job_id == job_id)).all()
 
         assert job.status == "done"
-        assert len(runs) == 1
+        assert sorted(runs) == sorted(name for name, _ in STEPS)
 
 
 def make_running(job_id: int, started_ago: timedelta, attempts: int = 1) -> None:
