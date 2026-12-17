@@ -133,6 +133,18 @@ flowchart TD
 
 **Statement types are configuration.** Each statement type (non-financial company today; bank and insurer later) is a configuration file listing its fields, the synonyms of each field, the accounting checks and the ratios. Adding a type means adding a file, not changing the pipeline ([decision 001](decisions/001-version-1-scope.md)).
 
+The files live in `src/credit_risk/statement_types/` and are validated when loaded: every formula may only use known fields with `+ - * /`, ids are unique, and a wording belongs to one field per section. The non-financial type (`non_financial.yaml`) holds:
+
+- **Fields:** 60 main lines over the 4 statements (balance sheet assets, balance sheet equity and liabilities, income statement, cash flow statement), grouped by section. Synonyms are only unique within a section, because the same wording can change meaning: "Autres passifs financiers" is a non-current liability in some statements and a current one in others. On the 7 sample statements, every field a ratio needs is found in at least 6 of them (the seventh has no cash flow statement).
+- **Derived values** that Tunisian statements do not print: EBITDA (operating profit + depreciation and provisions), financial debt, net debt and simplified cash earnings (CAF).
+- **9 checks:** the balance sheet balances, totals add up, net income is the same in the balance sheet and the income statement, and cash flows add up to the change in cash. Each has a tolerance of 1 dinar for rounding printed in the statements.
+- **13 ratios** in three families chosen from common credit analysis practice:
+  - **liquidity:** current, quick and cash ratios, and working capital;
+  - **solvency and debt:** equity ratio, gearing, net debt / EBITDA, interest coverage and repayment capacity;
+  - **profitability:** EBITDA margin, operating margin, ROE and ROA.
+
+  Two limits are documented in the file. Interest coverage uses *net* financial expenses, the only figure the statements give, so it is slightly optimistic. The CAF is simplified.
+
 ## 5. Background processing
 
 Reading a scanned document can take several minutes, so uploads do not wait for the pipeline:
