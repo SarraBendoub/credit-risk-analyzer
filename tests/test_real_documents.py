@@ -1,7 +1,7 @@
-"""Tests on the original sample PDFs: are the balance sheets read with their rows intact?
+"""Tests on the original samples: are the balance sheets read with their rows intact?
 
-These tests run the real Docling models (about 5 minutes) and need the private
-`data/pdf/` folder, which is not in the repository. They are skipped by default;
+These tests run the real Docling and OCR models (a few minutes) and need the private
+`data/` folder, which is not in the repository. They are skipped by default;
 run them before changing the reading code:
 
     python -m pytest -m real_pdfs
@@ -9,14 +9,18 @@ run them before changing the reading code:
 
 import re
 import unicodedata
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from credit_risk.pipeline.digital import read_pdf
+from credit_risk.pipeline.pages import detect_page_types
+from credit_risk.pipeline.scanned import read_scanned_pages
 
 DATA = Path("data/pdf")
+SCANS = Path("data/scanned")
 
 pytestmark = [
     pytest.mark.real_pdfs,
@@ -83,8 +87,8 @@ def test_balance_sheet_pages_have_tables(balance_sheet):
         assert pages[number].tables, f"{name}: no table found on page {number}"
 
 
-def test_total_assets_equal_total_equity_and_liabilities(balance_sheet):
-    name, first, last, pages = balance_sheet
+def assert_balanced(name: str, pages: dict, first: int, last: int) -> None:
+    """Total assets equal total equity and liabilities, in every column."""
     assets = total_row(
         pages, first, lambda label: label.startswith(("TOTAL DES ACTIFS", "TOTAL ACTIFS"))
     )
@@ -96,3 +100,52 @@ def test_total_assets_equal_total_equity_and_liabilities(balance_sheet):
     assert len(assets) == len(equity_and_liabilities), f"{name}: not the same number of columns"
     for asset, liability in zip(assets, equity_and_liabilities, strict=True):
         assert abs(asset - liability) <= ROUNDING_TOLERANCE, f"{name}: {asset} != {liability}"
+
+
+def test_total_assets_equal_total_equity_and_liabilities(balance_sheet):
+    name, first, last, pages = balance_sheet
+    assert_balanced(name, pages, first, last)
+
+
+@pytest.fixture(scope="module")
+def sfbt_scan(tmp_path_factory) -> str:
+    """A scanned PDF built from the SFBT page images, as a scanner would produce it."""
+    from PIL import Image
+
+    images = [Image.open(path).convert("RGB") for path in sorted(SCANS.glob("sfbt_*.png"))]
+    if not images:
+        pytest.skip("the SFBT scan images (data/scanned) are not available")
+    path = tmp_path_factory.mktemp("scan") / "sfbt_scan.pdf"
+    images[0].save(path, save_all=True, append_images=images[1:], resolution=150)
+    return str(path)
+
+
+def test_sfbt_scan_pages_are_detected_as_scanned(sfbt_scan):
+    assert all(detect_page_types(sfbt_scan))
+
+
+def amounts(pages: dict, numbers: tuple[int, ...]) -> Counter:
+    """All the amounts in the tables of these pages, compared by value."""
+    found = Counter()
+    for number in numbers:
+        for table in pages[number].tables:
+            found.update(
+                value for value in (amount(cell["text"]) for cell in table["cells"]) if value
+            )
+    return found
+
+
+# Share of the balance sheet amounts of the digital PDF that the OCR must read exactly.
+MIN_OCR_ACCURACY = 0.97
+
+
+def test_sfbt_scan_amounts_match_the_digital_pdf(sfbt_scan):
+    # SFBT exists as a digital PDF and as a scan: the digital amounts are the truth.
+    scan = read_scanned_pages(sfbt_scan, [2, 3])
+    digital = read_pdf(str(DATA / "sfbt_efd311225.pdf"), 2, 3)
+    assert scan[2].tables and scan[3].tables
+
+    expected = amounts(digital, (2, 3))
+    read_right = sum((expected & amounts(scan, (2, 3))).values())
+    accuracy = read_right / sum(expected.values())
+    assert accuracy >= MIN_OCR_ACCURACY, f"{read_right} of {sum(expected.values())} amounts"

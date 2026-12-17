@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select, text
 
 from credit_risk.db.models import Document, Job, Page, StepRun
 from credit_risk.db.session import SessionLocal
-from credit_risk.pipeline import digital
+from credit_risk.pipeline import digital, scanned
 from credit_risk.pipeline.steps import STEPS
 from credit_risk.worker import MAX_ATTEMPTS, claim_next_job, requeue_stuck_jobs, run_job
 
@@ -30,6 +30,16 @@ def fake_docling(monkeypatch):
         return {1: digital.PageContent(text="Bilan", tables=[{"cells": []}])}
 
     monkeypatch.setattr(digital, "read_pdf", read_pdf)
+
+
+@pytest.fixture(autouse=True)
+def fake_ocr(monkeypatch):
+    """Replace the OCR reader: it is slow and is tested on real scans separately."""
+
+    def read_scanned_pages(pdf_path, page_numbers, engine=None):
+        return {number: digital.PageContent(text="Read by OCR") for number in page_numbers}
+
+    monkeypatch.setattr(scanned, "read_scanned_pages", read_scanned_pages)
 
 
 def add_job(file_path: str) -> int:
@@ -177,7 +187,7 @@ def test_stuck_job_without_attempts_left_fails():
         assert session.get(Document, job.document_id).status == "failed"
 
 
-def test_scanned_pages_are_not_read_as_digital(tmp_path):
+def test_scanned_pages_are_read_by_ocr_not_as_digital(tmp_path):
     job_id = add_job(make_pdf(tmp_path))
     with SessionLocal() as session:
         job = session.get(Job, job_id)
@@ -191,7 +201,7 @@ def test_scanned_pages_are_not_read_as_digital(tmp_path):
         page = session.scalar(select(Page).where(Page.document_id == job.document_id))
 
         assert job.status == "done"
-        assert page.text is None
+        assert page.text == "Read by OCR"
 
 
 def test_a_step_is_visible_as_running_while_it_runs(tmp_path, monkeypatch):

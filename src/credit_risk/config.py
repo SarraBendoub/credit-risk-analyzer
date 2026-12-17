@@ -1,5 +1,7 @@
 """Application settings, read from environment variables or a .env file."""
 
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +14,8 @@ class Settings(BaseSettings):
     embedding_model: str = "bge-m3"
     storage_dir: str = "storage"
     mlflow_tracking_uri: str = "http://localhost:5000"
+    # OCR engine for scanned pages; RapidOCR comes with Docling, the others need installing.
+    ocr_engine: Literal["rapidocr", "easyocr", "tesseract"] = "rapidocr"
 
 
 settings = Settings()
