@@ -1,0 +1,117 @@
+"""Read the text and tables of digital pages with Docling.
+
+The output is our own small format (plain dicts saved as JSON), so the rest of the
+pipeline does not depend on Docling. Numbers stay as text: they are parsed later by
+the French number parser (decision 003).
+
+Positions are in PDF points with the origin at the top left of the page, as
+[left, top, right, bottom], so the review screen can highlight a cell.
+
+Layout models: the default model (Heron) reads 6 of the 7 sample balance sheets; it
+misses the SAH tables, which the larger Egret model finds. Egret alone misses SFBT.
+So a page is read again with Egret only when Heron found no table on a page full of
+numbers.
+"""
+
+import re
+import sys
+from dataclasses import dataclass, field
+from functools import cache
+
+from docling.datamodel.base_models import InputFormat
+from docling.datamodel.layout_model_specs import (
+    DOCLING_LAYOUT_EGRET_LARGE,
+    DOCLING_LAYOUT_HERON,
+)
+from docling.datamodel.pipeline_options import LayoutOptions, PdfPipelineOptions
+from docling.document_converter import DocumentConverter, PdfFormatOption
+from docling_core.types.doc import BoundingBox, DoclingDocument, TableItem
+
+
+@dataclass
+class PageContent:
+    """What was read on one page."""
+
+    text: str = ""
+    tables: list[dict] = field(default_factory=list)
+
+
+LAYOUT_MODELS = {"default": DOCLING_LAYOUT_HERON, "fallback": DOCLING_LAYOUT_EGRET_LARGE}
+
+# A number written with thousands groups, such as "5 577 515" or "90 176.200".
+GROUPED_NUMBER = re.compile(r"\d{1,3}(?:[ \u00a0\u202f]\d{3})+")
+MIN_NUMBERS_FOR_A_TABLE = 10
+
+
+@cache
+def get_converter(layout: str = "default") -> DocumentConverter:
+    """Create each Docling converter once: loading its models takes several seconds."""
+    options = PdfPipelineOptions(
+        do_ocr=False,
+        do_table_structure=True,
+        layout_options=LayoutOptions(model_spec=LAYOUT_MODELS[layout]),
+    )
+    return DocumentConverter(
+        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)}
+    )
+
+
+def needs_fallback(page: PageContent) -> bool:
+    """True when no table was found on a page that is full of numbers."""
+    return not page.tables and len(GROUPED_NUMBER.findall(page.text)) >= MIN_NUMBERS_FOR_A_TABLE
+
+
+def box(bbox: BoundingBox | None, page_height: float) -> list[float] | None:
+    """A Docling box as [left, top, right, bottom], origin at the top left."""
+    if bbox is None:
+        return None
+    top_left = bbox.to_top_left_origin(page_height)
+    return [round(value, 1) for value in (top_left.l, top_left.t, top_left.r, top_left.b)]
+
+
+def table_to_dict(table: TableItem, page_height: float) -> dict:
+    """A Docling table as a dict of cells, each with its row, column, text and position."""
+    cells = [
+        {
+            "row": cell.start_row_offset_idx,
+            "column": cell.start_col_offset_idx,
+            "row_span": cell.row_span,
+            "column_span": cell.col_span,
+            "text": cell.text,
+            "is_header": cell.column_header,
+            "position": box(cell.bbox, page_height),
+        }
+        for cell in table.data.table_cells
+    ]
+    return {
+        "position": box(table.prov[0].bbox, page_height),
+        "rows": table.data.num_rows,
+        "columns": table.data.num_cols,
+        "cells": cells,
+    }
+
+
+def document_to_pages(document: DoclingDocument) -> dict[int, PageContent]:
+    """Group the text and tables of a Docling document by page number."""
+    pages = {
+        number: PageContent(text=document.export_to_markdown(page_no=number))
+        for number in document.pages
+    }
+    for table in document.tables:
+        number = table.prov[0].page_no
+        page_height = document.pages[number].size.height
+        pages[number].tables.append(table_to_dict(table, page_height))
+    return pages
+
+
+def read_pdf(pdf_path: str, first: int = 1, last: int = sys.maxsize) -> dict[int, PageContent]:
+    """Read the pages of a digital PDF (all by default), keyed by page number from 1."""
+    document = get_converter("default").convert(pdf_path, page_range=(first, last)).document
+    pages = document_to_pages(document)
+    for number, page in pages.items():
+        if needs_fallback(page):
+            retry = get_converter("fallback").convert(pdf_path, page_range=(number, number))
+            retried = document_to_pages(retry.document)[number]
+            if retried.tables:
+                pages[number] = retried
+    return pages

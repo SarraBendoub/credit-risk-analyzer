@@ -9,6 +9,7 @@ from sqlalchemy import delete, func, select, text
 
 from credit_risk.db.models import Document, Job, Page, StepRun
 from credit_risk.db.session import SessionLocal
+from credit_risk.pipeline import digital
 from credit_risk.pipeline.steps import STEPS
 from credit_risk.worker import MAX_ATTEMPTS, claim_next_job, requeue_stuck_jobs, run_job
 
@@ -19,6 +20,16 @@ def empty_queue():
     with SessionLocal() as session:
         session.execute(delete(Document))
         session.commit()
+
+
+@pytest.fixture(autouse=True)
+def fake_docling(monkeypatch):
+    """Replace the Docling reader: its models are slow and are tested separately."""
+
+    def read_pdf(pdf_path):
+        return {1: digital.PageContent(text="Bilan", tables=[{"cells": []}])}
+
+    monkeypatch.setattr(digital, "read_pdf", read_pdf)
 
 
 def add_job(file_path: str) -> int:
@@ -92,6 +103,9 @@ def test_successful_job_records_its_steps(tmp_path):
         assert [(step.step, step.status) for step in steps] == [(name, "done") for name, _ in STEPS]
         assert all(step.duration_seconds is not None for step in steps)
         assert sorted(page.number for page in pages) == [1, 2]
+        page_one = next(page for page in pages if page.number == 1)
+        assert page_one.text == "Bilan"
+        assert page_one.raw_tables == [{"cells": []}]
 
 
 def test_failed_step_marks_the_job_failed():
@@ -161,3 +175,20 @@ def test_stuck_job_without_attempts_left_fails():
         assert job.status == "failed"
         assert job.error == f"Stopped after {MAX_ATTEMPTS} attempts"
         assert session.get(Document, job.document_id).status == "failed"
+
+
+def test_scanned_pages_are_not_read_as_digital(tmp_path):
+    job_id = add_job(make_pdf(tmp_path))
+    with SessionLocal() as session:
+        job = session.get(Job, job_id)
+        session.add(StepRun(job_id=job_id, step="check_file", status="done"))
+        session.add(StepRun(job_id=job_id, step="detect_pages", status="done"))
+        session.add(Page(document_id=job.document_id, number=1, is_scanned=True))
+        session.commit()
+
+        job = claim_next_job(session)
+        run_job(session, job)
+        page = session.scalar(select(Page).where(Page.document_id == job.document_id))
+
+        assert job.status == "done"
+        assert page.text is None
