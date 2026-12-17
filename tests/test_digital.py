@@ -13,7 +13,7 @@ from docling_core.types.doc import (
     TableData,
 )
 
-from credit_risk.pipeline.digital import document_to_pages
+from credit_risk.pipeline.digital import PageContent, document_to_pages, needs_fallback
 
 PAGE_HEIGHT = 842
 
@@ -77,3 +77,20 @@ def test_positions_are_measured_from_the_top_of_the_page():
 def test_page_text_includes_the_table():
     pages = document_to_pages(make_document())
     assert "5 577 515,245" in pages[2].text
+
+
+BALANCE_SHEET_TEXT = "\n".join(f"Ligne {i} 5 577 515 5 239 053" for i in range(5))
+
+
+def test_page_full_of_numbers_without_a_table_needs_the_fallback():
+    # 5 lines with 2 numbers each, like the SAH balance sheet read as plain text.
+    assert needs_fallback(PageContent(text=BALANCE_SHEET_TEXT))
+
+
+def test_page_with_a_table_does_not_need_the_fallback():
+    assert not needs_fallback(PageContent(text=BALANCE_SHEET_TEXT, tables=[{"cells": []}]))
+
+
+def test_page_of_text_does_not_need_the_fallback():
+    text = "Notes aux états financiers. Le capital social s'élève à 268 125 000 dinars."
+    assert not needs_fallback(PageContent(text=text))
