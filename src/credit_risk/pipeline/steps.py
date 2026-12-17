@@ -3,10 +3,11 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from credit_risk.db.models import Document, Page
+from credit_risk.pipeline import digital
 from credit_risk.pipeline.pages import detect_page_types
 
 
@@ -28,9 +29,24 @@ def detect_pages(session: Session, document: Document) -> None:
         session.add(Page(document_id=document.id, number=number, is_scanned=scanned))
 
 
+def read_digital_pages(session: Session, document: Document) -> None:
+    """Save the text and tables of the digital pages. Scanned pages are read by OCR later."""
+    pages = session.scalars(
+        select(Page).where(Page.document_id == document.id, Page.is_scanned.is_(False))
+    ).all()
+    if not pages:
+        return
+    content = digital.read_pdf(document.file_path)
+    for page in pages:
+        page_content = content.get(page.number, digital.PageContent())
+        page.text = page_content.text
+        page.raw_tables = page_content.tables
+
+
 Step = Callable[[Session, Document], None]
 
 STEPS: list[tuple[str, Step]] = [
     ("check_file", check_file),
     ("detect_pages", detect_pages),
+    ("read_digital_pages", read_digital_pages),
 ]

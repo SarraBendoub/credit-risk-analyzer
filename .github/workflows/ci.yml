@@ -29,6 +29,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Docling needs PyTorch. The CPU build is much smaller than the default
+      # GPU build, and the CI machines have no GPU anyway.
+      - name: Install PyTorch for CPU
+        run: python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
       - name: Install the project and dev tools
         run: python -m pip install -e ".[dev]"
 
