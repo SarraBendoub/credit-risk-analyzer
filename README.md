@@ -27,6 +27,14 @@ ruff check .       # check code style
 
 The database tests need the services running (see below). On Windows, use `python -m pytest` rather than the `pytest` command: the `pytest.exe` launcher can make each test that uses a temporary folder about 30 seconds slower.
 
+The default run uses small documents built by the tests, so it is fast and needs no private data. Tests on the original sample PDFs run the real reading models and take about a minute; they need the sample documents in `data/pdf/`, which are not in the repository, and are skipped when the folder is missing:
+
+```bash
+python -m pytest -m real_pdfs
+```
+
+Run them before changing how documents are read.
+
 ## Configuration
 
 Settings are read from environment variables starting with `CREDIT_RISK_`, or from a `.env` file. Copy `.env.example` to `.env` and change what you need. The defaults work for local development.
