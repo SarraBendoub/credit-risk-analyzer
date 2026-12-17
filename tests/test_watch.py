@@ -2,10 +2,10 @@
 
 from sqlalchemy import delete
 
-from credit_risk.db.models import Document, Job, StepRun
+from credit_risk.db.models import Document, Job, Page, StepRun
 from credit_risk.db.session import SessionLocal
 from credit_risk.pipeline.steps import STEPS
-from credit_risk.watch import format_duration, format_job, progress_lines
+from credit_risk.watch import format_duration, format_extraction, format_job, progress_lines
 
 STEP_NAMES = [name for name, _ in STEPS]
 
@@ -40,6 +40,9 @@ def test_progress_lines_show_the_running_step():
         session.add(job)
         session.flush()
         session.add(StepRun(job_id=job.id, step=STEP_NAMES[0], status="running"))
+        session.add(Page(document_id=document.id, number=1, is_scanned=False, text="Bilan"))
+        session.add(Page(document_id=document.id, number=2, is_scanned=False, raw_tables=[{}, {}]))
+        session.add(Page(document_id=document.id, number=3, is_scanned=True))
         session.add(Job(document_id=document.id))  # a second job, still queued
         session.commit()
 
@@ -49,3 +52,11 @@ def test_progress_lines_show_the_running_step():
     assert lines[0] == "Jobs waiting in the queue: 1"
     assert any(expected in line for line in lines)
     assert any("⏳" in line and STEP_NAMES[0] in line for line in lines)
+    assert "  📄 3 pages (1 scanned) · 1 read · 2 tables on 1 pages" in lines
+
+
+def test_format_extraction():
+    assert format_extraction(0, 0, 0, 0, 0) == "  📄 pages not detected yet"
+    assert format_extraction(36, 0, 36, 20, 45) == (
+        "  📄 36 pages (0 scanned) · 36 read · 45 tables on 20 pages"
+    )

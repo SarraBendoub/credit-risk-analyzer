@@ -9,7 +9,7 @@ import time
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from credit_risk.db.models import Job, StepRun
+from credit_risk.db.models import Job, Page, StepRun
 from credit_risk.db.session import SessionLocal
 from credit_risk.pipeline.steps import STEPS
 
@@ -48,6 +48,31 @@ def format_job(
         icon = ICONS.get(step_status, "?")
         lines.append(f"  {icon} {name:<20} {step_status:<12} {format_duration(step_seconds)}")
     return lines
+
+
+def format_extraction(pages: int, scanned: int, read: int, with_tables: int, tables: int) -> str:
+    """One line on what was found in the document so far."""
+    if not pages:
+        return "  📄 pages not detected yet"
+    return (
+        f"  📄 {pages} pages ({scanned} scanned) · {read} read · "
+        f"{tables} tables on {with_tables} pages"
+    )
+
+
+def extraction_summary(session: Session, document_id: int) -> str:
+    """Count the pages, the pages read and the tables found for a document."""
+    table_count = func.coalesce(func.jsonb_array_length(Page.raw_tables), 0)
+    pages, scanned, read, with_tables, tables = session.execute(
+        select(
+            func.count(),
+            func.count().filter(Page.is_scanned),
+            func.count(Page.text),
+            func.count().filter(table_count > 0),
+            func.coalesce(func.sum(table_count), 0),
+        ).where(Page.document_id == document_id)
+    ).one()
+    return format_extraction(pages, scanned, read, with_tables, tables)
 
 
 def seconds_since(column):
@@ -93,7 +118,8 @@ def progress_lines(session: Session) -> list[str]:
             seconds_spent = elapsed if step_status == "running" else duration
             steps[name] = (step_status, float(seconds_spent) if seconds_spent is not None else None)
         total = float(seconds) if seconds is not None else None
-        lines += [*format_job(job_id, document_id, status, total, steps), ""]
+        job_lines = format_job(job_id, document_id, status, total, steps)
+        lines += [*job_lines, extraction_summary(session, document_id), ""]
     return lines
 
 
