@@ -54,3 +54,14 @@ docker compose stop      # stop them
 |---|---|
 | PostgreSQL | `localhost:5433` (user, password and database: `credit_risk`) |
 | MLflow | http://localhost:5000 |
+## Running the application
+
+With the services running, start each part in its own terminal (virtual environment activated):
+
+```powershell
+uvicorn credit_risk.api.main:app --reload   # the API; try it at http://localhost:8000/docs
+python -m credit_risk.worker                # processes the uploaded documents
+python -m credit_risk.watch                 # shows the jobs in progress, refreshed every 2 seconds
+```
+
+Restart the worker after changing the code: it keeps the code it started with.

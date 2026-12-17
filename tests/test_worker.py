@@ -192,3 +192,38 @@ def test_scanned_pages_are_not_read_as_digital(tmp_path):
 
         assert job.status == "done"
         assert page.text is None
+
+
+def test_a_step_is_visible_as_running_while_it_runs(tmp_path, monkeypatch):
+    seen = []
+
+    def look_from_another_connection(session, document):
+        # What another program, such as the watch command, sees during the step.
+        with SessionLocal() as other:
+            seen.extend(other.scalars(select(StepRun.status).where(StepRun.step == "look")))
+
+    monkeypatch.setattr("credit_risk.worker.STEPS", [("look", look_from_another_connection)])
+    add_job(make_pdf(tmp_path))
+    with SessionLocal() as session:
+        job = claim_next_job(session)
+        run_job(session, job)
+        final = session.scalar(select(StepRun).where(StepRun.job_id == job.id))
+
+    assert seen == ["running"]
+    assert final.status == "done"
+    assert final.duration_seconds is not None
+
+
+def test_steps_left_running_by_a_stopped_worker_are_marked_interrupted(tmp_path):
+    job_id = add_job(make_pdf(tmp_path))
+    with SessionLocal() as session:
+        session.add(StepRun(job_id=job_id, step="check_file", status="running"))
+        session.commit()
+
+        job = claim_next_job(session)
+        run_job(session, job)
+        statuses = session.scalars(
+            select(StepRun.status).where(StepRun.job_id == job_id, StepRun.step == "check_file")
+        ).all()
+
+    assert sorted(statuses) == ["done", "interrupted"]
