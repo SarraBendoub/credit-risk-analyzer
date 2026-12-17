@@ -1,0 +1,469 @@
+# Statement type: non-financial companies (Tunisian accounting standards).
+#
+# This file is the only place that knows what a non-financial statement contains:
+#   - statements, their sections and their main lines (fields), each with the
+#     wordings found in real statements (synonyms);
+#   - derived values (EBITDA, financial debt...) that the statements do not print;
+#   - accounting checks run on the extracted figures;
+#   - ratios shown to the analyst.
+# A bank, insurer or fund type is added as another file with the same shape.
+#
+# Conventions:
+#   - Labels are matched after normalization: case, accents, leading "+ - *",
+#     trailing ":" and "(*)" are ignored, and "&" reads as "et".
+#   - A wording only has to be unique inside its section: "Autres passifs
+#     financiers" is non-current in some statements and current in others.
+#   - Amounts are stored as printed; expense lines are positive amounts.
+#   - A field marked `optional` is a line that companies leave out when it is
+#     zero, so a missing value counts as 0. Any other missing value means a
+#     formula that uses it is not calculated.
+#   - Formulas use field or derived ids with + - * / and parentheses.
+
+id: non_financial
+name: Non-financial companies
+
+statements:
+  - id: balance_sheet_assets
+    name: Balance sheet - assets
+    titles: [Bilan, Actifs, Bilan - actifs]
+    sections:
+      - id: non_current_assets
+        name: Non-current assets
+        titles: [Actifs non courants, Actifs immobilisés]
+        fields:
+          - id: intangible_assets
+            label: Immobilisations incorporelles
+          - id: tangible_assets
+            label: Immobilisations corporelles
+          - id: financial_assets
+            label: Immobilisations financières
+            synonyms: [Immobilisation financières]
+          - id: fixed_assets_total
+            label: Total des actifs immobilisés
+          - id: other_non_current_assets
+            label: Autres actifs non courants
+            optional: true
+          - id: non_current_assets_total
+            label: Total des actifs non courants
+            synonyms: [Total actifs non courants]
+      - id: current_assets
+        name: Current assets
+        titles: [Actifs courants]
+        fields:
+          - id: inventories
+            label: Stocks
+            synonyms: [Total des stocks, Valeurs d'exploitation nettes]
+            optional: true
+          - id: trade_receivables
+            label: Clients et comptes rattachés
+            synonyms:
+              - Total des clients et comptes rattachés
+              - Clients et comptes rattachés nets
+          - id: other_current_assets
+            label: Autres actifs courants
+            synonyms: [Autres actifs courants nets]
+          - id: short_term_investments
+            label: Placements et autres actifs financiers
+            optional: true
+          - id: cash
+            label: Liquidités et équivalents de liquidités
+            synonyms: [Liquidités nettes]
+          - id: current_assets_total
+            label: Total des actifs courants
+            synonyms: [Total actifs courants]
+      - id: assets_total
+        name: Total assets
+        titles: []
+        fields:
+          - id: total_assets
+            label: Total des actifs
+            synonyms: [Total actifs, Total de l'actif]
+
+  - id: balance_sheet_equity_liabilities
+    name: Balance sheet - equity and liabilities
+    titles: [Capitaux propres et passifs, Bilan - capitaux propres et passifs]
+    sections:
+      - id: equity
+        name: Equity
+        titles: [Capitaux propres]
+        fields:
+          - id: share_capital
+            label: Capital social
+          - id: reserves
+            label: Réserves
+            synonyms:
+              - Réserve légale
+              - Réserves légales
+              - Réserves consolidées
+              - Réserves consolidés
+              - Réserves consolidés (part du groupe)
+              - Réserves et primes liées au capital
+            optional: true
+          - id: other_equity
+            label: Autres capitaux propres
+            optional: true
+          - id: retained_earnings
+            label: Résultats reportés
+            optional: true
+          - id: equity_before_net_income
+            label: Total des capitaux propres avant résultat
+            synonyms: [Total des capitaux propres avant résultat de l'exercice]
+          - id: equity_net_income
+            label: Résultat de l'exercice
+            synonyms:
+              - Résultat net de l'exercice
+              - Résultat de l'exercice - part du groupe
+              - Résultat net de l'exercice (part du groupe)
+          - id: total_equity
+            label: Total des capitaux propres avant affectation
+            synonyms:
+              - Total des capitaux propres
+              - Total des capitaux propres après résultat
+              - Total des capitaux propres - part du groupe
+              - Capitaux propres part du groupe
+          - id: minority_interests
+            label: Total des intérêts minoritaires
+            optional: true
+      - id: non_current_liabilities
+        name: Non-current liabilities
+        titles: [Passifs non courants]
+        fields:
+          - id: long_term_borrowings
+            label: Emprunts
+            synonyms: [Emprunts et dettes assimilées, Emprunts et dettes financières]
+            optional: true
+          - id: other_non_current_financial_liabilities
+            label: Autres passifs financiers
+            optional: true
+          - id: provisions
+            label: Provisions
+            synonyms: [Provisions pour risques et charges]
+            optional: true
+          - id: other_non_current_liabilities
+            label: Autres passifs non courants
+            optional: true
+          - id: non_current_liabilities_total
+            label: Total des passifs non courants
+            synonyms: [Total passifs non courants]
+      - id: current_liabilities
+        name: Current liabilities
+        titles: [Passifs courants]
+        fields:
+          - id: trade_payables
+            label: Fournisseurs et comptes rattachés
+          - id: other_current_liabilities
+            label: Autres passifs courants
+          - id: bank_overdrafts_and_other_financial_liabilities
+            label: Concours bancaires et autres passifs financiers
+            synonyms: [Concours bancaires]
+            optional: true
+          - id: other_current_financial_liabilities
+            label: Autres passifs financiers
+            synonyms: [Autres passifs financiers courants]
+            optional: true
+          - id: current_liabilities_total
+            label: Total des passifs courants
+            synonyms: [Total passifs courants]
+      - id: liabilities_total
+        name: Totals
+        titles: [Passifs]
+        fields:
+          - id: total_liabilities
+            label: Total des passifs
+            synonyms: [Total passifs]
+          - id: total_equity_and_liabilities
+            label: Total des capitaux propres et des passifs
+            synonyms:
+              - Total des capitaux propres et passifs
+              - Total capitaux propres et passifs
+
+  - id: income_statement
+    name: Income statement
+    titles: [État de résultat, Etat de résultat, Compte de résultat]
+    sections:
+      - id: operating_income
+        name: Operating income
+        titles: [Produits d'exploitation]
+        fields:
+          - id: revenue
+            label: Revenus
+            synonyms: [Chiffre d'affaires, Revenus nets]
+          - id: other_operating_income
+            label: Autres produits d'exploitation
+            optional: true
+          - id: capitalized_production
+            label: Production immobilisée
+            optional: true
+          - id: operating_income_total
+            label: Total des produits d'exploitation
+      - id: operating_expenses
+        name: Operating expenses
+        titles: [Charges d'exploitation]
+        fields:
+          - id: inventory_change
+            label: Variation des stocks des produits finis et des encours
+            synonyms:
+              - Variation de stock de produits finis
+              - Variation de stock de produits finis et encours
+              - Variations des stocks d'encours et produits finis
+            optional: true
+          - id: purchases_consumed
+            label: Achats consommés
+            synonyms:
+              - Achats d'approvisionnements consommés
+              - Achats d'approvisionnement consommés
+              - Achats consommés de matières et d'emballages
+              - Achats de marchandises consommés
+            optional: true
+          - id: staff_costs
+            label: Charges de personnel
+            synonyms: [Charges de personnels]
+          - id: depreciation_and_provisions
+            label: Dotations aux amortissements et aux provisions
+            synonyms:
+              - Dotations nettes aux amortissements et provisions
+              - Dotations aux amortissements
+          - id: other_operating_expenses
+            label: Autres charges d'exploitation
+            optional: true
+          - id: operating_expenses_total
+            label: Total des charges d'exploitation
+      - id: results
+        name: Results
+        titles: [Autres charges et produits ordinaires]
+        fields:
+          - id: operating_profit
+            label: Résultat d'exploitation
+          - id: net_financial_expenses
+            label: Charges financières nettes
+            synonyms: [Produits et charges financiers nets]
+            optional: true
+          - id: investment_income
+            label: Produits des placements
+            synonyms: [Produits de placements]
+            optional: true
+          - id: other_ordinary_gains
+            label: Autres gains ordinaires
+            optional: true
+          - id: other_ordinary_losses
+            label: Autres pertes ordinaires
+            optional: true
+          - id: profit_before_tax
+            label: Résultat des activités ordinaires avant impôt
+            synonyms:
+              - Résultat des activités ordinaires avant impôts
+              - Résultat activités ordinaires avant impôt
+              - Résultat des activités ordinaires avant réinvestissements et impôt
+          - id: income_tax
+            label: Impôt sur les bénéfices
+            synonyms: [Impôt sur le bénéfice, Impôt sur les sociétés]
+            optional: true
+          - id: profit_after_tax
+            label: Résultat des activités ordinaires après impôt
+            synonyms:
+              - Résultat des activités ordinaires après impôts
+              - Résultat activités ordinaires après impôt
+          - id: extraordinary_items
+            label: Éléments extraordinaires
+            synonyms: [Eléments extraordinaires (pertes), Eléments extraordinaires (gains)]
+            optional: true
+          - id: net_income
+            label: Résultat net de l'exercice
+            synonyms:
+              - Résultat net
+              - Résultat net consolidé de l'exercice
+              - Résultat consolidé - part du groupe
+
+  - id: cash_flow_statement
+    name: Cash flow statement
+    titles: [État de flux de trésorerie, Etat des flux de trésorerie, Flux de trésorerie]
+    sections:
+      - id: cash_flows
+        name: Cash flows
+        titles: []
+        fields:
+          - id: operating_cash_flow
+            label: Flux de trésorerie provenant de l'exploitation
+            synonyms:
+              - Flux de trésorerie liés à l'exploitation
+              - Flux de trésorerie affectés à l'exploitation
+              - Flux de trésoreries provenant de l'exploitation
+              - Flux provenant des activités d'exploitation
+          - id: investing_cash_flow
+            label: Flux de trésorerie affectés aux activités d'investissement
+            synonyms:
+              - Flux de trésorerie liés aux activités d'investissement
+              - Flux de trésorerie provenant des activités d'investissement
+              - Flux de trésorerie lié aux activités d'investissement
+              - Flux affectés aux activités d'investissement
+          - id: financing_cash_flow
+            label: Flux de trésorerie affectés aux activités de financement
+            synonyms:
+              - Flux de trésorerie liés aux activités de financement
+              - Flux de trésorerie provenant des activités de financement
+              - Flux de trésorerie lié aux activités de financement
+              - Flux de trésorerie affecté aux activités de financement
+              - Flux de trésorerie liés activités de financement
+          - id: exchange_rate_effect
+            label: Incidence des variations des taux de change sur les liquidités et équivalents de liquidités
+            optional: true
+          - id: cash_change
+            label: Variation de trésorerie
+            synonyms: [Variation de la trésorerie]
+          - id: cash_at_beginning
+            label: Trésorerie au début de l'exercice
+          - id: cash_at_end
+            label: Trésorerie à la clôture de l'exercice
+            synonyms: [Trésorerie à la fin de l'exercice]
+
+# Values the statements do not print, calculated from fields. A derived value
+# may use the ones listed before it.
+derived:
+  - id: ebitda
+    name: EBITDA (excédent brut d'exploitation)
+    formula: operating_profit + depreciation_and_provisions
+  - id: financial_debt
+    name: Financial debt
+    formula: >-
+      long_term_borrowings + other_non_current_financial_liabilities
+      + bank_overdrafts_and_other_financial_liabilities + other_current_financial_liabilities
+  - id: net_debt
+    name: Net financial debt
+    formula: financial_debt - cash
+  - id: simplified_cash_earnings
+    name: Simplified cash earnings (CAF simplifiée)
+    # Simplified: write-backs of provisions and gains on disposals are not removed.
+    formula: net_income + depreciation_and_provisions
+
+# Each check compares two amounts. A check is not run when one of its values is
+# missing. The tolerance absorbs rounding printed in the statements themselves.
+checks:
+  - id: balance_sheet_balances
+    description: Total assets equal total equity and liabilities
+    left: total_assets
+    right: total_equity_and_liabilities
+    tolerance: 1
+  - id: assets_add_up
+    description: Total assets equal non-current plus current assets
+    left: total_assets
+    right: non_current_assets_total + current_assets_total
+    tolerance: 1
+  - id: liabilities_add_up
+    description: Total liabilities equal non-current plus current liabilities
+    left: total_liabilities
+    right: non_current_liabilities_total + current_liabilities_total
+    tolerance: 1
+  - id: equity_and_liabilities_add_up
+    description: Total equity and liabilities equal equity, minority interests and liabilities
+    left: total_equity_and_liabilities
+    right: total_equity + minority_interests + total_liabilities
+    tolerance: 1
+  - id: equity_includes_net_income
+    description: Equity equals equity before net income plus the net income of the year
+    left: total_equity
+    right: equity_before_net_income + equity_net_income
+    tolerance: 1
+  - id: operating_profit_adds_up
+    description: Operating profit equals operating income minus operating expenses
+    left: operating_profit
+    right: operating_income_total - operating_expenses_total
+    tolerance: 1
+  - id: net_income_matches_balance_sheet
+    description: Net income in the income statement equals the one in the balance sheet
+    left: net_income
+    right: equity_net_income
+    tolerance: 1
+  - id: cash_change_adds_up
+    description: Change in cash equals the sum of the three cash flows
+    left: cash_change
+    right: operating_cash_flow + investing_cash_flow + financing_cash_flow + exchange_rate_effect
+    tolerance: 1
+  - id: cash_change_matches_balances
+    description: Change in cash equals cash at the end minus cash at the beginning
+    left: cash_change
+    right: cash_at_end - cash_at_beginning
+    tolerance: 1
+
+# Ratios describe the company's situation; they never decide on a loan.
+# unit: ratio (shown as 1.25x), percent (the formula gives 0.125, shown as 12.5 %)
+# or amount (shown in the statement's currency).
+ratios:
+  - id: current_ratio
+    name: Liquidité générale
+    family: liquidity
+    formula: current_assets_total / current_liabilities_total
+    unit: ratio
+    meaning: Can short-term assets cover the debts due within a year?
+  - id: quick_ratio
+    name: Liquidité réduite
+    family: liquidity
+    formula: (current_assets_total - inventories) / current_liabilities_total
+    unit: ratio
+    meaning: Same question without counting stock, which may be slow to sell.
+  - id: cash_ratio
+    name: Liquidité immédiate
+    family: liquidity
+    formula: cash / current_liabilities_total
+    unit: ratio
+    meaning: Share of short-term debts that available cash could pay today.
+  - id: working_capital
+    name: Fonds de roulement
+    family: liquidity
+    formula: total_equity + non_current_liabilities_total - non_current_assets_total
+    unit: amount
+    meaning: Long-term money left after financing fixed assets, available for daily operations.
+  - id: equity_ratio
+    name: Autonomie financière
+    family: solvency
+    formula: total_equity / total_equity_and_liabilities
+    unit: percent
+    meaning: Share of the company financed by its owners rather than by creditors.
+  - id: gearing
+    name: Gearing (endettement)
+    family: solvency
+    formula: financial_debt / total_equity
+    unit: ratio
+    meaning: Financial debt for each dinar of equity.
+  - id: net_debt_to_ebitda
+    name: Dette nette / EBE
+    family: solvency
+    formula: net_debt / ebitda
+    unit: ratio
+    meaning: Years of operating cash earnings needed to repay net financial debt.
+  - id: interest_coverage
+    name: Couverture des frais financiers
+    family: solvency
+    # Uses net financial expenses (interest minus financial income): slightly optimistic.
+    formula: operating_profit / net_financial_expenses
+    unit: ratio
+    meaning: How many times operating profit covers the cost of debt.
+  - id: repayment_capacity
+    name: Capacité de remboursement
+    family: solvency
+    formula: financial_debt / simplified_cash_earnings
+    unit: ratio
+    meaning: Years of cash earnings needed to repay financial debt.
+  - id: ebitda_margin
+    name: Marge d'EBE
+    family: profitability
+    formula: ebitda / revenue
+    unit: percent
+    meaning: Cash earned by operations for each dinar of revenue.
+  - id: operating_margin
+    name: Marge opérationnelle
+    family: profitability
+    formula: operating_profit / revenue
+    unit: percent
+    meaning: Operating profit for each dinar of revenue, after depreciation.
+  - id: return_on_equity
+    name: Rentabilité des capitaux propres (ROE)
+    family: profitability
+    formula: net_income / total_equity
+    unit: percent
+    meaning: Profit earned for the owners on the money they invested.
+  - id: return_on_assets
+    name: Rentabilité des actifs (ROA)
+    family: profitability
+    formula: net_income / total_assets
+    unit: percent
+    meaning: Profit earned on everything the company uses.
