@@ -4,7 +4,7 @@ import logging
 import time
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from credit_risk.db.models import Document, Job, StepRun
@@ -62,9 +62,19 @@ def claim_next_job(session: Session) -> Job | None:
 
 
 def run_job(session: Session, job: Job) -> None:
-    """Run the pipeline steps of a job, skipping the steps already done."""
+    """Run the pipeline steps of a job, skipping the steps already done.
+
+    Each step gets a step_run row as soon as it starts (status "running"), so the
+    step in progress can be watched; the row is completed when the step ends.
+    """
     document = session.get(Document, job.document_id)
     document.status = "processing"
+    # Steps left "running" by a worker that stopped will never end: say so.
+    session.execute(
+        update(StepRun)
+        .where(StepRun.job_id == job.id, StepRun.status == "running")
+        .values(status="interrupted")
+    )
     session.commit()
 
     done = set(
@@ -76,35 +86,29 @@ def run_job(session: Session, job: Job) -> None:
     for name, step in STEPS:
         if name in done:
             continue
+        run = StepRun(job_id=job.id, step=name, status="running")
+        session.add(run)
+        session.commit()
+        logger.info("Job %s: step %s started", job.id, name)
         start = time.perf_counter()
         try:
             step(session, document)
         except Exception as error:
             session.rollback()
-            session.add(
-                StepRun(
-                    job_id=job.id,
-                    step=name,
-                    status="failed",
-                    duration_seconds=time.perf_counter() - start,
-                    error=str(error),
-                )
-            )
+            run.status = "failed"
+            run.duration_seconds = time.perf_counter() - start
+            run.error = str(error)
             job.status = "failed"
             job.error = f"{name}: {error}"
             job.finished_at = func.now()
             document.status = "failed"
             session.commit()
+            logger.error("Job %s: step %s failed: %s", job.id, name, error)
             return
-        session.add(
-            StepRun(
-                job_id=job.id,
-                step=name,
-                status="done",
-                duration_seconds=time.perf_counter() - start,
-            )
-        )
+        run.status = "done"
+        run.duration_seconds = time.perf_counter() - start
         session.commit()
+        logger.info("Job %s: step %s done in %.1f s", job.id, name, run.duration_seconds)
 
     job.status = "done"
     job.finished_at = func.now()
