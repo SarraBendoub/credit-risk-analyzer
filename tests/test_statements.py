@@ -164,3 +164,12 @@ def test_row_label_drops_note_references_and_amounts():
 
 def test_empty_document():
     assert classify_pages([], NON_FINANCIAL) == []
+
+
+def test_auditor_report_is_a_title_not_words_in_a_sentence():
+    note = "Opération courante. En\nconséquence, aucun rapport spécial n'a été émis à ce sujet."
+    titles = "Rapports des commissaires aux comptes\nExercice 2024"
+    kinds = classify_pages(
+        [COVER, ASSETS, LIABILITIES, INCOME, CASH_FLOW, NOTES_START, note, titles], NON_FINANCIAL
+    )
+    assert kinds[-2:] == [NOTES, OTHER]

@@ -154,6 +154,12 @@ def test_normalize_label_ignores_printing_differences():
     assert normalize_label("  * Résultat  NET de l'exercice : ") == "resultat net de l'exercice"
     assert normalize_label("Autres charges d'exploitation (*)") == "autres charges d'exploitation"
     assert normalize_label("Fournisseurs & comptes") == "fournisseurs et comptes"
+    # The typographic apostrophe is kept, not removed with the accents.
+    assert normalize_label("Achats d’approvisionnements") == "achats d'approvisionnements"
+    # Words between < > are an alternative printed in the label.
+    assert normalize_label("Flux affectés au <provenant du> financement") == (
+        "flux affectes au financement"
+    )
 
 
 def test_ratios_calculate_from_values():

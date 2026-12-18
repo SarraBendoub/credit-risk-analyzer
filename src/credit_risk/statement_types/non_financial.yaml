@@ -196,6 +196,7 @@ statements:
             optional: true
           - id: operating_income_total
             label: Total des produits d'exploitation
+            synonyms: [Total produits d'exploitation]
       - id: operating_expenses
         name: Operating expenses
         titles: [Charges d'exploitation]
@@ -228,6 +229,7 @@ statements:
             optional: true
           - id: operating_expenses_total
             label: Total des charges d'exploitation
+            synonyms: [Total charges d'exploitation]
       - id: results
         name: Results
         titles: [Autres charges et produits ordinaires]
@@ -289,6 +291,8 @@ statements:
               - Flux de trésorerie affectés à l'exploitation
               - Flux de trésoreries provenant de l'exploitation
               - Flux provenant des activités d'exploitation
+              - Flux de trésorerie liés aux opérations d'exploitation
+              - Total des flux de trésorerie liés aux opérations d'exploitation
           - id: investing_cash_flow
             label: Flux de trésorerie affectés aux activités d'investissement
             synonyms:
@@ -296,6 +300,11 @@ statements:
               - Flux de trésorerie provenant des activités d'investissement
               - Flux de trésorerie lié aux activités d'investissement
               - Flux affectés aux activités d'investissement
+              - Flux de trésorerie liés à l'investissement
+              - Flux de trésorerie affectés à l'investissement
+              - Flux de trésorerie provenant de l'investissement
+              - Flux de trésorerie liés aux opérations d'investissement
+              - Total des flux de trésorerie liés aux opérations d'investissement
           - id: financing_cash_flow
             label: Flux de trésorerie affectés aux activités de financement
             synonyms:
@@ -304,6 +313,11 @@ statements:
               - Flux de trésorerie lié aux activités de financement
               - Flux de trésorerie affecté aux activités de financement
               - Flux de trésorerie liés activités de financement
+              - Flux de trésorerie liés au financement
+              - Flux de trésorerie affectés au financement
+              - Flux de trésorerie provenant du financement
+              - Flux de trésorerie liés aux opérations de financement
+              - Total des flux de trésorerie liés aux opérations de financement
           - id: exchange_rate_effect
             label: Incidence des variations des taux de change sur les liquidités et équivalents de liquidités
             optional: true
@@ -312,9 +326,13 @@ statements:
             synonyms: [Variation de la trésorerie]
           - id: cash_at_beginning
             label: Trésorerie au début de l'exercice
+            synonyms: [Trésorerie au début de la période]
           - id: cash_at_end
             label: Trésorerie à la clôture de l'exercice
-            synonyms: [Trésorerie à la fin de l'exercice]
+            synonyms:
+              - Trésorerie à la fin de l'exercice
+              - Trésorerie à la fin de la période
+              - Trésorerie à la clôture de la période
 
 # Values the statements do not print, calculated from fields. A derived value
 # may use the ones listed before it.

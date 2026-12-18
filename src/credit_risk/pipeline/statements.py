@@ -19,16 +19,11 @@ OTHER = "other"
 MIN_FIELDS = 4
 # A line repeated on at least this share of the pages is a running header or footer.
 REPEATED_LINE_SHARE = 0.5
-# The auditor's report is recognized by these words in the first lines of a page.
-AUDIT_MARKERS = (
-    "rapport general",
-    "rapport special",
-    "rapport du commissaire aux comptes",
-    "rapport des commissaires aux comptes",
-    "rapport d'audit",
-    "rapport d'examen limite",
-    "avis des auditeurs",
-    "messieurs les actionnaires",
+# The auditor's report starts with a title line beginning with one of these.
+AUDIT_TITLE = re.compile(
+    r"^(rapports? (general|special|du commissaire|des (co-)?commissaires|d'audit|d'examen limite)"
+    r"|avis des auditeurs"
+    r"|(mesdames,? (et )?)?messieurs les actionnaires)"
 )
 AUDIT_TITLE_LINES = 8
 
@@ -90,8 +85,11 @@ def field_counts(lines: list[str], statement_type: StatementType) -> dict[str, i
 
 
 def is_audit_report(lines: list[str]) -> bool:
-    title = " ".join(normalize_label(line) for line in lines[:AUDIT_TITLE_LINES])
-    return any(marker in title for marker in AUDIT_MARKERS)
+    """Say whether one of the first lines is a title of the auditor's report.
+
+    The title must start the line: notes may mention "aucun rapport spécial" in a sentence.
+    """
+    return any(AUDIT_TITLE.match(normalize_label(line)) for line in lines[:AUDIT_TITLE_LINES])
 
 
 def classify_pages(texts: list[str], statement_type: StatementType) -> list[str]:
