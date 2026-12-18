@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 import pytest
+import yaml
 
 from credit_risk.pipeline.digital import read_pdf
 from credit_risk.pipeline.pages import detect_page_types
@@ -154,41 +155,34 @@ def test_sfbt_scan_amounts_match_the_digital_pdf(sfbt_scan):
     assert accuracy >= MIN_OCR_ACCURACY, f"{read_right} of {sum(expected.values())} amounts"
 
 
-# Pages of each statement in each sample, and the last page of the notes (the
-# auditor's report and the cover are "other").
-STATEMENT_PAGES = {
-    "landor_efc311224.pdf": ([2], [3], [4], [5], 22),
-    "office_plast_efc311224.pdf": ([2], [3], [4], [5, 6], 23),
-    "poulina (1).pdf": ([2], [3], [4], [5], 34),
-    "sah_efd311224.pdf": ([2], [3], [4], [5], 51),
-    "sfbt_efd311225.pdf": ([2], [3], [4], [5], 38),
-    "telnet_holding_efi300625 (1).pdf": ([2], [3], [4], [5], 23),
-    "tgh_rcac_efc_pro_forma_efc311224.pdf": ([4], [5], [6], [7], 26),
+# What each page holds, written by hand: evaluation/documents.yaml. Here only the
+# digital development documents in scope, which need no OCR; the scanned and the test
+# documents are measured by evaluation/evaluate_statements.py.
+DOCUMENTS = yaml.safe_load(Path("evaluation/documents.yaml").read_text("utf-8"))
+DEVELOPMENT = [
+    d
+    for d in DOCUMENTS
+    if d["split"] == "development" and d["scope"] == "in" and d["scanned"] == "none"
+]
+STATEMENT_IDS = {
+    "assets": "balance_sheet_assets",
+    "liabilities": "balance_sheet_equity_liabilities",
+    "income": "income_statement",
+    "cash_flow": "cash_flow_statement",
 }
-STATEMENTS = (
-    "balance_sheet_assets",
-    "balance_sheet_equity_liabilities",
-    "income_statement",
-    "cash_flow_statement",
-)
 
 
-@pytest.mark.parametrize("name", sorted(STATEMENT_PAGES))
-def test_each_page_of_the_samples_gets_its_kind(name):
+@pytest.mark.parametrize("document", DEVELOPMENT, ids=lambda d: Path(d["file"]).name)
+def test_each_page_of_the_samples_gets_its_kind(document):
     # The text layer of the PDF stands in for the Docling text here, so the test stays fast.
-    *statement_pages, last_note = STATEMENT_PAGES[name]
-    pdf = pdfium.PdfDocument(DATA / name)
+    pdf = pdfium.PdfDocument(Path("data") / document["file"])
     texts = [page.get_textpage().get_text_range() for page in pdf]
-    expected = {
-        page: kind
-        for kind, pages in zip(STATEMENTS, statement_pages, strict=True)
-        for page in pages
-    }
-    last_statement = max(expected)
-    expected = [
-        expected.get(page, NOTES if last_statement < page <= last_note else OTHER)
-        for page in range(1, len(texts) + 1)
-    ]
+    expected = [OTHER] * len(texts)
+    for first, last in document["notes"]:
+        expected[first - 1 : last] = [NOTES] * (last - first + 1)
+    for name, pages in document["statements"].items():
+        for page in pages:
+            expected[page - 1] = STATEMENT_IDS[name]
 
     found = classify_pages(texts, get_statement_type("non_financial"))
 

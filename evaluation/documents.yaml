@@ -1,0 +1,309 @@
+# Documents used to measure the pipeline, with what each page holds, written by hand
+# from the PDF pages (not from the pipeline output).
+#
+# The PDFs are public statements of Tunisian listed companies, published by the
+# Conseil du Marché Financier. They are kept in data/ (not in git).
+#
+#   split:      development = looked at while designing the rules;
+#               test = only measured, never used to change the rules.
+#               The 7 original samples are development. The collected documents were
+#               split at random before any measurement, half and half within each kind
+#               (digital, scanned, interim or consolidated, out of scope): see
+#               evaluation/split_documents.py. A document never moves from test to
+#               development because it fails.
+#   scope:      in = a statement the pipeline should read. A document out of scope
+#               (other statement type or language) is listed so that later checks can
+#               measure that it is flagged; it is not scored as a page classification.
+#   scanned:    none, partial or full.
+#   statements: page numbers in the PDF (not the printed page numbers).
+#   notes:      page ranges of the notes and other company information. Any page not in
+#               a statement or in the notes is "other": cover, contents, auditor's report.
+#   remark:     what makes the document worth having.
+
+- file: pdf/landor_efc311224.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 22]]
+  remark: consolidated; income statement by business segment in the notes
+
+- file: pdf/office_plast_efc311224.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5, 6]}
+  notes: [[7, 23]]
+  remark: consolidated; cash flow statement continues on the next page
+
+- file: pdf/poulina (1).pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 34]]
+  remark: interim
+
+- file: pdf/sah_efd311224.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 51]]
+  remark: net subtotal lines have no label
+
+- file: pdf/sfbt_efd311225.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 38]]
+  remark: also available as page images in data/scanned
+
+- file: pdf/telnet_holding_efi300625 (1).pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 23]]
+  remark: interim; no title at the top of the statement pages
+
+- file: pdf/tgh_rcac_efc_pro_forma_efc311224.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [4], liabilities: [5], income: [6], cash_flow: [7]}
+  notes: [[8, 26]]
+  remark: pro forma; auditor's report first; its title is a running header on every page
+
+- file: test/adwya_efd311221.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 23]]
+
+- file: test/air_liquide_efd311224.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 26]]
+
+- file: test/air_liquide_efi300625.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 26]]
+  remark: interim; the auditor's report is a limited review
+
+- file: test/alkimia_ef_31.12.2025.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 25]]
+  remark: sustainability section before the auditor's report
+
+- file: test/ams_efc311219.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [1], liabilities: [2], income: [3], cash_flow: [4]}
+  notes: [[5, 27]]
+  remark: the assets are on the cover page
+
+- file: test/artes_efd311223.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 26]]
+  remark: the auditor's report starts in the middle of page 26
+
+- file: test/assad_efd311222.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 27]]
+
+- file: test/attijari_leasing_efd311224.pdf
+  split: test
+  scope: out
+  scanned: none
+  statements: {assets: [2], liabilities: [2], income: [4], cash_flow: [5]}
+  notes: [[6, 70]]
+  remark: leasing company (financial sector); off-balance sheet statement on page 3
+
+- file: test/carthage_cement_efd311223.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 39]]
+
+- file: test/cellcom_efd31122025.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 28]]
+  remark: the income statement is titled "Bilan"; the auditor's report starts in the middle of page 28
+
+- file: test/cerealis_efc311221.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 22]]
+  remark: consolidated
+
+- file: test/cerealis_efd311221.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 19]]
+
+- file: test/efd_2025_sotuver_-annule_et_remplace.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 34]]
+
+- file: test/elbene_efd311218.pdf
+  split: test
+  scope: in
+  scanned: partial
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 26]]
+  remark: the auditor's report is scanned
+
+- file: test/electrostar_efd311220.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 28]]
+
+- file: test/essoukna_efd311224.pdf
+  split: development
+  scope: in
+  scanned: full
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 47]]
+
+- file: test/eurocycles_efd311224.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 31]]
+
+- file: test/gif_efd311220.pdf
+  split: test
+  scope: in
+  scanned: partial
+  statements: {assets: [1], liabilities: [2], income: [3], cash_flow: [4]}
+  notes: [[5, 17]]
+  remark: the assets are an image on the digital cover page
+
+- file: test/new_body_line_efd311225.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 19], [28, 31]]
+  remark: more notes after the auditor's report
+
+- file: test/servicom_efd311221.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 19]]
+
+- file: test/siphat_efd311219.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 26]]
+
+- file: test/sitex_efd311223.pdf
+  split: development
+  scope: in
+  scanned: partial
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 28]]
+  remark: the auditor's report is scanned
+
+- file: test/smart_tunisie_efd311224.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 35]]
+
+- file: test/smg_efd311223.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 30]]
+
+- file: test/somocer_efindiv31.12.2023.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 38]]
+  remark: marked as a draft
+
+- file: test/sotetel_efd311224.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 20]]
+  remark: page 20 is blank
+
+- file: test/sotipapier_efd311225.pdf
+  split: test
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 31]]
+
+- file: test/sotrapil_efd311224.pdf
+  split: development
+  scope: out
+  scanned: full
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 31]]
+  remark: written in Arabic
+
+- file: test/stip_efd311224.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 40]]
+
+- file: test/tpr_efd311222.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 24]]
+  remark: page 25 is only the title "Rapports général et spécial"
+
+- file: test/unimed_efd311223.pdf
+  split: development
+  scope: in
+  scanned: none
+  statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
+  notes: [[6, 32]]
