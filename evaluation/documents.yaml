@@ -18,6 +18,13 @@
 #   statements: page numbers in the PDF (not the printed page numbers).
 #   notes:      page ranges of the notes and other company information. Any page not in
 #               a statement or in the notes is "other": cover, contents, auditor's report.
+#   metadata:   what the document is, read from the cover and the statement pages:
+#               company (the name line of the cover), period_end (from the cover sentence),
+#               unit (dinar, thousand_dinars or million_dinars), columns (the columns of
+#               every statement, as "type date"; columns_by_statement when one statement
+#               differs), and warnings (interim, consolidated, pro_forma, financial_sector,
+#               draft, column_dates_repeated). For a document out of scope, only the keys
+#               that are measured.
 #   remark:     what makes the document worth having.
 
 - file: pdf/landor_efc311224.pdf
@@ -26,6 +33,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 22]]
+  metadata:
+    company: "SOCIETE LAND’OR"
+    period_end: 2024-12-31
+    unit: dinar
+    columns: [real 2024-12-31, real 2023-12-31]
+    warnings: [consolidated]
   remark: consolidated; income statement by business segment in the notes
 
 - file: pdf/office_plast_efc311224.pdf
@@ -34,6 +47,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5, 6]}
   notes: [[7, 23]]
+  metadata:
+    company: "OFFICE PLAST"
+    period_end: 2024-12-31
+    unit: dinar
+    columns: [real 2024-12-31, real 2023-12-31]
+    warnings: [consolidated]
   remark: consolidated; cash flow statement continues on the next page
 
 - file: pdf/poulina (1).pdf
@@ -42,6 +61,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 34]]
+  metadata:
+    company: "POULINA GROUP HOLDING S.A."
+    period_end: 2025-06-30
+    unit: dinar
+    columns: [real 2025-06-30, real 2024-06-30, real 2024-12-31]
+    warnings: [interim]
   remark: interim
 
 - file: pdf/sah_efd311224.pdf
@@ -50,6 +75,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 51]]
+  metadata:
+    company: "SOCIETE D’ARTICLES HYGIENIQUES -SAH-"
+    period_end: 2024-12-31
+    unit: dinar
+    columns: [real 2024-12-31, real 2023-12-31]
+    warnings: []
   remark: net subtotal lines have no label
 
 - file: pdf/sfbt_efd311225.pdf
@@ -58,6 +89,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 38]]
+  metadata:
+    company: "SOCIETE DE FABRICATION DES BOISSONS DE TUNISIE"
+    period_end: 2025-12-31
+    unit: dinar
+    columns: [real 2025-12-31, real 2024-12-31]
+    warnings: []
   remark: also available as page images in data/scanned
 
 - file: pdf/telnet_holding_efi300625 (1).pdf
@@ -66,6 +103,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 23]]
+  metadata:
+    company: "TELNET HOLDING"
+    period_end: 2025-06-30
+    unit: dinar
+    columns: [real 2025-06-30, real 2024-06-30, real 2024-12-31]
+    warnings: [interim, column_dates_repeated]
   remark: interim; no title at the top of the statement pages
 
 - file: pdf/tgh_rcac_efc_pro_forma_efc311224.pdf
@@ -74,6 +117,12 @@
   scanned: none
   statements: {assets: [4], liabilities: [5], income: [6], cash_flow: [7]}
   notes: [[8, 26]]
+  metadata:
+    company: "SOCIETE TAWASOL GROUP HOLDING SA"
+    period_end: 2024-12-31
+    unit: dinar
+    columns: [real 2024-12-31, adjustment 2024-12-31, pro_forma 2024-12-31, real 2023-12-31]
+    warnings: [consolidated, pro_forma]
   remark: pro forma; auditor's report first; its title is a running header on every page
 
 - file: test/adwya_efd311221.pdf
@@ -82,6 +131,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 23]]
+  metadata:
+    company: "SOCIETE ADWYA"
+    period_end: 2021-12-31
+    unit: dinar
+    columns: [real 2021-12-31, real 2020-12-31]
+    warnings: []
 
 - file: test/air_liquide_efd311224.pdf
   split: development
@@ -89,6 +144,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 26]]
+  metadata:
+    company: "AIR LIQUIDE TUNISIE"
+    period_end: 2024-12-31
+    unit: dinar
+    columns: [real 2024-12-31, real 2023-12-31]
+    warnings: []
 
 - file: test/air_liquide_efi300625.pdf
   split: development
@@ -96,6 +157,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 26]]
+  metadata:
+    company: "AIR LIQUIDE TUNISIE"
+    period_end: 2025-06-30
+    unit: dinar
+    columns: [real 2025-06-30, real 2024-06-30, real 2024-12-31]
+    warnings: [interim]
   remark: interim; the auditor's report is a limited review
 
 - file: test/alkimia_ef_31.12.2025.pdf
@@ -104,6 +171,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 25]]
+  metadata:
+    company: "SOCIETE CHIMIQUE ALKIMIA"
+    period_end: 2025-12-31
+    unit: dinar
+    columns: [real 2025-12-31, real 2024-12-31]
+    warnings: []
   remark: sustainability section before the auditor's report
 
 - file: test/ams_efc311219.pdf
@@ -112,6 +185,12 @@
   scanned: none
   statements: {assets: [1], liabilities: [2], income: [3], cash_flow: [4]}
   notes: [[5, 27]]
+  metadata:
+    company: "SOCIETE LES ATELIERS MECANIQUES DU SAHEL -AMS SA"
+    period_end: 2019-12-31
+    unit: dinar
+    columns: [real 2019-12-31, real 2018-12-31]
+    warnings: []
   remark: the assets are on the cover page
 
 - file: test/artes_efd311223.pdf
@@ -120,6 +199,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 26]]
+  metadata:
+    company: "Automobile Réseau Tunisien & Service -ARTES"
+    period_end: 2023-12-31
+    unit: dinar
+    columns: [real 2023-12-31, real 2022-12-31]
+    warnings: []
   remark: the auditor's report starts in the middle of page 26
 
 - file: test/assad_efd311222.pdf
@@ -128,6 +213,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 27]]
+  metadata:
+    company: "L’ACCUMULATEUR TUNISIEN ASSAD"
+    period_end: 2022-12-31
+    unit: dinar
+    columns: [real 2022-12-31, real 2021-12-31]
+    warnings: []
 
 - file: test/attijari_leasing_efd311224.pdf
   split: test
@@ -135,6 +226,9 @@
   scanned: none
   statements: {assets: [2], liabilities: [2], income: [4], cash_flow: [5]}
   notes: [[6, 70]]
+  metadata:
+    company: "ATTIJARI LEASING"
+    warnings: [financial_sector]
   remark: leasing company (financial sector); off-balance sheet statement on page 3
 
 - file: test/carthage_cement_efd311223.pdf
@@ -143,6 +237,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 39]]
+  metadata:
+    company: "CARTHAGE CEMENT"
+    period_end: 2023-12-31
+    unit: dinar
+    columns: [real 2023-12-31, real 2022-12-31]
+    warnings: []
 
 - file: test/cellcom_efd31122025.pdf
   split: test
@@ -150,6 +250,13 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 28]]
+  metadata:
+    company: "CELLCOM"
+    period_end: 2025-12-31
+    unit: dinar
+    columns: [real 2025-12-31, pro_forma 2024-12-31, real 2024-12-31]
+    columns_by_statement: {assets: [real 2025-12-31, real 2024-12-31]}
+    warnings: [pro_forma]
   remark: the income statement is titled "Bilan"; the auditor's report starts in the middle of page 28
 
 - file: test/cerealis_efc311221.pdf
@@ -158,6 +265,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 22]]
+  metadata:
+    company: "GROUPE CEREALIS.SA"
+    period_end: 2021-12-31
+    unit: dinar
+    columns: [real 2021-12-31, real 2020-12-31]
+    warnings: [consolidated]
   remark: consolidated
 
 - file: test/cerealis_efd311221.pdf
@@ -166,6 +279,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 19]]
+  metadata:
+    company: "SOCIETE CEREALIS.SA"
+    period_end: 2021-12-31
+    unit: dinar
+    columns: [real 2021-12-31, real 2020-12-31]
+    warnings: []
 
 - file: test/efd_2025_sotuver_-annule_et_remplace.pdf
   split: development
@@ -173,6 +292,13 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 34]]
+  metadata:
+    company: "SOCIETE TUNISIENNE DE VERRERIES"
+    period_end: 2025-12-31
+    unit: dinar
+    columns: [real 2025-12-31, real 2024-12-31, variation]
+    columns_by_statement: {cash_flow: [real 2025-12-31, real 2024-12-31]}
+    warnings: []
 
 - file: test/elbene_efd311218.pdf
   split: test
@@ -180,6 +306,12 @@
   scanned: partial
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 26]]
+  metadata:
+    company: "SOCIETE ELBENE INDUSTRIE"
+    period_end: 2018-12-31
+    unit: dinar
+    columns: [real 2018-12-31, real 2017-12-31]
+    warnings: []
   remark: the auditor's report is scanned
 
 - file: test/electrostar_efd311220.pdf
@@ -188,6 +320,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 28]]
+  metadata:
+    company: "SOCIETE ELECTROSTAR"
+    period_end: 2020-12-31
+    unit: dinar
+    columns: [real 2020-12-31, real 2019-12-31]
+    warnings: []
 
 - file: test/essoukna_efd311224.pdf
   split: development
@@ -195,6 +333,12 @@
   scanned: full
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 47]]
+  metadata:
+    company: "ESSOUKNA"
+    period_end: 2024-12-31
+    unit: dinar
+    columns: [real 2024-12-31, real 2023-12-31]
+    warnings: []
 
 - file: test/eurocycles_efd311224.pdf
   split: test
@@ -202,6 +346,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 31]]
+  metadata:
+    company: "EURO-CYCLES.SA"
+    period_end: 2024-12-31
+    unit: dinar
+    columns: [real 2024-12-31, real 2023-12-31]
+    warnings: []
 
 - file: test/gif_efd311220.pdf
   split: test
@@ -209,6 +359,12 @@
   scanned: partial
   statements: {assets: [1], liabilities: [2], income: [3], cash_flow: [4]}
   notes: [[5, 17]]
+  metadata:
+    company: "GENERALE INDUSTRIELLE DE FILTRATION-GIF FILTER SA"
+    period_end: 2020-12-31
+    unit: dinar
+    columns: [real 2020-12-31, real 2019-12-31]
+    warnings: []
   remark: the assets are an image on the digital cover page
 
 - file: test/new_body_line_efd311225.pdf
@@ -217,6 +373,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 19], [28, 31]]
+  metadata:
+    company: "SOCIETE NEW BODY LINE"
+    period_end: 2025-12-31
+    unit: dinar
+    columns: [real 2025-12-31, real 2024-12-31]
+    warnings: []
   remark: more notes after the auditor's report
 
 - file: test/servicom_efd311221.pdf
@@ -225,6 +387,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 19]]
+  metadata:
+    company: "SERVICOM SA"
+    period_end: 2021-12-31
+    unit: dinar
+    columns: [real 2021-12-31, real 2020-12-31]
+    warnings: []
 
 - file: test/siphat_efd311219.pdf
   split: test
@@ -232,6 +400,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 26]]
+  metadata:
+    company: "Société des Industries Pharmaceutiques de Tunisie « SIPHAT »"
+    period_end: 2019-12-31
+    unit: dinar
+    columns: [real 2019-12-31, real 2018-12-31]
+    warnings: []
 
 - file: test/sitex_efd311223.pdf
   split: development
@@ -239,6 +413,12 @@
   scanned: partial
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 28]]
+  metadata:
+    company: "SOCIETE INDUSTRIELLE DES TEXTILES « SITEX »"
+    period_end: 2023-12-31
+    unit: thousand_dinars
+    columns: [real 2023-12-31, real 2022-12-31]
+    warnings: []
   remark: the auditor's report is scanned
 
 - file: test/smart_tunisie_efd311224.pdf
@@ -247,6 +427,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 35]]
+  metadata:
+    company: "SMART TUNISIE"
+    period_end: 2024-12-31
+    unit: dinar
+    columns: [real 2024-12-31, real 2023-12-31]
+    warnings: []
 
 - file: test/smg_efd311223.pdf
   split: test
@@ -254,6 +440,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 30]]
+  metadata:
+    company: "Société Magasin Général"
+    period_end: 2023-12-31
+    unit: dinar
+    columns: [real 2023-12-31, real 2022-12-31]
+    warnings: []
 
 - file: test/somocer_efindiv31.12.2023.pdf
   split: development
@@ -261,6 +453,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 38]]
+  metadata:
+    company: "SOCIETE MODERNE DE CERAMIQUE"
+    period_end: 2023-12-31
+    unit: dinar
+    columns: [real 2023-12-31, real 2022-12-31]
+    warnings: [draft]
   remark: marked as a draft
 
 - file: test/sotetel_efd311224.pdf
@@ -269,6 +467,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 20]]
+  metadata:
+    company: "Société Tunisienne d'Entreprises de Télécommunications"
+    period_end: 2024-12-31
+    unit: dinar
+    columns: [real 2024-12-31, real 2023-12-31]
+    warnings: []
   remark: page 20 is blank
 
 - file: test/sotipapier_efd311225.pdf
@@ -277,6 +481,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 31]]
+  metadata:
+    company: "Société Tunisienne Industrielle du Papier et du Carton -SOTIPAPIER"
+    period_end: 2025-12-31
+    unit: dinar
+    columns: [real 2025-12-31, real 2024-12-31]
+    warnings: []
 
 - file: test/sotrapil_efd311224.pdf
   split: development
@@ -292,6 +502,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 40]]
+  metadata:
+    company: "SOCIETE TUNISIENNE DES INDUSTRIES DE PNEUMATIQUES"
+    period_end: 2024-12-31
+    unit: dinar
+    columns: [real 2024-12-31, real 2023-12-31]
+    warnings: []
 
 - file: test/tpr_efd311222.pdf
   split: development
@@ -299,6 +515,12 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 24]]
+  metadata:
+    company: "Tunisie Profilés Aluminium -TPR-"
+    period_end: 2022-12-31
+    unit: dinar
+    columns: [real 2022-12-31, real 2021-12-31]
+    warnings: []
   remark: page 25 is only the title "Rapports général et spécial"
 
 - file: test/unimed_efd311223.pdf
@@ -307,3 +529,9 @@
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}
   notes: [[6, 32]]
+  metadata:
+    company: "UNIMED-(Unité de Fabrication de Médicaments)"
+    period_end: 2023-12-31
+    unit: dinar
+    columns: [real 2023-12-31, real 2022-12-31]
+    warnings: []

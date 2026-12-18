@@ -3,11 +3,12 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from credit_risk.db.models import Company, Document, Page
 from credit_risk.pipeline import digital, scanned
+from credit_risk.pipeline.metadata import detect_metadata
 from credit_risk.pipeline.pages import detect_page_types
 from credit_risk.pipeline.statements import classify_pages
 from credit_risk.statement_types import get_statement_type
@@ -75,6 +76,35 @@ def detect_statements(session: Session, document: Document) -> None:
         page.statement_type = kind
 
 
+def detect_document_metadata(session: Session, document: Document) -> None:
+    """Save the company, period, unit and warnings of the document, and each page's columns."""
+    pages = session.scalars(
+        select(Page).where(Page.document_id == document.id).order_by(Page.number)
+    ).all()
+    metadata = detect_metadata(
+        [page.text or "" for page in pages], [page.statement_type or "" for page in pages]
+    )
+    document.period_end = metadata.period_end
+    document.fiscal_year = metadata.period_end.year if metadata.period_end else None
+    document.unit = metadata.unit
+    document.warnings = metadata.warnings
+    for page in pages:
+        columns = metadata.columns.get(page.number)
+        page.columns = [column.as_json() for column in columns] if columns else None
+    if document.company_id is None and metadata.company:
+        document.company_id = company_named(session, metadata.company).id
+
+
+def company_named(session: Session, name: str) -> Company:
+    """The company with this name (any letter case), created if it is not known yet."""
+    company = session.scalar(select(Company).where(func.lower(Company.name) == name.lower()))
+    if company is None:
+        company = Company(name=name)
+        session.add(company)
+        session.flush()  # to get its id
+    return company
+
+
 Step = Callable[[Session, Document], None]
 
 STEPS: list[tuple[str, Step]] = [
@@ -83,4 +113,5 @@ STEPS: list[tuple[str, Step]] = [
     ("read_digital_pages", read_digital_pages),
     ("read_scanned_pages", read_scanned_pages),
     ("detect_statements", detect_statements),
+    ("detect_metadata", detect_document_metadata),
 ]

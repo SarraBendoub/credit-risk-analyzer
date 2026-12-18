@@ -7,7 +7,7 @@ import pypdfium2 as pdfium
 import pytest
 from sqlalchemy import delete, func, select, text
 
-from credit_risk.db.models import Document, Job, Page, StepRun
+from credit_risk.db.models import Company, Document, Job, Page, StepRun
 from credit_risk.db.session import SessionLocal
 from credit_risk.pipeline import digital, scanned
 from credit_risk.pipeline.steps import STEPS
@@ -19,6 +19,7 @@ def empty_queue():
     """Start each test with no documents and no jobs in the test database."""
     with SessionLocal() as session:
         session.execute(delete(Document))
+        session.execute(delete(Company))
         session.commit()
 
 
@@ -118,6 +119,9 @@ def test_successful_job_records_its_steps(tmp_path):
         assert page_one.raw_tables == [{"cells": []}]
         # The fake pages hold no statement, so both are "other" (detection is tested elsewhere).
         assert [page.statement_type for page in pages] == ["other", "other"]
+        # "Bilan" is not a cover page: no company is invented.
+        assert document.company_id is None
+        assert "company_not_found" in document.warnings
 
 
 def test_failed_step_marks_the_job_failed():
@@ -239,3 +243,49 @@ def test_steps_left_running_by_a_stopped_worker_are_marked_interrupted(tmp_path)
         ).all()
 
     assert sorted(statuses) == ["done", "interrupted"]
+
+
+COVER = """ETATS FINANCIERS INTERMEDIAIRES
+SOCIETE EXEMPLE
+Siège social : Tunis
+La société Exemple publie ses états financiers intermédiaires arrêtés au 30 juin 2025."""
+
+ASSETS = """BILAN
+(Exprimé en milliers de dinars)
+ACTIFS Notes 30/06/2025 30/06/2024 31/12/2024
+Immobilisations incorporelles 100 90 95
+Immobilisations corporelles 200 180 190
+Stocks 300 280 290
+Liquidités et équivalents de liquidités 50 40 45
+Total des actifs 650 590 620"""
+
+
+def test_metadata_is_saved_on_the_document_and_its_pages(tmp_path, monkeypatch):
+    def read_pdf(pdf_path):
+        return {
+            1: digital.PageContent(text=COVER),
+            2: digital.PageContent(text=ASSETS),
+        }
+
+    monkeypatch.setattr(digital, "read_pdf", read_pdf)
+    add_job(make_pdf(tmp_path))
+    with SessionLocal() as session:
+        job = claim_next_job(session)
+        run_job(session, job)
+        document = session.get(Document, job.document_id)
+        assets = session.scalar(
+            select(Page).where(Page.document_id == document.id, Page.number == 2)
+        )
+
+        assert job.status == "done"
+        assert session.get(Company, document.company_id).name == "SOCIETE EXEMPLE"
+        assert document.period_end.isoformat() == "2025-06-30"
+        assert document.fiscal_year == 2025
+        assert document.unit == "thousand_dinars"
+        assert document.warnings == ["interim"]
+        assert assets.statement_type == "balance_sheet_assets"
+        assert assets.columns == [
+            {"type": "real", "period_end": "2025-06-30"},
+            {"type": "real", "period_end": "2024-06-30"},
+            {"type": "real", "period_end": "2024-12-31"},
+        ]
