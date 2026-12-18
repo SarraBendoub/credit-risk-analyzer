@@ -25,6 +25,11 @@
 #               differs), and warnings (interim, consolidated, pro_forma, financial_sector,
 #               draft, column_dates_repeated). For a document out of scope, only the keys
 #               that are measured.
+#   values:     key amounts of the first real column (the period of the document), as
+#               printed: total assets, current liabilities, equity, revenue, net income.
+#               Net income is left out of consolidated documents (group and minority
+#               shares are printed differently); a value the document does not print is
+#               left out.
 #   remark:     what makes the document worth having.
 
 - file: pdf/landor_efc311224.pdf
@@ -39,6 +44,7 @@
     unit: dinar
     columns: [real 2024-12-31, real 2023-12-31]
     warnings: [consolidated]
+  values: {total_assets: 240095633, current_liabilities_total: 74204596, total_equity: 110868117, revenue: 259028592}
   remark: consolidated; income statement by business segment in the notes
 
 - file: pdf/office_plast_efc311224.pdf
@@ -53,6 +59,7 @@
     unit: dinar
     columns: [real 2024-12-31, real 2023-12-31]
     warnings: [consolidated]
+  values: {total_assets: 55441031, current_liabilities_total: 28220031, total_equity: 20590558, revenue: 39085209}
   remark: consolidated; cash flow statement continues on the next page
 
 - file: pdf/poulina (1).pdf
@@ -67,6 +74,7 @@
     unit: dinar
     columns: [real 2025-06-30, real 2024-06-30, real 2024-12-31]
     warnings: [interim]
+  values: {total_assets: 981251315, current_liabilities_total: 160278542, total_equity: 737627207, revenue: 173020080, net_income: 163650626}
   remark: interim
 
 - file: pdf/sah_efd311224.pdf
@@ -81,6 +89,7 @@
     unit: dinar
     columns: [real 2024-12-31, real 2023-12-31]
     warnings: []
+  values: {total_assets: 728335938, current_liabilities_total: 374606649, total_equity: 318794372, revenue: 483387130, net_income: 49793360}
   remark: net subtotal lines have no label
 
 - file: pdf/sfbt_efd311225.pdf
@@ -95,6 +104,7 @@
     unit: dinar
     columns: [real 2025-12-31, real 2024-12-31]
     warnings: []
+  values: {total_assets: 1329928167.461, current_liabilities_total: 190449592.402, total_equity: 1006455640.846, revenue: 843357465.345, net_income: 267197448.880}
   remark: also available as page images in data/scanned
 
 - file: pdf/telnet_holding_efi300625 (1).pdf
@@ -109,6 +119,7 @@
     unit: dinar
     columns: [real 2025-06-30, real 2024-06-30, real 2024-12-31]
     warnings: [interim, column_dates_repeated]
+  values: {total_assets: 31846486.255, current_liabilities_total: 5084847.734, total_equity: 25921638.521, revenue: 1935985.200, net_income: 5055132.396}
   remark: interim; no title at the top of the statement pages
 
 - file: pdf/tgh_rcac_efc_pro_forma_efc311224.pdf
@@ -123,6 +134,7 @@
     unit: dinar
     columns: [real 2024-12-31, adjustment 2024-12-31, pro_forma 2024-12-31, real 2023-12-31]
     warnings: [consolidated, pro_forma]
+  values: {total_assets: 183379424, current_liabilities_total: 138747291, total_equity: 20701928, revenue: 72156298}
   remark: pro forma; auditor's report first; its title is a running header on every page
 
 - file: test/adwya_efd311221.pdf
@@ -137,6 +149,7 @@
     unit: dinar
     columns: [real 2021-12-31, real 2020-12-31]
     warnings: []
+  values: {total_assets: 126860050, current_liabilities_total: 73547990, total_equity: 39232631, revenue: 94968818, net_income: 1529117}
 
 - file: test/air_liquide_efd311224.pdf
   split: development
@@ -150,6 +163,7 @@
     unit: dinar
     columns: [real 2024-12-31, real 2023-12-31]
     warnings: []
+  values: {total_assets: 149458965, current_liabilities_total: 36184256, total_equity: 102992808, revenue: 36808536, net_income: 20405671}
 
 - file: test/air_liquide_efi300625.pdf
   split: development
@@ -163,6 +177,7 @@
     unit: dinar
     columns: [real 2025-06-30, real 2024-06-30, real 2024-12-31]
     warnings: [interim]
+  values: {total_assets: 174681028, current_liabilities_total: 48493033, total_equity: 115740301, revenue: 18616760}
   remark: interim; the auditor's report is a limited review
 
 - file: test/alkimia_ef_31.12.2025.pdf
@@ -177,6 +192,7 @@
     unit: dinar
     columns: [real 2025-12-31, real 2024-12-31]
     warnings: []
+  values: {total_assets: 128143376, current_liabilities_total: 346103479, total_equity: -236704903, revenue: 100057097, net_income: -48893943}
   remark: sustainability section before the auditor's report
 
 - file: test/ams_efc311219.pdf
@@ -191,6 +207,7 @@
     unit: dinar
     columns: [real 2019-12-31, real 2018-12-31]
     warnings: []
+  values: {total_assets: 20611101, current_liabilities_total: 73638447, total_equity: -68046924, revenue: 18057014, net_income: -28924111}
   remark: the assets are on the cover page
 
 - file: test/artes_efd311223.pdf
@@ -205,6 +222,7 @@
     unit: dinar
     columns: [real 2023-12-31, real 2022-12-31]
     warnings: []
+  values: {total_assets: 183905365, current_liabilities_total: 63611282, total_equity: 119654083, revenue: 142603807, net_income: 27126932}
   remark: the auditor's report starts in the middle of page 26
 
 - file: test/assad_efd311222.pdf
@@ -219,6 +237,7 @@
     unit: dinar
     columns: [real 2022-12-31, real 2021-12-31]
     warnings: []
+  values: {total_assets: 149512937, current_liabilities_total: 83307408, total_equity: 34943402, revenue: 102163836, net_income: -8038369}
 
 - file: test/attijari_leasing_efd311224.pdf
   split: test
@@ -243,6 +262,7 @@
     unit: dinar
     columns: [real 2023-12-31, real 2022-12-31]
     warnings: []
+  values: {total_assets: 874050799, current_liabilities_total: 273387266, total_equity: 258331719, revenue: 431588146, net_income: 55193147}
 
 - file: test/cellcom_efd31122025.pdf
   split: test
@@ -257,6 +277,7 @@
     columns: [real 2025-12-31, pro_forma 2024-12-31, real 2024-12-31]
     columns_by_statement: {assets: [real 2025-12-31, real 2024-12-31]}
     warnings: [pro_forma]
+  values: {total_assets: 34096347, current_liabilities_total: 27089726, total_equity: 6166214, revenue: 56264027, net_income: 566245}
   remark: the income statement is titled "Bilan"; the auditor's report starts in the middle of page 28
 
 - file: test/cerealis_efc311221.pdf
@@ -271,6 +292,7 @@
     unit: dinar
     columns: [real 2021-12-31, real 2020-12-31]
     warnings: [consolidated]
+  values: {total_assets: 34345512, current_liabilities_total: 8637977, total_equity: 24279250, revenue: 38881621}
   remark: consolidated
 
 - file: test/cerealis_efd311221.pdf
@@ -285,6 +307,7 @@
     unit: dinar
     columns: [real 2021-12-31, real 2020-12-31]
     warnings: []
+  values: {total_assets: 27244439, current_liabilities_total: 4594813, total_equity: 22285808, revenue: 20823430, net_income: 3546141}
 
 - file: test/efd_2025_sotuver_-annule_et_remplace.pdf
   split: development
@@ -299,6 +322,7 @@
     columns: [real 2025-12-31, real 2024-12-31, variation]
     columns_by_statement: {cash_flow: [real 2025-12-31, real 2024-12-31]}
     warnings: []
+  values: {total_assets: 359186454, current_liabilities_total: 132758566, total_equity: 135897198, revenue: 115141593, net_income: 24741704}
 
 - file: test/elbene_efd311218.pdf
   split: test
@@ -312,6 +336,7 @@
     unit: dinar
     columns: [real 2018-12-31, real 2017-12-31]
     warnings: []
+  values: {total_assets: 108246657, current_liabilities_total: 100899870, total_equity: 2405774, net_income: -24476773}
   remark: the auditor's report is scanned
 
 - file: test/electrostar_efd311220.pdf
@@ -326,6 +351,7 @@
     unit: dinar
     columns: [real 2020-12-31, real 2019-12-31]
     warnings: []
+  values: {total_assets: 108334715, current_liabilities_total: 67125400, total_equity: -23766897, revenue: 6838361, net_income: -16311830}
 
 - file: test/essoukna_efd311224.pdf
   split: development
@@ -339,6 +365,7 @@
     unit: dinar
     columns: [real 2024-12-31, real 2023-12-31]
     warnings: []
+  values: {total_assets: 74689572, current_liabilities_total: 26926044, total_equity: 26567088, net_income: -3180487}
 
 - file: test/eurocycles_efd311224.pdf
   split: test
@@ -352,6 +379,7 @@
     unit: dinar
     columns: [real 2024-12-31, real 2023-12-31]
     warnings: []
+  values: {total_assets: 155190174.756, current_liabilities_total: 85461815.274, total_equity: 61866364.133, revenue: 119631189.641, net_income: 10427936.451}
 
 - file: test/gif_efd311220.pdf
   split: test
@@ -363,8 +391,10 @@
     company: "GENERALE INDUSTRIELLE DE FILTRATION-GIF FILTER SA"
     period_end: 2020-12-31
     unit: dinar
-    columns: [real 2020-12-31, real 2019-12-31]
+    columns: [real 2020-12-31, real 2019-12-31, variation]
+    columns_by_statement: {income: [real 2020-12-31, real 2019-12-31], cash_flow: [real 2020-12-31, real 2019-12-31]}
     warnings: []
+  values: {total_assets: 16319679, current_liabilities_total: 16480583, total_equity: -2125347, revenue: 2702744, net_income: -5061764}
   remark: the assets are an image on the digital cover page
 
 - file: test/new_body_line_efd311225.pdf
@@ -379,6 +409,7 @@
     unit: dinar
     columns: [real 2025-12-31, real 2024-12-31]
     warnings: []
+  values: {total_assets: 8193383, current_liabilities_total: 979819, total_equity: 7213563, revenue: 7069198, net_income: 754164}
   remark: more notes after the auditor's report
 
 - file: test/servicom_efd311221.pdf
@@ -393,6 +424,7 @@
     unit: dinar
     columns: [real 2021-12-31, real 2020-12-31]
     warnings: []
+  values: {total_assets: 7348556, current_liabilities_total: 36268666, total_equity: -32857030, revenue: 293152, net_income: -3063371}
 
 - file: test/siphat_efd311219.pdf
   split: test
@@ -406,6 +438,7 @@
     unit: dinar
     columns: [real 2019-12-31, real 2018-12-31]
     warnings: []
+  values: {total_assets: 26992470, current_liabilities_total: 40166596, total_equity: -21447422, net_income: -14524947}
 
 - file: test/sitex_efd311223.pdf
   split: development
@@ -419,6 +452,7 @@
     unit: thousand_dinars
     columns: [real 2023-12-31, real 2022-12-31]
     warnings: []
+  values: {total_assets: 228605, current_liabilities_total: 60916, total_equity: 154883, revenue: 38045, net_income: -17385}
   remark: the auditor's report is scanned
 
 - file: test/smart_tunisie_efd311224.pdf
@@ -433,6 +467,7 @@
     unit: dinar
     columns: [real 2024-12-31, real 2023-12-31]
     warnings: []
+  values: {total_assets: 217909393, current_liabilities_total: 99986663, total_equity: 106631584, revenue: 395083945, net_income: 15611316}
 
 - file: test/smg_efd311223.pdf
   split: test
@@ -446,6 +481,7 @@
     unit: dinar
     columns: [real 2023-12-31, real 2022-12-31]
     warnings: []
+  values: {total_assets: 689237701, current_liabilities_total: 503190486, total_equity: 85981317, revenue: 984555078, net_income: -34009323}
 
 - file: test/somocer_efindiv31.12.2023.pdf
   split: development
@@ -459,6 +495,7 @@
     unit: dinar
     columns: [real 2023-12-31, real 2022-12-31]
     warnings: [draft]
+  values: {total_assets: 242142896, current_liabilities_total: 114040552, total_equity: 64956250, revenue: 88679938, net_income: -11906314}
   remark: marked as a draft
 
 - file: test/sotetel_efd311224.pdf
@@ -473,6 +510,7 @@
     unit: dinar
     columns: [real 2024-12-31, real 2023-12-31]
     warnings: []
+  values: {total_assets: 89596177, current_liabilities_total: 55065975, total_equity: 33059249, net_income: 4103909}
   remark: page 20 is blank
 
 - file: test/sotipapier_efd311225.pdf
@@ -487,6 +525,7 @@
     unit: dinar
     columns: [real 2025-12-31, real 2024-12-31]
     warnings: []
+  values: {total_assets: 122808935, current_liabilities_total: 47717833, total_equity: 59250392, revenue: 102194426, net_income: -9287118}
 
 - file: test/sotrapil_efd311224.pdf
   split: development
@@ -508,6 +547,7 @@
     unit: dinar
     columns: [real 2024-12-31, real 2023-12-31]
     warnings: []
+  values: {total_assets: 192086229, current_liabilities_total: 126155687, total_equity: 6066397, revenue: 140156229}
 
 - file: test/tpr_efd311222.pdf
   split: development
@@ -521,6 +561,7 @@
     unit: dinar
     columns: [real 2022-12-31, real 2021-12-31]
     warnings: []
+  values: {total_assets: 278317502, current_liabilities_total: 96873575, total_equity: 154617793, revenue: 212388471, net_income: 22881091}
   remark: page 25 is only the title "Rapports général et spécial"
 
 - file: test/unimed_efd311223.pdf
@@ -535,3 +576,4 @@
     unit: dinar
     columns: [real 2023-12-31, real 2022-12-31]
     warnings: []
+  values: {total_assets: 198214548, current_liabilities_total: 79742869, total_equity: 94289388, revenue: 136002934, net_income: 5582552}

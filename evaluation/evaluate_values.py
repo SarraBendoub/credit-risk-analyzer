@@ -1,0 +1,117 @@
+"""Measure how table rows become values, against evaluation/documents.yaml.
+
+Uses the tables saved by read_statement_tables.py (Docling and OCR, as in the pipeline),
+the page kinds written in documents.yaml, and the columns found by metadata detection, so
+that this step is measured on its own. Three measures, for the period of each document:
+
+- key values right: the amounts written by hand in documents.yaml;
+- ratio fields found: the fields that ratios and derived values use;
+- accounting checks: the checks of the statement type that can be calculated, and pass.
+
+    python evaluation/evaluate_values.py               # both splits
+    python evaluation/evaluate_values.py test -v       # one split, with unmatched rows
+"""
+
+import json
+import sys
+from collections import Counter
+from decimal import Decimal
+
+import yaml
+from evaluate_statements import DATA, DOCUMENTS, OCR_TEXT, STATEMENT_IDS, expected_kinds, page_texts
+
+from credit_risk.pipeline.metadata import REAL, detect_metadata
+from credit_risk.pipeline.values import map_statements
+from credit_risk.statement_types import evaluate, formula_names, get_statement_type
+
+TABLES = DATA / "test" / "statement_tables.json"
+
+
+def ratio_fields(statement_type) -> set[str]:
+    """The fields that ratios and derived values use, except optional ones (often absent)."""
+    names = set()
+    for item in [*statement_type.ratios, *statement_type.derived]:
+        names |= formula_names(item.formula)
+    return {
+        name for name, item in statement_type.fields.items() if name in names and not item.optional
+    }
+
+
+def main(splits: list[str], verbose: bool) -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
+    documents = yaml.safe_load(DOCUMENTS.read_text("utf-8"))
+    ocr = json.loads(OCR_TEXT.read_text("utf-8")) if OCR_TEXT.exists() else {}
+    tables = json.loads(TABLES.read_text("utf-8"))
+    statement_type = get_statement_type("non_financial")
+    needed = ratio_fields(statement_type)
+
+    for split in splits:
+        score = Counter()
+        unmatched_reasons = Counter()
+        selected = [
+            d for d in documents if d["split"] == split and "values" in d and d["file"] in tables
+        ]
+        print(f"\n== {split}: {len(selected)} documents")
+        for document in selected:
+            texts = page_texts(DATA / document["file"], ocr)
+            kinds = expected_kinds(document, len(texts))
+            metadata = detect_metadata(texts, kinds)
+            saved = tables[document["file"]]
+            pages = [
+                (number, STATEMENT_IDS[name], saved.get(str(number), {}).get("tables", []),
+                 metadata.columns.get(number))
+                for name, numbers in document["statements"].items()
+                for number in numbers
+            ]  # fmt: skip
+            pages.sort()
+            mapping = map_statements(pages, statement_type)
+            current = {
+                value.field: value.value
+                for value in reversed(mapping.values)
+                if value.column.type == REAL and value.column.period_end == metadata.period_end
+            }
+
+            wrong = []
+            for field_id, expected in document["values"].items():
+                got = current.get(field_id)
+                ok = got is not None and got == Decimal(str(expected))
+                score.update(values_right=ok, values=1)
+                if not ok:
+                    wrong.append(f"{field_id} {got} (expected {expected})")
+            found = needed & set(current)
+            score.update(fields_found=len(found), fields=len(needed))
+
+            known = statement_type.values_for_formulas({k: float(v) for k, v in current.items()})
+            failed = []
+            for check in statement_type.checks:
+                left, right = evaluate(check.left, known), evaluate(check.right, known)
+                if left is None or right is None:
+                    continue
+                passed = abs(left - right) <= check.tolerance
+                score.update(checks_passed=passed, checks=1)
+                if not passed:
+                    failed.append(check.id)
+            unmatched_reasons.update(row.reason for row in mapping.unmatched)
+
+            status = "ok" if not wrong else "; ".join(wrong)
+            missing = sorted(needed - found)
+            print(f"  {document['file'].split('/')[-1][:34]:34} {status}")
+            if missing:
+                print(f"      ratio fields not found: {missing}")
+            if failed:
+                print(f"      checks failed: {failed}")
+            if verbose:
+                for row in mapping.unmatched:
+                    print(f"      p{row.page} {row.reason}: {row.label[:60]!r} {row.amounts[:3]}")
+
+        print(
+            f"  key values right: {score['values_right']}/{score['values']}"
+            f" | ratio fields found: {score['fields_found']}/{score['fields']}"
+            f" | checks passed: {score['checks_passed']}/{score['checks']}"
+        )
+        print(f"  rows without a value: {dict(unmatched_reasons)}")
+
+
+if __name__ == "__main__":
+    arguments = [a for a in sys.argv[1:] if a != "-v"]
+    main(arguments or ["development", "test"], "-v" in sys.argv)
