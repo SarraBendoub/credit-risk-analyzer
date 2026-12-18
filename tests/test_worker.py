@@ -116,6 +116,8 @@ def test_successful_job_records_its_steps(tmp_path):
         page_one = next(page for page in pages if page.number == 1)
         assert page_one.text == "Bilan"
         assert page_one.raw_tables == [{"cells": []}]
+        # The fake pages hold no statement, so both are "other" (detection is tested elsewhere).
+        assert [page.statement_type for page in pages] == ["other", "other"]
 
 
 def test_failed_step_marks_the_job_failed():

@@ -1,4 +1,4 @@
-"""Tests on the original samples: are the balance sheets read with their rows intact?
+"""Tests on the original samples: are the statements found and read with their rows intact?
 
 These tests run the real Docling and OCR models (a few minutes) and need the private
 `data/` folder, which is not in the repository. They are skipped by default;
@@ -13,11 +13,14 @@ from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
+import pypdfium2 as pdfium
 import pytest
 
 from credit_risk.pipeline.digital import read_pdf
 from credit_risk.pipeline.pages import detect_page_types
 from credit_risk.pipeline.scanned import read_scanned_pages
+from credit_risk.pipeline.statements import NOTES, OTHER, classify_pages
+from credit_risk.statement_types import get_statement_type
 
 DATA = Path("data/pdf")
 SCANS = Path("data/scanned")
@@ -149,3 +152,49 @@ def test_sfbt_scan_amounts_match_the_digital_pdf(sfbt_scan):
     read_right = sum((expected & amounts(scan, (2, 3))).values())
     accuracy = read_right / sum(expected.values())
     assert accuracy >= MIN_OCR_ACCURACY, f"{read_right} of {sum(expected.values())} amounts"
+
+
+# Pages of each statement in each sample, and the last page of the notes (the
+# auditor's report and the cover are "other").
+STATEMENT_PAGES = {
+    "landor_efc311224.pdf": ([2], [3], [4], [5], 22),
+    "office_plast_efc311224.pdf": ([2], [3], [4], [5, 6], 23),
+    "poulina (1).pdf": ([2], [3], [4], [5], 34),
+    "sah_efd311224.pdf": ([2], [3], [4], [5], 51),
+    "sfbt_efd311225.pdf": ([2], [3], [4], [5], 38),
+    "telnet_holding_efi300625 (1).pdf": ([2], [3], [4], [5], 23),
+    "tgh_rcac_efc_pro_forma_efc311224.pdf": ([4], [5], [6], [7], 26),
+}
+STATEMENTS = (
+    "balance_sheet_assets",
+    "balance_sheet_equity_liabilities",
+    "income_statement",
+    "cash_flow_statement",
+)
+
+
+@pytest.mark.parametrize("name", sorted(STATEMENT_PAGES))
+def test_each_page_of_the_samples_gets_its_kind(name):
+    # The text layer of the PDF stands in for the Docling text here, so the test stays fast.
+    *statement_pages, last_note = STATEMENT_PAGES[name]
+    pdf = pdfium.PdfDocument(DATA / name)
+    texts = [page.get_textpage().get_text_range() for page in pdf]
+    expected = {
+        page: kind
+        for kind, pages in zip(STATEMENTS, statement_pages, strict=True)
+        for page in pages
+    }
+    last_statement = max(expected)
+    expected = [
+        expected.get(page, NOTES if last_statement < page <= last_note else OTHER)
+        for page in range(1, len(texts) + 1)
+    ]
+
+    found = classify_pages(texts, get_statement_type("non_financial"))
+
+    wrong = [
+        (page, want, got)
+        for page, (want, got) in enumerate(zip(expected, found, strict=True), 1)
+        if want != got
+    ]
+    assert not wrong, f"page, expected, found: {wrong}"
