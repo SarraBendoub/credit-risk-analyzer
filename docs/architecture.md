@@ -187,7 +187,7 @@ erDiagram
 | `company` | Name, sector, statement type |
 | `document` | Company, file path, file hash, period end, fiscal year, unit, warnings, status |
 | `page` | Page number, digital or scanned, text, detected statement type, raw tables, columns (type and period of each column of numbers) |
-| `extracted_value` | Field, period, column type, value, raw text, page, position, source (rule or LLM), check status |
+| `extracted_value` | Field, period, column type, value, raw text, page, position, source (rule or LLM), check status. The value is stored as printed in the PDF, in the document's unit (`document.unit`), so that it can be found in its page and compared with the PDF by the analyst; amounts are converted to dinars by one function when ratios and reports are computed. A wrong unit is then corrected once, on the document. |
 | `correction` | Old value, new value, reason, time |
 | `ratio` | Ratio name, period, value, formula version |
 | `note_chunk` | Text, page, embedding vector |
