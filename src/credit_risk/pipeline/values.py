@@ -1,0 +1,257 @@
+"""Turn the rows of statement tables into values: a field, a column (date and type), a number.
+
+The row label is matched to a field of the statement type with its wordings (label and
+synonyms), after normalization. The amounts are read by the French amount parser and
+attached to the columns found by metadata detection. Nothing is dropped silently: every
+row that gives no value is kept with the reason, for the analyst and for the LLM step.
+"""
+
+import re
+from collections import defaultdict
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from credit_risk.pipeline.metadata import VARIATION, Column
+from credit_risk.pipeline.numbers import AmountError, parse_amount
+from credit_risk.statement_types import StatementType, normalize_label
+
+# Reasons a row gives no value.
+UNKNOWN_LABEL = "unknown label"
+AMBIGUOUS_LABEL = "label in several sections"
+NO_LABEL = "no label"
+UNREADABLE_AMOUNT = "amount not readable"
+DUPLICATE = "field already found with another value"
+NO_COLUMNS = "amount columns not found"
+
+NOTE_HEADER = re.compile(r"^notes?$")
+# Note references: "3.1", "II.1", "AC01", "(B.1)", "II-1-2", "6 & 11". A small whole number
+# ("1", "12") is also a note when it sits in the note column.
+NOTE_REFERENCE = re.compile(
+    r"^\(?([a-z]{0,4}[.\-]?\d{1,3}([.\-]\d{1,3})*|\d{1,3} ?(&|et|,) ?\d{1,3})\s?\)?$"
+)
+MIN_AMOUNT_SHARE = 0.5  # share of a column's filled cells that must be amounts
+
+
+@dataclass(frozen=True)
+class Value:
+    field: str
+    column: Column
+    value: Decimal
+    raw_text: str
+    page: int
+    label: str
+    position: list[float] | None = None
+
+
+@dataclass(frozen=True)
+class UnmatchedRow:
+    page: int
+    label: str
+    amounts: list[str]
+    reason: str
+
+    def as_json(self) -> dict:
+        return {"label": self.label, "amounts": self.amounts, "reason": self.reason}
+
+
+@dataclass
+class Mapping:
+    values: list[Value] = field(default_factory=list)
+    unmatched: list[UnmatchedRow] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Cell:
+    text: str
+    position: list[float] | None
+
+
+def table_rows(table: dict) -> list[list[Cell]]:
+    """The cells of a Docling table as rows; a cell spanning columns sits in its first one."""
+    rows = [[Cell("", None) for _ in range(table["columns"])] for _ in range(table["rows"])]
+    for cell in table["cells"]:
+        rows[cell["row"]][cell["column"]] = Cell(cell["text"].strip(), cell.get("position"))
+    return rows
+
+
+def is_amount(text: str) -> bool:
+    try:
+        parse_amount(text)
+    except AmountError:
+        return False
+    return True
+
+
+def is_note(text: str) -> bool:
+    return bool(NOTE_REFERENCE.match(normalize_label(text)))
+
+
+def note_shaped(text: str) -> bool:
+    """A note number for sure: letters ("II.1", "AC01") or decimals that are not millimes
+    ("3.1", "2.1.2"). A whole number such as "12" could be a small amount, so it is not."""
+    key = normalize_label(text)
+    return bool(NOTE_REFERENCE.match(key)) and bool(
+        re.search(r"[a-z]", key) or re.search(r"[.\-]\d{1,2}(?!\d)", key)
+    )
+
+
+def amount_columns(rows: list[list[Cell]]) -> list[int]:
+    """The table columns that hold amounts: mostly amounts, and not the note column.
+
+    The note column is the one headed "Notes", or one where at least half the cells are
+    note numbers. When more columns remain than the page has, the extra ones on the left
+    are dropped by the caller.
+    """
+    found = []
+    for index in range(1, len(rows[0]) if rows else 0):
+        texts = [row[index].text for row in rows if row[index].text]
+        if not texts or any(NOTE_HEADER.match(normalize_label(text)) for text in texts[:3]):
+            continue
+        if sum(map(note_shaped, texts)) >= len(texts) / 2:
+            continue
+        amounts = [text for text in texts if is_amount(text)]
+        if len(amounts) >= MIN_AMOUNT_SHARE * len(texts):
+            found.append(index)
+    return found
+
+
+class FieldFinder:
+    """Finds the field of a row label in one statement, keeping track of the section."""
+
+    def __init__(self, statement_type: StatementType, statement_id: str) -> None:
+        self.fields: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        self.section_titles: dict[str, str] = {}
+        for statement in statement_type.statements:
+            if statement.id != statement_id:
+                continue
+            for section in statement.sections:
+                for title in section.titles:
+                    self.section_titles[normalize_label(title)] = section.id
+                for item in section.fields:
+                    for wording in (item.label, *item.synonyms):
+                        self.fields[normalize_label(wording)].append((section.id, item.id))
+        self.section: str | None = None
+
+    def knows(self, label: str) -> bool:
+        return normalize_label(label) in self.fields
+
+    def find(self, label: str) -> tuple[str | None, str | None]:
+        """(field id, None) when found, else (None, the reason)."""
+        key = normalize_label(label)
+        candidates = self.fields.get(key, [])
+        if len(candidates) > 1:
+            candidates = [c for c in candidates if c[0] == self.section] or candidates
+        if len(candidates) == 1:
+            self.section = candidates[0][0]
+            return candidates[0][1], None
+        if candidates:
+            return None, AMBIGUOUS_LABEL
+        self.note_section(label)
+        return None, UNKNOWN_LABEL
+
+    def note_section(self, text: str) -> None:
+        """When the text is a section title, the next rows are in that section."""
+        key = normalize_label(text)
+        if key in self.section_titles:
+            self.section = self.section_titles[key]
+
+
+def map_table(
+    table: dict, columns: list[Column], finder: FieldFinder, page: int, mapping: Mapping
+) -> None:
+    """Add the values and the unmatched rows of one statement table to `mapping`."""
+    rows = table_rows(table)
+    value_columns = amount_columns(rows)
+    if len(value_columns) > len(columns):  # extra columns on the left are notes
+        value_columns = value_columns[-len(columns) :]
+    if len(value_columns) != len(columns):
+        mapping.unmatched.append(UnmatchedRow(page, "", [], NO_COLUMNS))
+        return
+
+    for row in rows:
+        cells = [row[index] for index in value_columns]
+        if not any(cell.text for cell in cells):
+            # A title or a section header: it may tell where we are.
+            title = " ".join(cell.text for cell in row if cell.text)
+            if title:
+                finder.find(title)
+            continue
+        before = [cell.text for cell in row[: value_columns[0]] if cell.text]
+        words = [text for text in before if not is_note(text)]
+        # OCR tables can put the section in a column of its own, left of the label:
+        # "ACTIFS COURANTS | Stocks". The label is then the last text cell.
+        for text in words[:-1]:
+            finder.note_section(text)
+        label = words[-1] if words and finder.knows(words[-1]) else " ".join(words)
+        texts = [cell.text for cell in cells]
+        if all(is_header_text(text) for text in texts if text) and not finder.knows(label):
+            continue  # the header row: dates, years and column names
+        if not normalize_label(label):
+            mapping.unmatched.append(UnmatchedRow(page, " ".join(before), texts, NO_LABEL))
+            continue
+        field_id, reason = finder.find(label)
+        if field_id is None:
+            mapping.unmatched.append(UnmatchedRow(page, label, texts, reason))
+            continue
+        # Each cell on its own: one misread amount does not lose the others of the row.
+        unreadable = False
+        for cell, column in zip(cells, columns, strict=True):
+            if not cell.text or column.type == VARIATION:
+                continue
+            if not is_amount(cell.text):
+                unreadable = True
+                continue
+            mapping.values.append(
+                Value(field_id, column, parse_amount(cell.text), cell.text, page, label,
+                      cell.position)
+            )  # fmt: skip
+        if unreadable:
+            mapping.unmatched.append(UnmatchedRow(page, label, texts, UNREADABLE_AMOUNT))
+
+
+HEADER_TEXT = re.compile(
+    r"\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|^(19|20)\d\d$|^2 0\d\d$|[a-z]{3}", re.IGNORECASE
+)
+
+
+def is_header_text(text: str) -> bool:
+    """Column header words, dates or years: "31/12/2024", "2024", "Au 31/12/2024 Pro Forma"."""
+    return bool(HEADER_TEXT.search(text))
+
+
+def remove_duplicates(mapping: Mapping) -> Mapping:
+    """Keep the first value of a field in a column; a different later value is unmatched."""
+    kept: dict[tuple, Value] = {}
+    result = Mapping(unmatched=list(mapping.unmatched))
+    for value in mapping.values:
+        key = (value.field, value.column)
+        first = kept.get(key)
+        if first is None:
+            kept[key] = value
+            result.values.append(value)
+        elif first.value != value.value:
+            result.unmatched.append(
+                UnmatchedRow(value.page, value.label, [value.raw_text], DUPLICATE)
+            )
+    return result
+
+
+def map_statements(
+    pages: list[tuple[int, str, list[dict], list[Column] | None]],
+    statement_type: StatementType,
+) -> Mapping:
+    """Map the tables of the statement pages of a document, in page order.
+
+    `pages` holds (page number, statement id, tables, columns) for each statement page.
+    A statement that continues on the next page keeps its section.
+    """
+    mapping = Mapping()
+    finders: dict[str, FieldFinder] = {}
+    for number, statement_id, tables, columns in pages:
+        finder = finders.setdefault(statement_id, FieldFinder(statement_type, statement_id))
+        if not columns:
+            mapping.unmatched.append(UnmatchedRow(number, "", [], NO_COLUMNS))
+            continue
+        for table in tables:
+            map_table(table, columns, finder, number, mapping)
+    return remove_duplicates(mapping)

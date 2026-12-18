@@ -107,6 +107,9 @@ class StatementField(Strict):
     synonyms: list[str] = []
     # A line that companies leave out when it is zero: a missing value counts as 0.
     optional: bool = False
+    # A charge. Documents print charges all positive or all negative; formulas see them
+    # positive.
+    expense: bool = False
 
     @property
     def wordings(self) -> list[str]:
@@ -197,6 +200,13 @@ class StatementType(Strict):
             field.id: 0.0 for field in self.fields.values() if field.optional
         }
         known.update(values)
+        expenses = [f.id for f in self.fields.values() if f.expense and known.get(f.id)]
+        if expenses:
+            # The largest charge (usually the total) shows how the document prints charges.
+            largest = max(expenses, key=lambda name: abs(known[name]))
+            if known[largest] < 0:
+                for name in expenses:
+                    known[name] = -known[name]
         for derived in self.derived:
             known[derived.id] = evaluate(derived.formula, known)
         return known

@@ -13,7 +13,9 @@
 #     trailing ":" and "(*)" are ignored, and "&" reads as "et".
 #   - A wording only has to be unique inside its section: "Autres passifs
 #     financiers" is non-current in some statements and current in others.
-#   - Amounts are stored as printed; expense lines are positive amounts.
+#   - Amounts are stored as printed. A field marked `expense` is a charge: a document
+#     prints all its charges positive, or all negative ("(239 357 291)"); formulas see
+#     them positive.
 #   - A field marked `optional` is a line that companies leave out when it is
 #     zero, so a missing value counts as 0. Any other missing value means a
 #     formula that uses it is not calculated.
@@ -52,7 +54,7 @@ statements:
         fields:
           - id: inventories
             label: Stocks
-            synonyms: [Total des stocks, Valeurs d'exploitation nettes]
+            synonyms: [Total des stocks, Valeurs d'exploitation nettes, Stocks nets, Stocks net]
             optional: true
           - id: trade_receivables
             label: Clients et comptes rattachés
@@ -64,6 +66,7 @@ statements:
             synonyms: [Autres actifs courants nets]
           - id: short_term_investments
             label: Placements et autres actifs financiers
+            synonyms: [Placement et autres actifs financiers]
             optional: true
           - id: cash
             label: Liquidités et équivalents de liquidités
@@ -107,7 +110,11 @@ statements:
             optional: true
           - id: equity_before_net_income
             label: Total des capitaux propres avant résultat
-            synonyms: [Total des capitaux propres avant résultat de l'exercice]
+            synonyms:
+              - Total des capitaux propres avant résultat de l'exercice
+              - Total capitaux propres avant résultat de l'exercice
+              - Capitaux propres avant résultat de l'exercice
+              - Capitaux propres avant résultat de la période
           - id: equity_net_income
             label: Résultat de l'exercice
             synonyms:
@@ -121,6 +128,11 @@ statements:
               - Total des capitaux propres après résultat
               - Total des capitaux propres - part du groupe
               - Capitaux propres part du groupe
+              - Total des capitaux propres avant affectation du résultat
+              - Total capitaux propres avant affectation
+              - Capitaux propres avant affectation
+              - Total des capitaux propres après résultat de l'exercice
+              - Total des capitaux propres après résultat de la période
           - id: minority_interests
             label: Total des intérêts minoritaires
             optional: true
@@ -155,7 +167,7 @@ statements:
             label: Autres passifs courants
           - id: bank_overdrafts_and_other_financial_liabilities
             label: Concours bancaires et autres passifs financiers
-            synonyms: [Concours bancaires]
+            synonyms: [Concours bancaires, Concours banc. et autres passifs financiers]
             optional: true
           - id: other_current_financial_liabilities
             label: Autres passifs financiers
@@ -210,6 +222,7 @@ statements:
             optional: true
           - id: purchases_consumed
             label: Achats consommés
+            expense: true
             synonyms:
               - Achats d'approvisionnements consommés
               - Achats d'approvisionnement consommés
@@ -218,17 +231,24 @@ statements:
             optional: true
           - id: staff_costs
             label: Charges de personnel
+            expense: true
             synonyms: [Charges de personnels]
           - id: depreciation_and_provisions
             label: Dotations aux amortissements et aux provisions
+            expense: true
             synonyms:
               - Dotations nettes aux amortissements et provisions
               - Dotations aux amortissements
+              - Dotations aux amortissements et provisions
+              - Dotation aux amortissements et aux provisions
+              - Dotations aux amortissements et aux provisions (nettes des reprises)
           - id: other_operating_expenses
             label: Autres charges d'exploitation
+            expense: true
             optional: true
           - id: operating_expenses_total
             label: Total des charges d'exploitation
+            expense: true
             synonyms: [Total charges d'exploitation]
       - id: results
         name: Results
@@ -238,6 +258,7 @@ statements:
             label: Résultat d'exploitation
           - id: net_financial_expenses
             label: Charges financières nettes
+            expense: true
             synonyms: [Produits et charges financiers nets]
             optional: true
           - id: investment_income
@@ -249,6 +270,7 @@ statements:
             optional: true
           - id: other_ordinary_losses
             label: Autres pertes ordinaires
+            expense: true
             optional: true
           - id: profit_before_tax
             label: Résultat des activités ordinaires avant impôt
@@ -258,6 +280,7 @@ statements:
               - Résultat des activités ordinaires avant réinvestissements et impôt
           - id: income_tax
             label: Impôt sur les bénéfices
+            expense: true
             synonyms: [Impôt sur le bénéfice, Impôt sur les sociétés]
             optional: true
           - id: profit_after_tax
@@ -275,6 +298,10 @@ statements:
               - Résultat net
               - Résultat net consolidé de l'exercice
               - Résultat consolidé - part du groupe
+              - Résultat net de la période
+              - Résultat après modifications comptables
+              - Résultat après modif. comptables
+              - Résultat net de l'exercice après modifications comptables
 
   - id: cash_flow_statement
     name: Cash flow statement
