@@ -235,3 +235,30 @@ def test_a_new_statement_type_is_only_a_new_file(tmp_path):
 def test_unknown_statement_type_is_refused():
     with pytest.raises(ValueError, match="unknown statement type 'bank'"):
         get_statement_type("bank")
+
+
+def test_charges_printed_negative_are_seen_positive_by_formulas():
+    printed_positive = {
+        "operating_profit": 22_199_136.0,
+        "operating_expenses_total": 239_357_291.0,
+        "depreciation_and_provisions": 9_000_000.0,
+    }
+    printed_negative = {  # as in Land'Or: "(239 357 291)"
+        "operating_profit": 22_199_136.0,
+        "operating_expenses_total": -239_357_291.0,
+        "depreciation_and_provisions": -9_000_000.0,
+    }
+    for values in (printed_positive, printed_negative):
+        known = NON_FINANCIAL.values_for_formulas(values)
+        assert known["depreciation_and_provisions"] == 9_000_000.0
+        assert known["ebitda"] == 31_199_136.0
+
+
+def test_a_net_financial_income_keeps_its_meaning():
+    # The document prints charges negative, so a positive "charges financières nettes"
+    # line is a net income: seen as a negative charge.
+    known = NON_FINANCIAL.values_for_formulas(
+        {"operating_expenses_total": -1_000.0, "net_financial_expenses": 50.0}
+    )
+    assert known["operating_expenses_total"] == 1_000.0
+    assert known["net_financial_expenses"] == -50.0
