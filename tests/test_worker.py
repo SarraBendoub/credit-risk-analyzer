@@ -7,7 +7,7 @@ import pypdfium2 as pdfium
 import pytest
 from sqlalchemy import delete, func, select, text
 
-from credit_risk.db.models import Company, Document, Job, Page, StepRun
+from credit_risk.db.models import Company, Document, ExtractedValue, Job, Page, StepRun
 from credit_risk.db.session import SessionLocal
 from credit_risk.pipeline import digital, scanned
 from credit_risk.pipeline.steps import STEPS
@@ -288,4 +288,58 @@ def test_metadata_is_saved_on_the_document_and_its_pages(tmp_path, monkeypatch):
             {"type": "real", "period_end": "2025-06-30"},
             {"type": "real", "period_end": "2024-06-30"},
             {"type": "real", "period_end": "2024-12-31"},
+        ]
+
+
+def assets_table() -> dict:
+    rows = [
+        ["ACTIFS", "Notes", "30/06/2025", "30/06/2024", "31/12/2024"],
+        ["Immobilisations incorporelles", "1", "100", "90", "95"],
+        ["Stocks", "", "300", "280", "290"],
+        ["Amortissements cumulés", "", "(10)", "(9)", "(8)"],
+        ["Total des actifs", "", "650", "590", "620"],
+    ]
+    cells = [
+        {"row": r, "column": c, "text": text, "position": [10.0, 20.0, 30.0, 40.0]}
+        for r, row in enumerate(rows)
+        for c, text in enumerate(row)
+    ]
+    return {"rows": len(rows), "columns": 5, "cells": cells}
+
+
+def test_values_and_unmatched_rows_are_saved(tmp_path, monkeypatch):
+    def read_pdf(pdf_path):
+        return {
+            1: digital.PageContent(text=COVER),
+            2: digital.PageContent(text=ASSETS, tables=[assets_table()]),
+        }
+
+    monkeypatch.setattr(digital, "read_pdf", read_pdf)
+    add_job(make_pdf(tmp_path))
+    with SessionLocal() as session:
+        job = claim_next_job(session)
+        run_job(session, job)
+        values = session.scalars(
+            select(ExtractedValue).where(ExtractedValue.document_id == job.document_id)
+        ).all()
+        assets = session.scalar(
+            select(Page).where(Page.document_id == job.document_id, Page.number == 2)
+        )
+
+        assert job.status == "done"
+        total = {(v.period_end.isoformat(), v.value) for v in values if v.field == "total_assets"}
+        assert total == {("2025-06-30", 650), ("2024-06-30", 590), ("2024-12-31", 620)}
+        stock = next(v for v in values if v.field == "inventories")
+        assert (stock.raw_text, stock.page_number, stock.source, stock.column_type) == (
+            "300",
+            2,
+            "rule",
+            "real",
+        )
+        assert assets.unmatched_rows == [
+            {
+                "label": "Amortissements cumulés",
+                "amounts": ["(10)", "(9)", "(8)"],
+                "reason": "unknown label",
+            }
         ]

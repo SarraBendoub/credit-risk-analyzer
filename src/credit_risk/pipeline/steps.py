@@ -1,16 +1,18 @@
 """The pipeline steps, run in order by the worker for each document."""
 
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from credit_risk.db.models import Company, Document, Page
+from credit_risk.db.models import Company, Document, ExtractedValue, Page
 from credit_risk.pipeline import digital, scanned
-from credit_risk.pipeline.metadata import detect_metadata
+from credit_risk.pipeline.metadata import Column, detect_metadata
 from credit_risk.pipeline.pages import detect_page_types
-from credit_risk.pipeline.statements import classify_pages
+from credit_risk.pipeline.statements import NOTES, OTHER, classify_pages
+from credit_risk.pipeline.values import map_statements
 from credit_risk.statement_types import get_statement_type
 
 DEFAULT_STATEMENT_TYPE = "non_financial"
@@ -105,6 +107,58 @@ def company_named(session: Session, name: str) -> Company:
     return company
 
 
+def map_values(session: Session, document: Document) -> None:
+    """Save a value for each statement row whose label is a known field, in each column.
+
+    Rows that give no value are kept on their page with the reason.
+    """
+    session.execute(delete(ExtractedValue).where(ExtractedValue.document_id == document.id))
+    company = session.get(Company, document.company_id) if document.company_id else None
+    statement_type = get_statement_type(
+        company.statement_type if company else DEFAULT_STATEMENT_TYPE
+    )
+    pages = session.scalars(
+        select(Page)
+        .where(Page.document_id == document.id, Page.statement_type.not_in([OTHER, NOTES]))
+        .order_by(Page.number)
+    ).all()
+    mapping = map_statements(
+        [
+            (page.number, page.statement_type, page.raw_tables or [], columns_of(page))
+            for page in pages
+        ],
+        statement_type,
+    )
+    for value in mapping.values:
+        session.add(
+            ExtractedValue(
+                document_id=document.id,
+                field=value.field,
+                period_end=value.column.period_end,
+                column_type=value.column.type,
+                value=value.value,
+                raw_text=value.raw_text,
+                page_number=value.page,
+                position={"box": value.position} if value.position else None,
+                source="rule",
+            )
+        )
+    for page in pages:
+        page.unmatched_rows = [
+            row.as_json() for row in mapping.unmatched if row.page == page.number
+        ]
+
+
+def columns_of(page: Page) -> list[Column] | None:
+    """The columns saved by the metadata step, back as Column objects."""
+    if not page.columns:
+        return None
+    return [
+        Column(item["type"], date.fromisoformat(item["period_end"]) if item["period_end"] else None)
+        for item in page.columns
+    ]
+
+
 Step = Callable[[Session, Document], None]
 
 STEPS: list[tuple[str, Step]] = [
@@ -114,4 +168,5 @@ STEPS: list[tuple[str, Step]] = [
     ("read_scanned_pages", read_scanned_pages),
     ("detect_statements", detect_statements),
     ("detect_metadata", detect_document_metadata),
+    ("map_values", map_values),
 ]

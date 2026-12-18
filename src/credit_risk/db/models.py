@@ -53,6 +53,9 @@ class Page(Base):
     raw_tables: Mapped[list | None] = mapped_column(JSONB)
     # On statement pages: the columns of numbers, as [{"type": "real", "period_end": "..."}].
     columns: Mapped[list | None] = mapped_column(JSONB)
+    # On statement pages: rows that gave no value, with the reason, for the analyst and the
+    # LLM step: [{"label": "...", "amounts": [...], "reason": "unknown label"}].
+    unmatched_rows: Mapped[list | None] = mapped_column(JSONB)
 
 
 class ExtractedValue(Base):
