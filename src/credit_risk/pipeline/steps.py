@@ -6,9 +6,13 @@ from pathlib import Path
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from credit_risk.db.models import Document, Page
+from credit_risk.db.models import Company, Document, Page
 from credit_risk.pipeline import digital, scanned
 from credit_risk.pipeline.pages import detect_page_types
+from credit_risk.pipeline.statements import classify_pages
+from credit_risk.statement_types import get_statement_type
+
+DEFAULT_STATEMENT_TYPE = "non_financial"
 
 
 def check_file(session: Session, document: Document) -> None:
@@ -57,6 +61,20 @@ def read_scanned_pages(session: Session, document: Document) -> None:
         page.raw_tables = page_content.tables
 
 
+def detect_statements(session: Session, document: Document) -> None:
+    """Save what each page holds: a financial statement, the notes, or something else."""
+    company = session.get(Company, document.company_id) if document.company_id else None
+    statement_type = get_statement_type(
+        company.statement_type if company else DEFAULT_STATEMENT_TYPE
+    )
+    pages = session.scalars(
+        select(Page).where(Page.document_id == document.id).order_by(Page.number)
+    ).all()
+    kinds = classify_pages([page.text or "" for page in pages], statement_type)
+    for page, kind in zip(pages, kinds, strict=True):
+        page.statement_type = kind
+
+
 Step = Callable[[Session, Document], None]
 
 STEPS: list[tuple[str, Step]] = [
@@ -64,4 +82,5 @@ STEPS: list[tuple[str, Step]] = [
     ("detect_pages", detect_pages),
     ("read_digital_pages", read_digital_pages),
     ("read_scanned_pages", read_scanned_pages),
+    ("detect_statements", detect_statements),
 ]

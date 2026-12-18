@@ -48,7 +48,7 @@ class Page(Base):
     number: Mapped[int]
     is_scanned: Mapped[bool]
     text: Mapped[str | None]
-    statement_type: Mapped[str | None] = mapped_column(String(30))
+    statement_type: Mapped[str | None] = mapped_column(String(50))
     raw_tables: Mapped[list | None] = mapped_column(JSONB)
 
 

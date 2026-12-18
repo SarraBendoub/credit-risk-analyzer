@@ -19,14 +19,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 DIRECTORY = Path(__file__).parent
 
-LEADING_SIGNS = re.compile(r"^[\s+\-*•/]+")
+LEADING_SIGNS = re.compile(r"^[\s+\-*•·./]+")
 TRAILING_MARKS = re.compile(r"(\s*\(\*\)|[\s:.,;])+$")
 
 
 def normalize_label(text: str) -> str:
     """Return a row label in a form where printing differences no longer matter.
 
-    Case, accents, leading "+ - *" signs, trailing ":" or "(*)" and repeated
+    Case, accents, leading "+ - * ." signs, trailing ":" or "(*)" and repeated
     spaces are removed, and "&" becomes "et".
     """
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()

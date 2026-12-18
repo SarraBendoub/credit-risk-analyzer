@@ -1,0 +1,139 @@
+"""Find which statement each page holds: a financial statement, the notes, or something else.
+
+The rule uses the statement type configuration. A statement page is the page
+where most of the statement's row labels appear: a balance sheet page shows
+10 to 20 of them, a note page that details one line shows 1 to 5. Titles alone
+are not enough, because the notes reuse the statement titles ("Actifs", "Etat
+de résultat") and some statements have no title at the top of the page.
+"""
+
+import re
+from collections import Counter
+
+from credit_risk.statement_types import StatementType, normalize_label
+
+NOTES = "notes"
+OTHER = "other"
+
+# A statement page shows at least this many of the statement's fields.
+MIN_FIELDS = 4
+# A line repeated on at least this share of the pages is a running header or footer.
+REPEATED_LINE_SHARE = 0.5
+# The auditor's report is recognized by these words in the first lines of a page.
+AUDIT_MARKERS = (
+    "rapport general",
+    "rapport special",
+    "rapport du commissaire aux comptes",
+    "rapport des commissaires aux comptes",
+    "rapport d'audit",
+    "rapport d'examen limite",
+    "avis des auditeurs",
+    "messieurs les actionnaires",
+)
+AUDIT_TITLE_LINES = 8
+
+TOKEN_WITH_A_DIGIT = re.compile(r"\s+\S*\d.*$")
+
+
+def text_lines(text: str) -> list[str]:
+    """Split page text into lines and table cells (Markdown tables use "|")."""
+    return [part.strip() for line in text.splitlines() for part in line.split("|") if part.strip()]
+
+
+def row_label(line: str) -> str:
+    """Return the label at the start of a line, without the note reference and the amounts."""
+    return normalize_label(TOKEN_WITH_A_DIGIT.sub("", line))
+
+
+def repeat_key(line: str) -> str:
+    """Compare lines without their numbers, so "page 3" and "page 4" are the same line."""
+    return re.sub(r"\d+", "", normalize_label(line))
+
+
+def running_lines(texts: list[str]) -> set[str]:
+    """Lines printed on most pages: headers and footers, which say nothing about the page."""
+    if len(texts) < 4:
+        return set()
+    counts = Counter(key for text in texts for key in {repeat_key(x) for x in text_lines(text)})
+    return {
+        key for key, count in counts.items() if key and count >= len(texts) * REPEATED_LINE_SHARE
+    }
+
+
+def shows(label: str, wording: str) -> bool:
+    """Say whether a row label is a wording, or starts or ends with it.
+
+    OCR sometimes joins two rows in one cell ("Trésorerie au début de l'exercice
+    Trésorerie à la clôture de l'exercice"), so a whole-word match at either end
+    also counts.
+    """
+    return label == wording or label.startswith(wording + " ") or label.endswith(" " + wording)
+
+
+def field_counts(lines: list[str], statement_type: StatementType) -> dict[str, int]:
+    """Count, for each statement, how many of its fields appear as a row label."""
+    labels = {row_label(line) for line in lines}
+    counts = {}
+    for statement in statement_type.statements:
+        found = {
+            field.id
+            for section in statement.sections
+            for field in section.fields
+            if any(
+                shows(label, normalize_label(wording))
+                for wording in field.wordings
+                for label in labels
+            )
+        }
+        counts[statement.id] = len(found)
+    return counts
+
+
+def is_audit_report(lines: list[str]) -> bool:
+    title = " ".join(normalize_label(line) for line in lines[:AUDIT_TITLE_LINES])
+    return any(marker in title for marker in AUDIT_MARKERS)
+
+
+def classify_pages(texts: list[str], statement_type: StatementType) -> list[str]:
+    """Return what each page holds: a statement id, "notes" or "other".
+
+    1. Each statement is on the page that shows most of its fields (at least
+       MIN_FIELDS), and on the following pages that continue it.
+    2. The auditor's report, which starts with recognizable words, runs until
+       the next statement page or the end: "other".
+    3. Pages before the first statement (cover, contents) are "other"; the
+       remaining pages after it are "notes".
+    """
+    repeated = running_lines(texts)
+    pages = [[x for x in text_lines(text) if repeat_key(x) not in repeated] for text in texts]
+    counts = [field_counts(lines, statement_type) for lines in pages]
+    kinds: list[str | None] = [None] * len(texts)
+
+    for statement in statement_type.statements:
+        best = max(range(len(pages)), key=lambda p: counts[p][statement.id], default=None)
+        if best is None or counts[best][statement.id] < MIN_FIELDS:
+            continue  # statement not in the document
+        if kinds[best] is None or counts[best][statement.id] > counts[best][kinds[best]]:
+            kinds[best] = statement.id
+
+    statement_ids = {statement.id for statement in statement_type.statements}
+    for number in range(1, len(pages)):
+        before = kinds[number - 1]
+        page_counts = counts[number]
+        if (
+            kinds[number] is None
+            and before in statement_ids
+            and page_counts[before] > 0
+            and page_counts[before] == max(page_counts.values())
+        ):
+            kinds[number] = before  # a statement that continues on the next page
+
+    first_statement = next((p for p, kind in enumerate(kinds) if kind), len(pages))
+    in_audit_report = False
+    for number, lines in enumerate(pages):
+        if kinds[number] is not None:
+            in_audit_report = False
+            continue
+        in_audit_report = in_audit_report or is_audit_report(lines)
+        kinds[number] = OTHER if in_audit_report or number < first_statement else NOTES
+    return kinds
