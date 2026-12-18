@@ -121,7 +121,7 @@ flowchart TD
 | 1 | Ingest | Save the file, compute its hash (detects duplicates), create a document and a job | No |
 | 2 | Page type | A page is scanned when it has fewer than 50 characters of text and images cover at least half of it; otherwise it is digital. Thresholds chosen from the samples: digital pages have at least 15 characters and at most 20% image cover; scanned pages have no text and a full-page image. | No |
 | 3 | Convert | Docling extracts text and tables with page positions. Scanned pages go through OCR first (engine chosen in the settings: RapidOCR by default, EasyOCR or Tesseract), then the same table models, so both give the same output; on the SFBT scan, the OCR reads all 121 balance sheet numbers right by value, and a full 48-page scan takes about 5 minutes. Its default layout model reads 6 of the 7 sample balance sheets as tables; a page full of numbers where no table was found is read again with a larger layout model, which brings it to 7 of 7. Cell text is kept as written; numbers are parsed later. | No |
-| 4 | Detect statements | Each page is classified as assets, liabilities, income, cash flow, notes or other. A statement is on the page that shows most of its row labels from the statement type file (at least 4), and on the next page when it continues there; titles alone are not used, because notes repeat them and some statements have none. Lines repeated on most pages (running headers) are ignored. The auditor's report starts with recognizable words ("Rapport général", "Messieurs les actionnaires") and runs until the next statement; the pages before the statements are "other", the rest are notes. Right on all 368 pages tried: the text layer of the 7 sample PDFs (255 pages), the Docling text of two of them (65) and the OCR text of the SFBT scan (48). An LLM fallback for unclear pages is left out until the evaluation finds a page the rules miss. | No |
+| 4 | Detect statements | Each page is classified as assets, liabilities, income, cash flow, notes or other. A statement is on the page that shows most of its row labels from the statement type file (at least 4), and on the next page when it continues there; titles alone are not used, because notes repeat them and some statements have none. Lines repeated on most pages (running headers) are ignored. The auditor's report starts with recognizable words ("Rapport général", "Messieurs les actionnaires") and runs until the next statement; the pages before the statements are "other", the rest are notes. Measured with `evaluation/evaluate_statements.py` (see section 9). On the 15 held-out test documents: 95% of pages and 57 of 60 statements on exactly the right pages. The misses show the limits: a cash flow statement worded differently from the synonyms (2), a balance sheet pasted as an image on a digital page, and auditor's reports that start in the middle of a page or come before extra notes. An LLM fallback for a statement the rules do not find is the next step. | Fallback (planned) |
 | 5 | Metadata | Company name, period end dates, unit (DT, thousands, millions), column types (real / adjustment / pro forma). Warnings for interim, consolidated or financial-sector documents. | Fallback only |
 | 6 | Extract values | Each table row: the **label** is matched to a standard field with a synonym dictionary, then the LLM for unknown labels. The **number** is always read by a tested French number parser. | Labels only |
 | 7 | Checks | Totals add up; assets = equity + liabilities; each number appears in the source text; unit sanity. Failed values are flagged. | No |
@@ -240,6 +240,17 @@ The agent only answers from tool results and cites the page of every fact it use
 | Tools | Evaluation script, results and settings tracked in MLflow | `job`, `step_run` and `correction` tables shown on the monitoring page |
 
 Documents that monitoring reveals as problematic are added to the test set, so evaluation keeps covering real failures.
+
+**Evaluation documents** (`evaluation/documents.yaml`): 38 public statements of Tunisian listed companies, with what each page holds written by hand from the PDF pages. The PDFs stay out of git.
+
+| | Development | Test |
+|---|---|---|
+| Use | Looked at to design and fix the rules | Measured only; never used to change a rule |
+| Documents | 7 original samples + 15 collected = 22 | 16 collected |
+| Scanned | 2 (one full, one partial) | 2 (partial) |
+| Out of scope, kept to check they are flagged later | an Arabic statement | a leasing company |
+
+The collected documents were split at random before any measurement, half and half within each kind (digital, scanned, interim or consolidated, out of scope), with a fixed seed (`evaluation/split_documents.py`). A document that fails is never moved from test to development: that would leave only easy documents in the test set and inflate its score.
 
 ## 10. Delivery
 
