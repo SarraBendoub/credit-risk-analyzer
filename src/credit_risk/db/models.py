@@ -31,6 +31,7 @@ class Document(Base):
     file_path: Mapped[str]
     file_hash: Mapped[str] = mapped_column(String(64), unique=True)
     fiscal_year: Mapped[int | None]
+    period_end: Mapped[date | None]
     unit: Mapped[str | None] = mapped_column(String(20))
     warnings: Mapped[list[str]] = mapped_column(JSONB, default=list)
     status: Mapped[str] = mapped_column(String(30), default="queued", index=True)
@@ -50,6 +51,8 @@ class Page(Base):
     text: Mapped[str | None]
     statement_type: Mapped[str | None] = mapped_column(String(50))
     raw_tables: Mapped[list | None] = mapped_column(JSONB)
+    # On statement pages: the columns of numbers, as [{"type": "real", "period_end": "..."}].
+    columns: Mapped[list | None] = mapped_column(JSONB)
 
 
 class ExtractedValue(Base):
