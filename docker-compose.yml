@@ -12,14 +12,16 @@ services:
       - db_data:/var/lib/postgresql/data
 
   mlflow:
-    image: ghcr.io/mlflow/mlflow:v3.1.0
+    image: ghcr.io/mlflow/mlflow:v3.18.2
     container_name: credit-risk-mlflow
+    # Upgrade the tables of an existing database first (no-op on a new one).
     command: >
+      sh -c "mlflow db upgrade sqlite:////mlflow/mlflow.db;
       mlflow server
       --host 0.0.0.0
       --port 5000
       --backend-store-uri sqlite:////mlflow/mlflow.db
-      --artifacts-destination /mlflow/artifacts
+      --artifacts-destination /mlflow/artifacts"
     ports:
       - "5000:5000"
     volumes:

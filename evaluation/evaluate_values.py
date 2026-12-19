@@ -10,21 +10,41 @@ that this step is measured on its own. Three measures, for the period of each do
 
     python evaluation/evaluate_values.py               # both splits
     python evaluation/evaluate_values.py test -v       # one split, with unmatched rows
+    python evaluation/evaluate_values.py development --llm qwen2.5:7b   # with the LLM step
+
+With --llm, the unknown rows go to the LLM and its proposals are confirmed by the checks;
+when evaluation/label_set_<split>.yaml exists, each kept proposal is compared with it.
 """
 
 import json
 import sys
 from collections import Counter
 from decimal import Decimal
+from pathlib import Path
 
+import mlflow
+import ollama
 import yaml
 from evaluate_statements import DATA, DOCUMENTS, OCR_TEXT, STATEMENT_IDS, expected_kinds, page_texts
 
+from credit_risk.config import settings
+from credit_risk.pipeline.llm_labels import LabelMapper, map_unknown_rows
 from credit_risk.pipeline.metadata import REAL, detect_metadata
 from credit_risk.pipeline.values import map_statements
 from credit_risk.statement_types import evaluate, formula_names, get_statement_type
+from credit_risk.tracing import start_tracing
 
 TABLES = DATA / "test" / "statement_tables.json"
+HERE = Path(__file__).parent
+
+
+def expected_fields(split: str) -> dict[tuple, str]:
+    """(file name, statement id, label) -> the field written by hand, or "none"."""
+    path = HERE / f"label_set_{split}.yaml"
+    if not path.exists():
+        return {}
+    rows = yaml.safe_load(path.read_text("utf-8"))
+    return {(row["file"], row["statement"], row["label"]): row["field"] for row in rows}
 
 
 def ratio_fields(statement_type) -> set[str]:
@@ -37,21 +57,30 @@ def ratio_fields(statement_type) -> set[str]:
     }
 
 
-def main(splits: list[str], verbose: bool) -> None:
+def main(splits: list[str], verbose: bool, model: str | None) -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     documents = yaml.safe_load(DOCUMENTS.read_text("utf-8"))
     ocr = json.loads(OCR_TEXT.read_text("utf-8")) if OCR_TEXT.exists() else {}
     tables = json.loads(TABLES.read_text("utf-8"))
     statement_type = get_statement_type("non_financial")
     needed = ratio_fields(statement_type)
+    mapper = (
+        LabelMapper(statement_type, model, ollama.Client(settings.ollama_url)) if model else None
+    )
+    tracking = bool(model) and start_tracing("label-mapping")
 
     for split in splits:
         score = Counter()
         unmatched_reasons = Counter()
+        llm = Counter()
+        labels = expected_fields(split)
         selected = [
             d for d in documents if d["split"] == split and "values" in d and d["file"] in tables
         ]
         print(f"\n== {split}: {len(selected)} documents")
+        if tracking:
+            mlflow.start_run(run_name=f"{model} values {split}")
+            mlflow.log_params({"model": model, "split": split, "documents": len(selected)})
         for document in selected:
             texts = page_texts(DATA / document["file"], ocr)
             kinds = expected_kinds(document, len(texts))
@@ -65,6 +94,20 @@ def main(splits: list[str], verbose: bool) -> None:
             ]  # fmt: skip
             pages.sort()
             mapping = map_statements(pages, statement_type)
+            if mapper:
+                name = document["file"].split("/")[-1]
+                statement_of = {number: statement_id for number, statement_id, _, _ in pages}
+                for proposal, status in map_unknown_rows(mapping, pages, statement_type, mapper):
+                    mapping.values.extend(proposal.values)
+                    key = (name, statement_of[proposal.row.page], proposal.row.label)
+                    if key in labels:
+                        right = labels[key] == proposal.field
+                        llm.update({f"{status} {'right' if right else 'wrong'}": 1})
+                        if verbose and not right:
+                            print(
+                                f"      LLM {status} wrong: {proposal.row.label[:60]!r} -> "
+                                f"{proposal.field} (expected {labels[key]})"
+                            )
             current = {
                 value.field: value.value
                 for value in reversed(mapping.values)
@@ -75,7 +118,7 @@ def main(splits: list[str], verbose: bool) -> None:
             for field_id, expected in document["values"].items():
                 got = current.get(field_id)
                 ok = got is not None and got == Decimal(str(expected))
-                score.update(values_right=ok, values=1)
+                score.update(values_right=ok, values=1, values_wrong=got is not None and not ok)
                 if not ok:
                     wrong.append(f"{field_id} {got} (expected {expected})")
             found = needed & set(current)
@@ -106,12 +149,32 @@ def main(splits: list[str], verbose: bool) -> None:
 
         print(
             f"  key values right: {score['values_right']}/{score['values']}"
+            f" (wrong: {score['values_wrong']})"
             f" | ratio fields found: {score['fields_found']}/{score['fields']}"
             f" | checks passed: {score['checks_passed']}/{score['checks']}"
         )
         print(f"  rows without a value: {dict(unmatched_reasons)}")
+        if mapper:
+            print(f"  LLM proposals kept ({model}): {dict(sorted(llm.items()))}")
+        if tracking:
+            mlflow.log_metrics(
+                {
+                    "key_values_right": score["values_right"],
+                    "key_values_wrong": score["values_wrong"],
+                    "ratio_fields_found": score["fields_found"],
+                    "checks_passed": score["checks_passed"],
+                    "checks_calculated": score["checks"],
+                    **{name.replace(" ", "_"): count for name, count in llm.items()},
+                }
+            )
+            mlflow.end_run()
 
 
 if __name__ == "__main__":
     arguments = [a for a in sys.argv[1:] if a != "-v"]
-    main(arguments or ["development", "test"], "-v" in sys.argv)
+    model = None
+    if "--llm" in arguments:
+        at = arguments.index("--llm")
+        model = arguments[at + 1]
+        del arguments[at : at + 2]
+    main(arguments or ["development", "test"], "-v" in sys.argv, model)

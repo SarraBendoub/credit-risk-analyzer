@@ -1,7 +1,9 @@
 """Tests of the background worker: job claiming, step runs and resuming."""
 
+import json
 import uuid
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pypdfium2 as pdfium
 import pytest
@@ -9,7 +11,8 @@ from sqlalchemy import delete, func, select, text
 
 from credit_risk.db.models import Company, Document, ExtractedValue, Job, Page, StepRun
 from credit_risk.db.session import SessionLocal
-from credit_risk.pipeline import digital, scanned
+from credit_risk.pipeline import digital, scanned, steps
+from credit_risk.pipeline.llm_labels import LabelMapper
 from credit_risk.pipeline.steps import STEPS
 from credit_risk.worker import MAX_ATTEMPTS, claim_next_job, requeue_stuck_jobs, run_job
 
@@ -41,6 +44,27 @@ def fake_ocr(monkeypatch):
         return {number: digital.PageContent(text="Read by OCR") for number in page_numbers}
 
     monkeypatch.setattr(scanned, "read_scanned_pages", read_scanned_pages)
+
+
+class FakeLLM:
+    """Gives the answer set by the test (no field by default), like Ollama's chat."""
+
+    answer: dict = {}
+
+    def chat(self, **request):
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return SimpleNamespace(message=SimpleNamespace(content=json.dumps(self.answer)))
+
+
+@pytest.fixture(autouse=True)
+def fake_llm(monkeypatch):
+    """Replace the local LLM: tests run without Ollama and without a GPU."""
+    llm = FakeLLM()
+    monkeypatch.setattr(
+        steps, "label_mapper", lambda statement_type: LabelMapper(statement_type, "fake", llm)
+    )
+    return llm
 
 
 def add_job(file_path: str) -> int:
@@ -341,5 +365,96 @@ def test_values_and_unmatched_rows_are_saved(tmp_path, monkeypatch):
                 "label": "Amortissements cumulés",
                 "amounts": ["(10)", "(9)", "(8)"],
                 "reason": "unknown label",
+                "section": "current_assets",
             }
+        ]
+
+
+def run_assets_page(tmp_path, monkeypatch, rows: list[list[str]]):
+    """Run the pipeline on a cover page and an assets page holding `rows`."""
+    cells = [
+        {"row": r, "column": c, "text": text}
+        for r, row in enumerate(rows)
+        for c, text in enumerate(row)
+    ]
+    table = {"rows": len(rows), "columns": len(rows[0]), "cells": cells}
+
+    def read_pdf(pdf_path):
+        return {
+            1: digital.PageContent(text=COVER),
+            2: digital.PageContent(text=ASSETS, tables=[table]),
+        }
+
+    monkeypatch.setattr(digital, "read_pdf", read_pdf)
+    add_job(make_pdf(tmp_path))
+    session = SessionLocal()
+    job = claim_next_job(session)
+    run_job(session, job)
+    return session, job
+
+
+ROWS_WITH_UNKNOWN_LABELS = [
+    ["ACTIFS", "30/06/2025", "30/06/2024", "31/12/2024"],
+    ["Total actifs immobilisés nets", "400", "350", "380"],
+    ["Caisse", "5", "4", "3"],
+    ["Total des actifs courants", "250", "240", "240"],
+    ["Total des actifs", "650", "590", "620"],
+]
+
+
+def test_a_field_proposed_by_the_llm_is_saved_when_a_check_confirms_it(
+    tmp_path, monkeypatch, fake_llm
+):
+    fake_llm.answer = {"1": "non_current_assets_total", "2": "cash"}
+    session, job = run_assets_page(tmp_path, monkeypatch, ROWS_WITH_UNKNOWN_LABELS)
+    with session:
+        values = session.scalars(
+            select(ExtractedValue).where(ExtractedValue.document_id == job.document_id)
+        ).all()
+        assets = session.scalar(
+            select(Page).where(Page.document_id == job.document_id, Page.number == 2)
+        )
+
+        # Total assets = non-current + current assets: the check confirms the proposal.
+        confirmed = {(v.value, v.source) for v in values if v.field == "non_current_assets_total"}
+        assert confirmed == {(400, "llm"), (350, "llm"), (380, "llm")}
+        # No check tests cash: the proposal is only a suggestion for the analyst.
+        assert not any(v.field == "cash" for v in values)
+        assert assets.unmatched_rows == [
+            {
+                "label": "Caisse",
+                "amounts": ["5", "4", "3"],
+                "reason": "unknown label",
+                "suggested_field": "cash",
+            }
+        ]
+
+
+def test_a_field_proposed_by_the_llm_is_not_saved_when_a_check_fails(
+    tmp_path, monkeypatch, fake_llm
+):
+    fake_llm.answer = {"1": "none", "2": "non_current_assets_total"}  # "Caisse": wrong
+    session, job = run_assets_page(tmp_path, monkeypatch, ROWS_WITH_UNKNOWN_LABELS)
+    with session:
+        fields = session.scalars(
+            select(ExtractedValue.field).where(ExtractedValue.document_id == job.document_id)
+        ).all()
+        assert "non_current_assets_total" not in fields
+
+
+def test_without_the_llm_the_rows_stay_unmatched_and_the_document_is_flagged(
+    tmp_path, monkeypatch, fake_llm
+):
+    fake_llm.answer = ConnectionError("Ollama is not running")
+    session, job = run_assets_page(tmp_path, monkeypatch, ROWS_WITH_UNKNOWN_LABELS)
+    with session:
+        document = session.get(Document, job.document_id)
+        assets = session.scalar(
+            select(Page).where(Page.document_id == job.document_id, Page.number == 2)
+        )
+        assert job.status == "done"
+        assert "llm_unavailable" in document.warnings
+        assert [row["label"] for row in assets.unmatched_rows] == [
+            "Total actifs immobilisés nets",
+            "Caisse",
         ]

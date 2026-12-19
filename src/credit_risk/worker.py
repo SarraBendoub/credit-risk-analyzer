@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from credit_risk.db.models import Document, Job, StepRun
 from credit_risk.db.session import SessionLocal
 from credit_risk.pipeline.steps import STEPS
+from credit_risk.tracing import start_tracing
 
 POLL_SECONDS = 2
 STUCK_AFTER = timedelta(minutes=30)
@@ -119,6 +120,7 @@ def run_job(session: Session, job: Job) -> None:
 def main() -> None:
     """Take and run jobs forever. Stop with Ctrl+C."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    start_tracing()
     logger.info("Worker started, waiting for jobs")
     while True:
         try:

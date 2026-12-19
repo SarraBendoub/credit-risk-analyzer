@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://credit_risk:credit_risk@localhost:5433/credit_risk"
     ollama_url: str = "http://localhost:11434"
     llm_model: str = "qwen2.5:7b"
+    # Maps unknown row labels; chosen by evaluation/compare_label_models.py (see MLflow).
+    label_model: str = "qwen3:4b"
     embedding_model: str = "bge-m3"
     storage_dir: str = "storage"
     mlflow_tracking_uri: str = "http://localhost:5000"

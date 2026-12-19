@@ -1,0 +1,7119 @@
+# Unknown row labels of the test documents, with the field each one means, decided by hand
+# from the PDF pages. A label gets a field only when it is that very line ("Clients nets" is
+# trade_receivables); a detail or a part of a line ("Caisse", "Ventes locales"), a row merged
+# with another, a line of another statement, or a field already found in the statement (`found`,
+# by the dictionary) is "none". Used by evaluate_llm_labels.py.
+- file: adwya_efd311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : amortissements'
+  amount: (2 324 950)
+  found:
+  - cash
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - trade_receivables
+  field: none
+- file: adwya_efd311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : amortissements et provisions'
+  amount: (41 981 922)
+  found:
+  - cash
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - trade_receivables
+  field: none
+- file: adwya_efd311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : provisions'
+  amount: '-'
+  found:
+  - cash
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - trade_receivables
+  field: none
+- file: adwya_efd311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : provisions'
+  amount: (1 533 162)
+  found:
+  - cash
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - trade_receivables
+  field: none
+- file: adwya_efd311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : provisions'
+  amount: (191 967)
+  found:
+  - cash
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - trade_receivables
+  field: none
+- file: adwya_efd311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : provision'
+  amount: '-'
+  found:
+  - cash
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - trade_receivables
+  field: none
+- file: adwya_efd311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Total des actifs courants Total des actifs
+  amount: 81 194 997 126 860 050
+  found:
+  - cash
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - trade_receivables
+  field: none
+- file: adwya_efd311221.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Subvention d'investissement
+  amount: 41 224
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - provisions
+  - reserves
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: adwya_efd311221.pdf
+  statement: income_statement
+  section: operating_income
+  label: Ventes des Produits Finis
+  amount: 94 246 228
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: none
+- file: adwya_efd311221.pdf
+  statement: income_statement
+  section: operating_income
+  label: Etudes et prestations de services
+  amount: 722 590
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: none
+- file: adwya_efd311221.pdf
+  statement: income_statement
+  section: operating_income
+  label: Total des Revenus
+  amount: 94 968 818
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: revenue
+- file: adwya_efd311221.pdf
+  statement: income_statement
+  section: operating_income
+  label: Production stockée (ou déstockage)
+  amount: 5 655 626
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: inventory_change
+- file: adwya_efd311221.pdf
+  statement: income_statement
+  section: operating_income
+  label: Production de l'exercice
+  amount: 100 624 444
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: none
+- file: adwya_efd311221.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Achats des MP/AC consommés
+  amount: (55 960 185)
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: none
+- file: adwya_efd311221.pdf
+  statement: income_statement
+  section: results
+  label: Produits des placements et autres produits financiers
+  amount: 23 532
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: investment_income
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements reçus des clients et des débiteurs divers
+  amount: 99 009 152
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Sommes versées aux fournisseurs et aux personnels
+  amount: (67 382 455)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Intérêts payés
+  amount: (4 749 643)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Impôts et taxes payés
+  amount: (5 939 931)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie affectés aux activités d'exploitation
+  amount: 20 937 123
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: operating_cash_flow
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements pour acquisition d'immobilisations corporelles
+  amount: (1 275 370)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements pour acquisition d'immobilisations incorporelles
+  amount: (18 674)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements suite à la cession d'imm. corporelles et incorporelles
+  amount: 147 482
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements suite à la cession d'immobilisations financières
+  amount: 4 000
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Dépôts et Cautionnements versés
+  amount: (105 004)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Dividendes et autres distributions
+  amount: (2 306 396)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Dividendes reçus
+  amount: 9 343
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant des emprunts à long terme
+  amount: '-'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant des emprunts à court terme
+  amount: 46 061 024
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissement provenant des placements
+  amount: (13 343)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Remboursement d'emprunts à long terme
+  amount: (4 200 765)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: adwya_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Remboursement d'emprunts à CT
+  amount: (64 823 750)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: '- Amortissements des immobilisations incorporelles'
+  amount: (366 274)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Immobilisations incorporelles nettes
+  amount: 150 653
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: '- Amortissements des immobilisations corporelles'
+  amount: (3 218 103)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Immobilisations corporelles nettes
+  amount: 386 068
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: '- Provisions pour dépréciation des immobilisations financières'
+  amount: (611 732)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Immobilisations financières nettes
+  amount: 1 678 754
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: '- Provisions sur stocks'
+  amount: (2 468 735)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: '- Provisions sur comptes clients'
+  amount: (8 551 657)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: -Provisions pour dépréciation des autres actifs courants
+  amount: (1 093 331)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_equity_liabilities
+  section: null
+  label: Capitaux propres et passifs Notes
+  amount: '2025'
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - provisions
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Autres réserves
+  amount: 150 000
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - provisions
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Avoirs des actionnaires
+  amount: (145 912)
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - provisions
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Primes d'émission
+  amount: 5 581 416
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - provisions
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Modifications comptables
+  amount: (1 061 668)
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - provisions
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: income_statement
+  section: null
+  label: Notes
+  amount: '2025'
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Coût d'achat des marchandises vendues
+  amount: (51 227 888)
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: purchases_consumed
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Etat des flux de trésorerie Notes
+  amount: '2025'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Résultat net
+  amount: 566 245
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: '*Amortissements et provisions'
+  amount: 1 011 388
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Stocks
+  amount: (1 784 812)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Créances clients
+  amount: (1 087 404)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Autres actifs
+  amount: (707 832)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Fournisseurs et autres dettes
+  amount: (2 521 797)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Intérêts courus
+  amount: 14 339
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: '*Plus-value sur cessions d''immobilisations'
+  amount: '-'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: '*Moins-value sur cessions d''immobilisations'
+  amount: '-'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Total des flux de trésorerie liés aux activités d'exploitation
+  amount: (4 509 873)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: operating_cash_flow
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Décaissements pour acquisitions d'immobilisations corporelles et incorporelles
+  amount: (271 326)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Encaissements sur cessions d'immobilisations corporelles et incorporelles
+  amount: '-'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Total des flux de trésorerie liés aux activités d'investissement
+  amount: (271 326)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: investing_cash_flow
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Variations des crédits leasing (Principal)
+  amount: 183 428
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Variation des crédits de financement à court terme
+  amount: 4 573 905
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Variation des crédits de mobilisation des créances
+  amount: (1 488 248)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cellcom_efd31122025.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Total des flux de trésorerie liés aux activités de financement
+  amount: 3 269 085
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: financing_cash_flow
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Ecarts d'acquisition
+  amount: 2 083 286
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : amortissements immo incorp'
+  amount: -275 061
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: S/Total
+  amount: 4 883
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : amortissements imm corp'
+  amount: -12 466 096
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: S/Total
+  amount: 8 337 973
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Titres mis en équivalence
+  amount: '0'
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : Provisions immo fin'
+  amount: -80 833
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: S/Total
+  amount: 90 590
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : Provisions stocks'
+  amount: -6 512
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: S/Total
+  amount: 4 000 787
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : Provisions clients'
+  amount: -991 824
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: S/Total
+  amount: 3 767 395
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Placements et actifs financiers
+  amount: 4 165 628
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: short_term_investments
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Liquidités et équivalens de liquidités
+  amount: 9 763 504
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: cash
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Total des capitaux propres consolidés avant Rst de l'exercice
+  amount: 19 358 242
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - long_term_borrowings
+  - minority_interests
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - other_non_current_liabilities
+  - provisions
+  - reserves
+  - share_capital
+  - total_liabilities
+  - trade_payables
+  field: equity_before_net_income
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Résultat de l'exercice consolidé
+  amount: 4 921 008
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - long_term_borrowings
+  - minority_interests
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - other_non_current_liabilities
+  - provisions
+  - reserves
+  - share_capital
+  - total_liabilities
+  - trade_payables
+  field: equity_net_income
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Total des capitaux propres consolidés avant affectation
+  amount: 24 279 250
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - long_term_borrowings
+  - minority_interests
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - other_non_current_liabilities
+  - provisions
+  - reserves
+  - share_capital
+  - total_liabilities
+  - trade_payables
+  field: total_equity
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Réserves des minoritaires
+  amount: 86 772
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - long_term_borrowings
+  - minority_interests
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - other_non_current_liabilities
+  - provisions
+  - reserves
+  - share_capital
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Résultat des minoritaires
+  amount: 30 177
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - long_term_borrowings
+  - minority_interests
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - other_non_current_liabilities
+  - provisions
+  - reserves
+  - share_capital
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: balance_sheet_equity_liabilities
+  section: liabilities_total
+  label: Total des capitaux propres, intérêts minoritaires et des passifs
+  amount: 34 345 512
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - long_term_borrowings
+  - minority_interests
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - other_non_current_liabilities
+  - provisions
+  - reserves
+  - share_capital
+  - total_liabilities
+  - trade_payables
+  field: total_equity_and_liabilities
+- file: cerealis_efc311221.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Variation des stocks des produits finis et des encours (+ ou -
+  amount: 18 835
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: inventory_change
+- file: cerealis_efc311221.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Achats de matières et d'approvisionnements consommés
+  amount: 20 920 619
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: purchases_consumed
+- file: cerealis_efc311221.pdf
+  statement: income_statement
+  section: results
+  label: Pertes extraordinaires
+  amount: '0'
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: extraordinary_items
+- file: cerealis_efc311221.pdf
+  statement: income_statement
+  section: results
+  label: RESULTAT NET DES ENTREPRISES INTEGREES
+  amount: 5 093 639
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: income_statement
+  section: results
+  label: Dotations aux amortissements des écarts d'acquisition
+  amount: 142 454
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: income_statement
+  section: results
+  label: Quote-part dans le résultat des sociétés mise en équivalence
+  amount: '0'
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: income_statement
+  section: results
+  label: RESULTAT NET DE L'ENSEMBLE CONSOLIDE
+  amount: 4 951 185
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: income_statement
+  section: results
+  label: Quote-part des intérêts minoritaires
+  amount: 30 177
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: income_statement
+  section: results
+  label: RESULTAT NET (PART DU GROUPE)
+  amount: 4 921 008
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: net_income
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Résultat net de l'ensemble consolidé
+  amount: 4 951 185
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Dotation aux amortissements & provisions
+  amount: 2 369 411
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Dotations aux amortissements des écarts d'acquisition
+  amount: 142 454
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Variation des stocks
+  amount: -575 064
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Variation des créances
+  amount: -1 365 911
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Variation des autres actifs
+  amount: -281 696
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Variation des fournisseurs
+  amount: 54 858
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Variation des autres passifs
+  amount: 103 943
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Variation des modifications comptables
+  amount: -257 222
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Plus ou moins-value de cession d'immobilisations
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Quote-part subvention d'investissement inscrite au résultat
+  amount: -2 558
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant de (affectés à ) l'exploitation
+  amount: 5 139 400
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: operating_cash_flow
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Décaissement provenant de l''acquisition d''immobilisations corporelles et incorporelles'
+  amount: -1 900 867
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Encaissement provenant de la cession d''immobilisations corporelles et incorporelles'
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Décaissement provenant de l''acquisition d''immobilisations financières'
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Encaissement provenant de la cession d''immobilisations financières'
+  amount: 2 151
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Décaissement provenant de l''acquisition des autres actifs non courants'
+  amount: -246 219
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant de (affectés aux) activités d'investissement
+  amount: -2 144 935
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: investing_cash_flow
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Encaissement suit à l''émission d''actions'
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Dividendes versés aux actionnaires de la société mère'
+  amount: -831 111
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Dividendes versés aux minoritaires des sociétés intégrées'
+  amount: '-305'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Encaissement provenant des subventions d''investissement'
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Encaissement provenant des emprunts'
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Remboursement des emprunts'
+  amount: -78 628
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Variation provenant des crédits de gestion'
+  amount: -847 051
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant de (affectés aux) activités de financement
+  amount: -1 757 095
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: financing_cash_flow
+- file: cerealis_efc311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Ajustement lié à la variation de périmètre de consolidation'
+  amount: -541 655
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : amortissement'
+  amount: -221 019
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: S/Total
+  amount: 4 883
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : amortissement'
+  amount: -4 651 414
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: S/Total
+  amount: 4 283 332
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : Provisions'
+  amount: -80 833
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: S/Total
+  amount: 7 884 358
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : Provisions'
+  amount: '0'
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: S/Total
+  amount: 2 745 676
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : Provisions'
+  amount: '0'
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: S/Total
+  amount: 6 530 092
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : Provisions'
+  amount: '0'
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Prime d'émission
+  amount: 1 200 001
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_financial_liabilities
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: balance_sheet_equity_liabilities
+  section: non_current_liabilities
+  label: Provision
+  amount: 50 000
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_financial_liabilities
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: provisions
+- file: cerealis_efd311221.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Achats de matières et d'approvisionnements consommés
+  amount: 11 884 512
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - inventory_change
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: purchases_consumed
+- file: cerealis_efd311221.pdf
+  statement: income_statement
+  section: results
+  label: Effet des modifications comptables (net d'impôt)
+  amount: '0'
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - inventory_change
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Résultat net'
+  amount: 3 546 141
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Dotation aux amortissements et aux provisions
+  amount: 1 019 492
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Variation des stocks
+  amount: -365 884
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Variation des créances
+  amount: -279 862
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Variation des autres actifs
+  amount: -322 369
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Variation des fournisseurs
+  amount: -122 905
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Variation des autres passifs
+  amount: -269 053
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Variation des placements courant et autres actifs financiers
+  amount: -1 022 716
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Q.P. subvention d'investissements
+  amount: -15 025
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: . Plus-Values sur cession des immoblisation . Modifications comptables
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant de (affectés à ) l'exploitation
+  amount: 2 167 819
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: operating_cash_flow
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Décaissement provenant de l''acquisition d''immobilisations corporelles et incorporelles'
+  amount: -728 946
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Encaissement provenant de la cession d''immobilisations corporelles et incorporelles'
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Décaissement provenant de l''acquisition d''immobilisations financières'
+  amount: -802 249
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Encaissement provenant de la cession d''immobilisations financières'
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Décaissement provenant de l''acquisition des autres actifs non courants'
+  amount: -246 218
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant de (affectés aux) activités d'investissement
+  amount: -1 777 413
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: investing_cash_flow
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Encaissement suite à l''émission d''actions'
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Dividendes et autres distributions'
+  amount: -831 111
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Encaissement subvention d''investissement'
+  amount: 12 467
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Encaissement provenant des emprunts'
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Remboursement d''emprunts'
+  amount: -241 859
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- Variation provenant des crédits de gestion'
+  amount: -901 200
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: cerealis_efd311221.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant de (affectés aux) activités de financement
+  amount: -1 961 703
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: financing_cash_flow
+- file: elbene_efd311218.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: '- Amortissements'
+  amount: -1 716 082
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: elbene_efd311218.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: '- Amortissements'
+  amount: -81 355 409
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: elbene_efd311218.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: '- Provisions'
+  amount: -2 073 194
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: elbene_efd311218.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: '- Provisions'
+  amount: -1 357 130
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: elbene_efd311218.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: '- Provisions'
+  amount: -5 517 761
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: elbene_efd311218.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: '- Provisions'
+  amount: '- 877 923'
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: elbene_efd311218.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Capital
+  amount: 40 000 000
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - retained_earnings
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: share_capital
+- file: elbene_efd311218.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Capital souscrit - appelé versé
+  amount: 40 000 000
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - retained_earnings
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: share_capital
+- file: elbene_efd311218.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: AFFECTATION
+  amount: 2 405 774
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - retained_earnings
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: elbene_efd311218.pdf
+  statement: income_statement
+  section: operating_income
+  label: Ventes de produits
+  amount: 31 923 265
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_before_tax
+  - purchases_consumed
+  field: revenue
+- file: elbene_efd311218.pdf
+  statement: income_statement
+  section: operating_income
+  label: Autres produits
+  amount: 2 905 109
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_before_tax
+  - purchases_consumed
+  field: other_operating_income
+- file: elbene_efd311218.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Variations des stocks de produits finis et des encours
+  amount: 1 520 841
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_before_tax
+  - purchases_consumed
+  field: inventory_change
+- file: elbene_efd311218.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Charges du personnel
+  amount: 6 365 490
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_before_tax
+  - purchases_consumed
+  field: staff_costs
+- file: elbene_efd311218.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Dotations aux provisions
+  amount: 833 563
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_before_tax
+  - purchases_consumed
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Résultat net
+  amount: -24 476 773
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Amortissements et provisions'
+  amount: 8 016 666
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Stocks
+  amount: 3 889 164
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Créances
+  amount: -22 701 207
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Autres actifs
+  amount: 5 590 949
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Fournisseurs et autres dettes
+  amount: -4 651 629
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Plus ou moins values de cession'
+  amount: -101 341
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Ajustement du compte fonds social'
+  amount: 11 539
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant de (affectés à ) l'exploitation
+  amount: -34 422 632
+  found:
+  - cash_change
+  field: operating_cash_flow
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements provenant de l'acquisition d'immobilisat.corporelles et incorp.
+  amount: -99 219
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant de la cession d'immobilisat.corporelles et incorp.
+  amount: 591 956
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements provenant de l'acquisition d'immobilisations financières
+  amount: -12 400
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant de la cession d'immobilisations financières
+  amount: 115 459
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Réintégration des amortissements immobilisations cédées et perdues
+  amount: -455 733
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant des (affectés aux) activités d'investissent
+  amount: 140 062
+  found:
+  - cash_change
+  field: investing_cash_flow
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements suite à l'émission d'actions Prêts accordés aux fournisseurs de lait
+  amount: '0'
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Remboursement prêts par les fournisseurs de lait
+  amount: '0'
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Régies d'avance & accréditifs
+  amount: 405 528
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Remboursement d'emprunts
+  amount: -1 281 617
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Traites impayées TDA
+  amount: 25 528 990
+  found:
+  - cash_change
+  field: none
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant des (affectés aux) activités de financement
+  amount: 24 652 901
+  found:
+  - cash_change
+  field: financing_cash_flow
+- file: elbene_efd311218.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Trésorerie au début de l'exercice Trésorerie à la clôture de l'exercice
+  amount: -10 638 047 -20 267 716
+  found:
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : amortissements des immobilisations incorporelles'
+  amount: -1 856 943
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Immobilisations Incorporelles Nettes
+  amount: '423'
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : amortissements des immobilisations corporelles'
+  amount: -11 266 171
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Immobilisations Corporelles Nettes
+  amount: 19 089 358
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : Provisions sur des titres de participation'
+  amount: -317 524
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Immobilisations financières Nettes
+  amount: 36 339 042
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Total Actifs Immobilisés
+  amount: 55 428 823
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: fixed_assets_total
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : provisions sur stocks'
+  amount: -2 631 624
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : provisions sur créances'
+  amount: -5 854 196
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : provisions autres actifs courants'
+  amount: '0'
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_equity_liabilities
+  section: null
+  label: Capitaux propres et passifs Notes
+  amount: 31 Déc. 2020
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_non_current_liabilities
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Prime d'émission
+  amount: 8 720 224
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_non_current_liabilities
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Réserve spéciale de réévaluation
+  amount: '0'
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_non_current_liabilities
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Variations des stocks produits finis & en-cours
+  amount: 304 358
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: inventory_change
+- file: electrostar_efd311220.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Achats de marchandises consommées
+  amount: 1 907 503
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: purchases_consumed
+- file: electrostar_efd311220.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Autres approvisionnements consommés
+  amount: 3 246 206
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: income_statement
+  section: results
+  label: Effets des modifications comptables
+  amount: ''
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: income_statement
+  section: results
+  label: Résultat net de l'exercice après modification comptable
+  amount: -16 311 830
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - net_financial_expenses
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: net_income
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Résultat de l'exercice
+  amount: -16 311 830
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Amortissements
+  amount: 786 369
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Provisions
+  amount: 3 147 244
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Reprises sur amort et provisions
+  amount: -3 895
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Stocks
+  amount: -155 442
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Créances
+  amount: 1 491 960
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Autres actifs
+  amount: -929 856
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Fournisseurs et autres dettes assimilés
+  amount: 3 940 181
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Autres Produits non encaissables
+  amount: -908 508
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Autres charges non décaissables
+  amount: 298 170
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Intérêts sur emprunts
+  amount: 6 568 059
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Total Flux de trésorerie provenant de l'exploitation
+  amount: -2 077 548
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: operating_cash_flow
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements provenant de l'acquis. d'immob. Corporelle et incorporelle
+  amount: -108 164
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant de La cession d'immob. Corporelle et incorporelle
+  amount: 914 340
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements provenant de l'acquisition d'immobilisation financière
+  amount: -112 940
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant de la cession d'immobilisation financière
+  amount: 77 969
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Total Flux de trésorerie provenant des activités d'investissement
+  amount: 771 205
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: investing_cash_flow
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant des emprunts
+  amount: 1 500 000
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Remboursement d'emprunts
+  amount: -2 108 409
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Paiement d'intérêts sur emprunts
+  amount: -6 568 059
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissement suite à l'émission d'actions
+  amount: ''
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: electrostar_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Total Flux de trésorerie provenant des activités de financement
+  amount: -7 176 468
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: financing_cash_flow
+- file: eurocycles_efd311224.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Moins Amortissements
+  amount: -91 388,679
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Moins Amortissements
+  amount: -13 433 347,121
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Moins Provisions
+  amount: 0,000
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Moins Provisions
+  amount: -1 766 319,498
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Moins Provisions
+  amount: -3 163 506,798
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Moins Provisions
+  amount: 0,000
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: income_statement
+  section: operating_income
+  label: Variation des stocks des PF et des encours
+  amount: '- 4 023 459,362'
+  found:
+  - capitalized_production
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  - staff_costs
+  field: inventory_change
+- file: eurocycles_efd311224.pdf
+  statement: income_statement
+  section: operating_income
+  label: Achats de marchandises consommées
+  amount: '-'
+  found:
+  - capitalized_production
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  - staff_costs
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Dotations aux amort. et aux provisions
+  amount: '- 3 137 356,456'
+  found:
+  - capitalized_production
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  - staff_costs
+  field: depreciation_and_provisions
+- file: eurocycles_efd311224.pdf
+  statement: income_statement
+  section: results
+  label: Eléments extraordinaires (Gains/Pertes)
+  amount: -282 938,383
+  found:
+  - capitalized_production
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  - staff_costs
+  field: extraordinary_items
+- file: eurocycles_efd311224.pdf
+  statement: income_statement
+  section: results
+  label: Effets de modifications comptables (net d'impôt)
+  amount: 0,000
+  found:
+  - capitalized_production
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  - staff_costs
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: income_statement
+  section: results
+  label: Résultats après modifications comptables
+  amount: 10 427 936,451
+  found:
+  - capitalized_production
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  - staff_costs
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: income_statement
+  section: results
+  label: Résultat par action
+  amount: 1,064
+  found:
+  - capitalized_production
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  - staff_costs
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Résultat net
+  amount: 10 427 936,451
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: null
+  label: '* Amortissements et provisions'
+  amount: 3 132 737,096
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: null
+  label: '*Reprise Provisions'
+  amount: '- 2 516 836,197'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: null
+  label: '- stocks'
+  amount: 23 189 128,761
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: null
+  label: '- créances'
+  amount: '- 13 638 207,466'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: null
+  label: '- autres actifs'
+  amount: 4 401 098,754
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: null
+  label: '- fournisseurs et autres dettes'
+  amount: 6 046 785,898
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements provenant de l'acquisition d'immobilisations corporelles et incorporelles
+  amount: '- 1 550 733,082'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant de la cession d'immobilisations corporelles et incorporelles Décaissements provenant de l'acquisition
+    d'immobilisations financières
+  amount: '- 2 925 784,053'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant de la cession d'immobilisations financières
+  amount: 43 050,000
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant d'activités d'investissement
+  amount: -4 433 467,135
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: investing_cash_flow
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Placements
+  amount: ''
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Dividendes et autres distributions
+  amount: '- 2 940 300,000'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant des emprunts
+  amount: 100 289 220,239
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Remboursement d'emprunts
+  amount: '- 105 895 566,189'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: none
+- file: eurocycles_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant d'activités de financement
+  amount: -8 546 645,950
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - operating_cash_flow
+  field: financing_cash_flow
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Résultat net
+  amount: (5 061 765)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Amortissements
+  amount: 850 888
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Provisions
+  amount: 493 944
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Reprise de provision
+  amount: -70 630
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Quotes-parts des subventions d'investissement
+  amount: '-11103'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Résorption des charges à répartir
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Stocks
+  amount: 784 502
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Créances
+  amount: 663 847
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Autres Actifs
+  amount: 75 384
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Fournisseurs et autres dettes
+  amount: 2 077 373
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Plus ou moins values de cessions
+  amount: -113 170
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Flux de trésorerle provenant de (affecté à) l'exploitation
+  amount: -310 729
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: operating_cash_flow
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: et incorporelle
+  amount: -10 379
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: et incorporelle
+  amount: 87 500
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissement provenant des autres actifs non courants
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Fiux de trésorerie provenant de (affecté aux) activités d'investissements
+  amount: 83 841
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: investing_cash_flow
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements d'emprunts
+  amount: 1662 884
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Remboursement d'emprunts
+  amount: -1 024 015
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Enaissement Décaissement CMT
+  amount: -1 444 156
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant de (affectés aux) activités de financement
+  amount: -805 287
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: financing_cash_flow
+- file: gif_efd311220.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant de (affectés aux) activités de placements
+  amount: 53 437
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Amortissements
+  amount: -264 482
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Amortissements
+  amount: -4 655 628
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Provisions
+  amount: '-'
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Provision
+  amount: -16 742
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Provisions
+  amount: -14 429
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Provisions
+  amount: -15 949
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Provisions
+  amount: -5 800 000
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Liquidités et équivalent de liquidités
+  amount: 502 257
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: cash
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Provisions liquidités
+  amount: -350 631
+  found:
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Prime d'émission
+  amount: 2 656
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Autres compléments d'apport
+  amount: 98 257
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Résultat reporté
+  amount: -74 521
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: retained_earnings
+- file: new_body_line_efd311225.pdf
+  statement: balance_sheet_equity_liabilities
+  section: non_current_liabilities
+  label: Provision
+  amount: '-'
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: provisions
+- file: new_body_line_efd311225.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Variations stocks produits finis & encours
+  amount: 164 065
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  - staff_costs
+  field: inventory_change
+- file: new_body_line_efd311225.pdf
+  statement: income_statement
+  section: results
+  label: Produit de placement
+  amount: 596 324
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  - staff_costs
+  field: investment_income
+- file: new_body_line_efd311225.pdf
+  statement: income_statement
+  section: results
+  label: Effets des modifications comptables (net d'impôt)
+  amount: '-'
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  - staff_costs
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: RESULTAT NET
+  amount: 754 164
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Ajustements
+  amount: -401 164
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Amortissements & provisions
+  amount: 687 759
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Variation des stocks
+  amount: 359 907
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Variation des clients et autres créances
+  amount: -449 726
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Placements et autres actifs financier
+  amount: -1 114 571
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Variation des fournisseurs et autres dettes
+  amount: -112 699
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Quotte part subvention d'investissement
+  amount: -4 741
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Dividendes non réglés
+  amount: '-'
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Intéréts CCA
+  amount: 18 262
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Ajustement au titre de variation du compte courant actionnaire
+  amount: 109 195
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Reclassement échéance à moins d'un ans sur prêt
+  amount: 105 450
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Flux de trésorerie provenant de (affectés à) l'exploitation
+  amount: 353 000
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: operating_cash_flow
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Décaissements provenant de l'acquisition d'immobilisations Corp. et Inc.
+  amount: '-'
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Encaissements provenant de la cession d'immobilisations financières
+  amount: '-'
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Flux de trésorerie provenant des activités d'investissements
+  amount: '-'
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: investing_cash_flow
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Dividendes et autres distributions
+  amount: '-'
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissement lié au compte courant actionnaire EFT 01
+  amount: -127 457
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: none
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Incidences des variations des taux de change sur les liquidités et équivalents de liquidité
+  amount: '-'
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: exchange_rate_effect
+- file: new_body_line_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: TRESORERIE DEBUT EXERCICE
+  amount: 276 713
+  found:
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  field: cash_at_beginning
+- file: siphat_efd311219.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : amortissements'
+  amount: (389 093)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - other_non_current_assets
+  - total_assets
+  field: none
+- file: siphat_efd311219.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : amortissements'
+  amount: 6 441 265
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - other_non_current_assets
+  - total_assets
+  field: none
+- file: siphat_efd311219.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : provisions'
+  amount: (2 191 000) 3 781 950
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - other_non_current_assets
+  - total_assets
+  field: none
+- file: siphat_efd311219.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Total des actifs non courants Autres actifs
+  amount: 10 228 122
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - other_non_current_assets
+  - total_assets
+  field: none
+- file: siphat_efd311219.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : provisions'
+  amount: (713 807)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - other_non_current_assets
+  - total_assets
+  field: none
+- file: siphat_efd311219.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Provisions
+  amount: (449 101)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - other_non_current_assets
+  - total_assets
+  field: none
+- file: siphat_efd311219.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: courants
+  amount: 1 259 221
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - other_non_current_assets
+  - total_assets
+  field: none
+- file: siphat_efd311219.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Provisions
+  amount: (302 213) 957 008
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - other_non_current_assets
+  - total_assets
+  field: none
+- file: siphat_efd311219.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Autres actifs financiers
+  amount: 317 773
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - other_non_current_assets
+  - total_assets
+  field: none
+- file: siphat_efd311219.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Provision
+  amount: (45 859)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - other_non_current_assets
+  - total_assets
+  field: none
+- file: siphat_efd311219.pdf
+  statement: balance_sheet_equity_liabilities
+  section: non_current_liabilities
+  label: Compte courant actionnaires
+  amount: 6 000 000
+  found:
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_financial_liabilities
+  - other_current_liabilities
+  - other_equity
+  - provisions
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: siphat_efd311219.pdf
+  statement: balance_sheet_equity_liabilities
+  section: current_liabilities
+  label: Découverts bancaires
+  amount: 6 084 092
+  found:
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_financial_liabilities
+  - other_current_liabilities
+  - other_equity
+  - provisions
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: siphat_efd311219.pdf
+  statement: income_statement
+  section: operating_income
+  label: Produits d'exploitation
+  amount: 24 460 207
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: operating_income_total
+- file: siphat_efd311219.pdf
+  statement: income_statement
+  section: operating_income
+  label: Ventes publics
+  amount: 10 074 738
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: none
+- file: siphat_efd311219.pdf
+  statement: income_statement
+  section: operating_income
+  label: Ventes hôpitaux
+  amount: 11 570 479
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: none
+- file: siphat_efd311219.pdf
+  statement: income_statement
+  section: operating_income
+  label: Ventes à l'Export
+  amount: 864 862
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: none
+- file: siphat_efd311219.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Charges d'exploitation
+  amount: (38 109 325)
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: operating_expenses_total
+- file: siphat_efd311219.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Variation des stocks de produits finis et encours
+  amount: (957 857)
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: inventory_change
+- file: siphat_efd311219.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Dotations aux provisions
+  amount: (841 028)
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: none
+- file: siphat_efd311219.pdf
+  statement: income_statement
+  section: results
+  label: Reprises sur provisions
+  amount: 656 857
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Résultat net
+  amount: (14 524 947)
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Modification comptable
+  amount: '-'
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Résultat net après modification comptable
+  amount: (14 524 947)
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Amortissements
+  amount: 1 526 246
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Provisions
+  amount: 841 028
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Provisions pour départ à la retraite
+  amount: 132 551
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Reprise sur Provisions
+  amount: (656 857)
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Quote part des subventions d'investissement inscrites aux résultats de l'exercice
+  amount: (8 308)
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Plus-value sur cessions d'immobilisations
+  amount: '-'
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Intérêts courus
+  amount: (618)
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Stocks
+  amount: 5 153 283
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Créances clients
+  amount: 4 147 723
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Autres actifs courants
+  amount: 952 750
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Autres actifs financiers
+  amount: 485 125
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Fournisseurs
+  amount: (5 380 912)
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Autres passifs courants
+  amount: 1 522 554
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: null
+  label: FLUX DE TRESORERIE PROVENANT DE L'EXPLOITATION (A)
+  amount: (5 810 382)
+  found:
+  - cash_at_beginning
+  field: operating_cash_flow
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements suite à l'acquisition d'immobilisations incorporelles et corporelles
+  amount: (955 923)
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements suite à la cession d'immobilisations corporelles
+  amount: '-'
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements pour prêts / fonds social accordés
+  amount: '-'
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements nets prêts fonds social
+  amount: 279 887
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements suite à l'acquisition d'immobilisations financières
+  amount: (50 000)
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: FLUX DE TRESORERIE AFFECTES AUX ACTIVITES D'INVEST. (B)
+  amount: (726 036)
+  found:
+  - cash_at_beginning
+  field: investing_cash_flow
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements fonds social
+  amount: 77 355
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements fonds social
+  amount: (64 254)
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissement des crédits à court terme
+  amount: 27 764 352
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissement des crédits à court terme
+  amount: (24 046 220)
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements des emprunts à long terme
+  amount: 2 000 000
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Remboursement des emprunts à long terme
+  amount: (700 750)
+  found:
+  - cash_at_beginning
+  field: none
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: FLUX DE TRESORERIE PROVENANT DES ACTIVITES DE FIN. (C)
+  amount: 5 030 483
+  found:
+  - cash_at_beginning
+  field: financing_cash_flow
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Incidences des variations des taux de change sur les liquidités (D)
+  amount: '-'
+  found:
+  - cash_at_beginning
+  field: exchange_rate_effect
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: VARIATION DE TRESORERIE (A+B+C+D)
+  amount: (1 505 935)
+  found:
+  - cash_at_beginning
+  field: cash_change
+- file: siphat_efd311219.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: TRESORERIE A LA CLOTURE DE L'EXERCICE 26
+  amount: (5 924 036)
+  found:
+  - cash_at_beginning
+  field: cash_at_end
+- file: smart_tunisie_efd311224.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : Amortissements'
+  amount: (295 495)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : Amortissements'
+  amount: (10 291 361)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : Provisions'
+  amount: (261 240)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : Provisions'
+  amount: (6 575 619)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Capital
+  amount: 50 617 215
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - provisions
+  - reserves
+  - retained_earnings
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: share_capital
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Résultat net
+  amount: 15 611 316
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Amortissements et provisions
+  amount: 3 568 460
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Stocks
+  amount: (8 653 834)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Clients
+  amount: (3 563 198)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Autres actifs
+  amount: (1 758 449)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Fournisseurs et autres dettes
+  amount: 5 007 903
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Autres actifs non courants
+  amount: (783 426)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Plus-value de cession
+  amount: (101 151)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements affectés à l'acquisition d'immobilisations incorporelles et corporelles
+  amount: (6 865 213)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant de la cession d'immobilisations incorporelles et corporelles
+  amount: 285 290
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements affectés à l'acquisition d'immobilisations financières
+  amount: (10 000)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant de la cession d'immobilisations financières
+  amount: 59 851
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Dividendes et autres distributions
+  amount: (9 111 099)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant des emprunts
+  amount: 5 500 000
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Remboursements d'emprunts
+  amount: (3 507 547)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Remboursements leasing
+  amount: (579 640)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements/ décaissements financement d'exploitation
+  amount: 1 923 479
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smart_tunisie_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Dépenses du fonds social
+  amount: (442 192)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: '- amortissements immobilisations incorporelles'
+  amount: (43 959 921)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Immobilisations incorporelles nettes
+  amount: 38 414 431
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: '- amortissements immobilisations corporelles'
+  amount: (224 759 913)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Immobilisations corporelles nettes
+  amount: 76 295 524
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: -Provisions pour dépréciation des immobilisations financières
+  amount: (9 309 065)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: Immobilisations financières nettes
+  amount: 311 343 872
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: -Provisions pour dépréciation des stocks
+  amount: (4 352 099)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: -Provisions pour créances douteuses
+  amount: (8 839 226)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: Provisions pour dépréciations des actifs courants
+  amount: (25 369 956)
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - fixed_assets_total
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_equity_liabilities
+  section: null
+  label: Capitaux Propres et Passifs Notes
+  amount: 31-déc 2023
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - provisions
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Actions propres
+  amount: (439 936)
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - provisions
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Autres compléments d'apport
+  amount: 645 024
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - provisions
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: smg_efd311223.pdf
+  statement: balance_sheet_equity_liabilities
+  section: non_current_liabilities
+  label: Dépôts et cautionnements reçus
+  amount: 386 233
+  found:
+  - bank_overdrafts_and_other_financial_liabilities
+  - current_liabilities_total
+  - equity_before_net_income
+  - equity_net_income
+  - long_term_borrowings
+  - non_current_liabilities_total
+  - other_current_liabilities
+  - other_equity
+  - provisions
+  - reserves
+  - retained_earnings
+  - share_capital
+  - total_equity
+  - total_equity_and_liabilities
+  - total_liabilities
+  - trade_payables
+  field: none
+- file: smg_efd311223.pdf
+  statement: income_statement
+  section: null
+  label: Notes
+  amount: Allant du 2023
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: none
+- file: smg_efd311223.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Achats de marchandises vendues
+  amount: 827 388 581
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: purchases_consumed
+- file: smg_efd311223.pdf
+  statement: income_statement
+  section: results
+  label: Effets des modifications comptables (Net d'impôt)
+  amount: '-'
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: none
+- file: smg_efd311223.pdf
+  statement: income_statement
+  section: results
+  label: Résultat de l'exercice après modification comptable
+  amount: (34 009 323)
+  found:
+  - depreciation_and_provisions
+  - extraordinary_items
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - revenue
+  - staff_costs
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: null
+  label: Note
+  amount: 01.01 2023
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Résultat net
+  amount: (34 009 323)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Amortissements et provisions'
+  amount: 72 976 111
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Reprises sur amortissements des immobilisations'
+  amount: 1 098 483
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Reprises sur provisions'
+  amount: (24 567 974)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Plus ou moins values de cession des immobilisations'
+  amount: 186 365
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- stocks'
+  amount: 16 275 128
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- créances'
+  amount: 2 343 498
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- autres actifs'
+  amount: (8 640 948)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '- fournisseurs et autres passifs courants'
+  amount: 31 629 223
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Charges d'intérêt
+  amount: 28 254 490
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: produits de placements
+  amount: (9 274 418)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Pertes et mise en rebut d'immobilisations corporelles et incorporelles
+  amount: (1 098 483)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements provenant de l'acquisition d'immobilisations corporelles et incorporelles
+  amount: (8 374 816)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Autres cautionnements versés
+  amount: 21 011
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Prêts aux personnels
+  amount: 655 976
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements pour titres de participations
+  amount: (6 511 600)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant de la cession d'immobilisations corporelles
+  amount: 186 365
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Actions propres
+  amount: '-'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Opérations sur fonds social
+  amount: 73 561
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements sur remboursements d'emprunts
+  amount: 3 377 704
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements des intérêts sur emprunts
+  amount: (28 254 490)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Variation des cautionnements reçus
+  amount: (93 679)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Variation des placements et autres actifs financiers courants
+  amount: (7 119 889)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Emission d'action suite à une augmentation de capital
+  amount: 42 958 200
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: produits de placements
+  amount: 9 274 418
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Concours Bancaires courant
+  amount: (15 602 275)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: smg_efd311223.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant des emprunts
+  amount: (54 282 670)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: ACTIFS IMMOBILISES
+  amount: 9 578 907
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : amortissements'
+  amount: -1 337 476
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : amortissements'
+  amount: -21 579 039
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : provisions'
+  amount: -533 064
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: balance_sheet_assets
+  section: non_current_assets
+  label: 'Moins : provisions'
+  amount: -855 103
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : provisions'
+  amount: -1 180 131
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : provisions'
+  amount: -10 954 136
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : provisions'
+  amount: -846 718
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: balance_sheet_assets
+  section: current_assets
+  label: 'Moins : provisions'
+  amount: '0'
+  found:
+  - cash
+  - current_assets_total
+  - financial_assets
+  - intangible_assets
+  - inventories
+  - non_current_assets_total
+  - other_current_assets
+  - other_non_current_assets
+  - short_term_investments
+  - tangible_assets
+  - total_assets
+  - trade_receivables
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: income_statement
+  section: null
+  label: Ventes, travaux & services
+  amount: 70 765 543
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - staff_costs
+  field: revenue
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements
+  amount: 84 701 307
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Clients
+  amount: 83 673 961
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Produits divers ordinaires
+  amount: 1 027 346
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements
+  amount: 75 670 981
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Fournisseurs
+  amount: 55 123 501
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Personnel
+  amount: 14 639 462
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Etat et collectivités publiques
+  amount: 4 560 920
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Autres décaissements
+  amount: 1 347 098
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements
+  amount: 451 226
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Cessions d'Immobilisations
+  amount: 451 226
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements
+  amount: 1 630 696
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Acquisition immobilisations incorporelles
+  amount: 27 092
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Acquisition immobilisations corporelles
+  amount: 1 603 605
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements
+  amount: 50 735
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Emprunts bancaires
+  amount: '0'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Avances à régulariser
+  amount: 50 735
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements
+  amount: 4 983 674
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Emprunts et Leasing
+  amount: 286 396
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Dividendes et Jetons de présence
+  amount: 2 391 337
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Avances à régulariser
+  amount: 39 057
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotetel_efd311224.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Charges Financières
+  amount: 2 266 884
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - financing_cash_flow
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: balance_sheet_equity_liabilities
+  section: null
+  label: Capital
+  amount: 30 511 727
+  found:
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - retained_earnings
+  - trade_payables
+  field: share_capital
+- file: sotipapier_efd311225.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Prime d'émission
+  amount: 11 077 791
+  found:
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - retained_earnings
+  - trade_payables
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: balance_sheet_equity_liabilities
+  section: equity
+  label: Actions propres
+  amount: '-'
+  found:
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - retained_earnings
+  - trade_payables
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: balance_sheet_equity_liabilities
+  section: current_liabilities
+  label: Concours bancaires et autres passifs
+  amount: 33 872 869
+  found:
+  - other_current_liabilities
+  - other_equity
+  - reserves
+  - retained_earnings
+  - trade_payables
+  field: bank_overdrafts_and_other_financial_liabilities
+- file: sotipapier_efd311225.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Variation des stocks de produits finis
+  amount: 3 897 456
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  field: inventory_change
+- file: sotipapier_efd311225.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Achats de matières premières consommés
+  amount: (43 009 573)
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: income_statement
+  section: operating_expenses
+  label: Charge de personnel
+  amount: (11 814 114)
+  found:
+  - depreciation_and_provisions
+  - income_tax
+  - investment_income
+  - net_financial_expenses
+  - net_income
+  - operating_expenses_total
+  - operating_income_total
+  - operating_profit
+  - other_operating_expenses
+  - other_operating_income
+  - other_ordinary_gains
+  - other_ordinary_losses
+  - profit_after_tax
+  - profit_before_tax
+  - purchases_consumed
+  - revenue
+  field: staff_costs
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Résultat net
+  amount: (9 287 118)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: (+) Amortissements et provisions
+  amount: 13 001 718
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: (-) Subvention d'investissement portée en résultat
+  amount: (188 855)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Stocks'
+  amount: (1 790 106)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Créances'
+  amount: 11 188 712
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Autres actifs et prêts au personnel'
+  amount: (842 072)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Fournisseurs et autres dettes'
+  amount: (1 727 039)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Autres passifs'
+  amount: 1 065 776
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: '* Plus-value sur cession d''immobilisations'
+  amount: (24 000)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements liés à l'acquisition des immobilisations corporelles & incorporelles
+  amount: (9 220 168)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant de la cession des immobilisations corporelles & incorporelles
+  amount: 24 000
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Décaissements liés aux immobilisations financières
+  amount: (135 875)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Rachat propres actions
+  amount: (162 932)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements de subvention
+  amount: '-'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Encaissements provenant des emprunts
+  amount: 87 500 000
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Remboursement d'emprunts
+  amount: (88 511 000)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Remboursement d'emprunts CT
+  amount: (4 997 159)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Distributions de dividendes
+  amount: '-'
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: none
+- file: sotipapier_efd311225.pdf
+  statement: cash_flow_statement
+  section: cash_flows
+  label: Flux de trésorerie provenant des (affectés aux) activités de financement
+  amount: (6 171 091)
+  found:
+  - cash_at_beginning
+  - cash_at_end
+  - cash_change
+  - investing_cash_flow
+  - operating_cash_flow
+  field: financing_cash_flow

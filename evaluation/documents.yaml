@@ -336,7 +336,7 @@
     unit: dinar
     columns: [real 2018-12-31, real 2017-12-31]
     warnings: []
-  values: {total_assets: 108246657, current_liabilities_total: 100899870, total_equity: 2405774, net_income: -24476773}
+  values: {total_assets: 108246657, current_liabilities_total: 100899870, total_equity: 2405774, revenue: 31923265, net_income: -24476773}
   remark: the auditor's report is scanned
 
 - file: test/electrostar_efd311220.pdf
@@ -510,7 +510,7 @@
     unit: dinar
     columns: [real 2024-12-31, real 2023-12-31]
     warnings: []
-  values: {total_assets: 89596177, current_liabilities_total: 55065975, total_equity: 33059249, net_income: 4103909}
+  values: {total_assets: 89596177, current_liabilities_total: 55065975, total_equity: 33059249, revenue: 70765543, net_income: 4103909}
   remark: page 20 is blank
 
 - file: test/sotipapier_efd311225.pdf

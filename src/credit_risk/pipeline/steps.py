@@ -1,21 +1,29 @@
 """The pipeline steps, run in order by the worker for each document."""
 
+import logging
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
+import ollama
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from credit_risk.config import settings
 from credit_risk.db.models import Company, Document, ExtractedValue, Page
 from credit_risk.pipeline import digital, scanned
+from credit_risk.pipeline.llm_labels import CONFIRMED, LabelMapper, map_unknown_rows
 from credit_risk.pipeline.metadata import Column, detect_metadata
 from credit_risk.pipeline.pages import detect_page_types
 from credit_risk.pipeline.statements import NOTES, OTHER, classify_pages
 from credit_risk.pipeline.values import map_statements
-from credit_risk.statement_types import get_statement_type
+from credit_risk.statement_types import StatementType, get_statement_type
 
 DEFAULT_STATEMENT_TYPE = "non_financial"
+LLM_UNAVAILABLE = "llm_unavailable"  # document warning: unknown labels were not mapped
+LLM_ATTEMPTS = 2
+
+log = logging.getLogger(__name__)
 
 
 def check_file(session: Session, document: Document) -> None:
@@ -107,10 +115,17 @@ def company_named(session: Session, name: str) -> Company:
     return company
 
 
+def label_mapper(statement_type: StatementType) -> LabelMapper:
+    """The LLM that maps unknown labels (replaced by a fake one in tests)."""
+    return LabelMapper(statement_type, settings.label_model, ollama.Client(settings.ollama_url))
+
+
 def map_values(session: Session, document: Document) -> None:
     """Save a value for each statement row whose label is a known field, in each column.
 
-    Rows that give no value are kept on their page with the reason.
+    Unknown labels go to the LLM; a value it proposes is saved only when an accounting check
+    confirms it. Rows that give no value are kept on their page with the reason, and with
+    the field the LLM suggested when no check could test it.
     """
     session.execute(delete(ExtractedValue).where(ExtractedValue.document_id == document.id))
     company = session.get(Company, document.company_id) if document.company_id else None
@@ -122,14 +137,22 @@ def map_values(session: Session, document: Document) -> None:
         .where(Page.document_id == document.id, Page.statement_type.not_in([OTHER, NOTES]))
         .order_by(Page.number)
     ).all()
-    mapping = map_statements(
-        [
-            (page.number, page.statement_type, page.raw_tables or [], columns_of(page))
-            for page in pages
-        ],
-        statement_type,
-    )
-    for value in mapping.values:
+    inputs = [
+        (page.number, page.statement_type, page.raw_tables or [], columns_of(page))
+        for page in pages
+    ]
+    mapping = map_statements(inputs, statement_type)
+    proposals = ask_llm(mapping, inputs, statement_type, document)
+
+    values = [(value, "rule") for value in mapping.values]
+    suggested = {}  # id of an unmatched row -> field the LLM suggested, no check could test it
+    for proposal, status in proposals:
+        if status == CONFIRMED:
+            values += [(value, "llm") for value in proposal.values]
+            mapping.unmatched.remove(proposal.row)
+        else:
+            suggested[id(proposal.row)] = proposal.field
+    for value, source in values:
         session.add(
             ExtractedValue(
                 document_id=document.id,
@@ -140,13 +163,28 @@ def map_values(session: Session, document: Document) -> None:
                 raw_text=value.raw_text,
                 page_number=value.page,
                 position={"box": value.position} if value.position else None,
-                source="rule",
+                source=source,
             )
         )
     for page in pages:
         page.unmatched_rows = [
-            row.as_json() for row in mapping.unmatched if row.page == page.number
+            row.as_json()
+            | ({"suggested_field": suggested[id(row)]} if id(row) in suggested else {})
+            for row in mapping.unmatched
+            if row.page == page.number
         ]
+
+
+def ask_llm(mapping, inputs, statement_type: StatementType, document: Document) -> list:
+    """The LLM proposals for the unknown rows, with their status. When the LLM cannot be
+    reached, the rows stay unmatched and the document gets a warning for the analyst."""
+    for attempt in range(1, LLM_ATTEMPTS + 1):
+        try:
+            return map_unknown_rows(mapping, inputs, statement_type, label_mapper(statement_type))
+        except (ConnectionError, ollama.ResponseError) as error:
+            log.warning("LLM attempt %d failed: %s", attempt, error)
+    document.warnings = [*(document.warnings or []), LLM_UNAVAILABLE]
+    return []
 
 
 def columns_of(page: Page) -> list[Column] | None:
