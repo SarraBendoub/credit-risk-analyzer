@@ -12,8 +12,12 @@ that this step is measured on its own. Three measures, for the period of each do
     python evaluation/evaluate_values.py test -v       # one split, with unmatched rows
     python evaluation/evaluate_values.py development --llm qwen2.5:7b   # with the LLM step
 
+    python evaluation/evaluate_values.py --simulated medium [--engine rapidocr]
+
 With --llm, the unknown rows go to the LLM and its proposals are confirmed by the checks;
 when evaluation/label_set_<split>.yaml exists, each kept proposal is compared with it.
+With --simulated, the simulated scans of the development documents are measured instead,
+from the tables their OCR gave (read_statement_tables.py --simulated).
 """
 
 import json
@@ -24,8 +28,11 @@ from pathlib import Path
 
 import mlflow
 import ollama
+import pypdfium2 as pdfium
 import yaml
 from evaluate_statements import DATA, DOCUMENTS, OCR_TEXT, STATEMENT_IDS, expected_kinds, page_texts
+from read_statement_tables import cache_path
+from simulate_scans import simulated_documents
 
 from credit_risk.config import settings
 from credit_risk.pipeline.llm_labels import LabelMapper, map_unknown_rows
@@ -57,11 +64,26 @@ def ratio_fields(statement_type) -> set[str]:
     }
 
 
-def main(splits: list[str], verbose: bool, model: str | None) -> None:
+def simulated_texts(path: Path, saved: dict) -> list[str]:
+    """The OCR text of the pages read (cover and statements); the other pages stay empty."""
+    pdf = pdfium.PdfDocument(path)
+    try:
+        return [saved.get(str(n), {}).get("text", "") for n in range(1, len(pdf) + 1)]
+    finally:
+        pdf.close()
+
+
+def main(
+    splits: list[str], verbose: bool, model: str | None, simulated: str | None, engine: str
+) -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     documents = yaml.safe_load(DOCUMENTS.read_text("utf-8"))
     ocr = json.loads(OCR_TEXT.read_text("utf-8")) if OCR_TEXT.exists() else {}
     tables = json.loads(TABLES.read_text("utf-8"))
+    if simulated:
+        documents = simulated_documents(documents, "development", simulated)
+        tables = json.loads(cache_path(simulated, engine).read_text("utf-8"))
+        splits = ["development"]
     statement_type = get_statement_type("non_financial")
     needed = ratio_fields(statement_type)
     mapper = (
@@ -77,12 +99,16 @@ def main(splits: list[str], verbose: bool, model: str | None) -> None:
         selected = [
             d for d in documents if d["split"] == split and "values" in d and d["file"] in tables
         ]
-        print(f"\n== {split}: {len(selected)} documents")
+        kind = f" (simulated {simulated} scans, {engine})" if simulated else ""
+        print(f"\n== {split}{kind}: {len(selected)} documents")
         if tracking:
             mlflow.start_run(run_name=f"{model} values {split}")
             mlflow.log_params({"model": model, "split": split, "documents": len(selected)})
         for document in selected:
-            texts = page_texts(DATA / document["file"], ocr)
+            if simulated:
+                texts = simulated_texts(DATA / document["file"], tables[document["file"]])
+            else:
+                texts = page_texts(DATA / document["file"], ocr)
             kinds = expected_kinds(document, len(texts))
             metadata = detect_metadata(texts, kinds)
             saved = tables[document["file"]]
@@ -95,7 +121,7 @@ def main(splits: list[str], verbose: bool, model: str | None) -> None:
             pages.sort()
             mapping = map_statements(pages, statement_type)
             if mapper:
-                name = document["file"].split("/")[-1]
+                name = document.get("simulated_from", document["file"]).split("/")[-1]
                 statement_of = {number: statement_id for number, statement_id, _, _ in pages}
                 for proposal, status in map_unknown_rows(mapping, pages, statement_type, mapper):
                     mapping.values.extend(proposal.values)
@@ -172,9 +198,16 @@ def main(splits: list[str], verbose: bool, model: str | None) -> None:
 
 if __name__ == "__main__":
     arguments = [a for a in sys.argv[1:] if a != "-v"]
-    model = None
-    if "--llm" in arguments:
-        at = arguments.index("--llm")
-        model = arguments[at + 1]
-        del arguments[at : at + 2]
-    main(arguments or ["development", "test"], "-v" in sys.argv, model)
+    options = {}
+    for option in ("--llm", "--simulated", "--engine"):
+        if option in arguments:
+            at = arguments.index(option)
+            options[option] = arguments[at + 1]
+            del arguments[at : at + 2]
+    main(
+        arguments or ["development", "test"],
+        "-v" in sys.argv,
+        options.get("--llm"),
+        options.get("--simulated"),
+        options.get("--engine", "rapidocr"),
+    )
