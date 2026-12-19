@@ -49,9 +49,13 @@ class UnmatchedRow:
     label: str
     amounts: list[str]
     reason: str
+    section: str | None = None  # the section the row sits in, when known
 
     def as_json(self) -> dict:
-        return {"label": self.label, "amounts": self.amounts, "reason": self.reason}
+        row = {"label": self.label, "amounts": self.amounts, "reason": self.reason}
+        if self.section:
+            row["section"] = self.section
+        return row
 
 
 @dataclass
@@ -191,7 +195,7 @@ def map_table(
             continue
         field_id, reason = finder.find(label)
         if field_id is None:
-            mapping.unmatched.append(UnmatchedRow(page, label, texts, reason))
+            mapping.unmatched.append(UnmatchedRow(page, label, texts, reason, finder.section))
             continue
         # Each cell on its own: one misread amount does not lose the others of the row.
         unreadable = False

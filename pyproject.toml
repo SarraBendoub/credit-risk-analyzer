@@ -20,6 +20,8 @@ dependencies = [
     "pypdfium2>=5",
     "docling>=2.50",
     "pyyaml>=6",
+    "ollama>=0.5",
+    "mlflow-skinny>=3.18",
 ]
 
 [project.optional-dependencies]
