@@ -1,0 +1,63 @@
+# Evaluation
+
+How each technical choice was measured. Every run is logged in MLflow with its settings and scores, so the comparisons can be opened side by side in the MLflow interface. The evaluation documents, the development/test split and the simulated scans are described in [architecture.md, section 9](architecture.md#9-quality-evaluation-and-monitoring).
+
+| Choice | MLflow experiment | Script | Chosen |
+|---|---|---|---|
+| Engine that reads scanned pages | `ocr-engines` | `evaluation/compare_ocr_engines.py` | RapidOCR (through Docling) |
+| LLM that maps unknown row labels | `label-mapping` | `evaluation/evaluate_llm_labels.py`, `evaluation/compare_label_models.py` | qwen3:4b ([decision 004](decisions/004-llm-proposes-checks-confirm.md)) |
+
+The chosen run carries the MLflow tag `chosen` with its reason.
+
+## Engine that reads scanned pages
+
+**Question:** which engine reads the amounts of a scanned statement best, on the laptop the system runs on (6 GB GPU)?
+
+**Pages:** the statements of SFBT and Telnet (4 pages each), the two documents that exist both as real scans and as digital PDFs, in three versions: the real scan, and the simulated « medium » and « poor » scans of the PDF. 24 pages, 1,188 amounts.
+
+**Right answers:** the amount cells of the digital tables. An engine scores the share of those amounts found in its table cells. Cells are compared, not page text, because the pipeline reads amounts from table cells.
+
+**Candidates:**
+- OCR engines run inside Docling, which then finds the tables with its table structure model: RapidOCR, EasyOCR. Tesseract was left out: it needs a separate program installed on the machine.
+- Vision models served by Ollama, which read the page image and write the tables themselves: deepseek-ocr, qwen2.5vl:3b, glm-ocr, each asked with the prompt it was trained on.
+
+| Engine | Amounts found [95% interval] | Real scan | Simulated medium | Simulated poor | Seconds per page | Pages failed |
+|---|---|---|---|---|---|---|
+| **RapidOCR** | **72% [70-75]** | **99%** | **98%** | 20% | **9** | 0 |
+| qwen2.5vl:3b | 41% [38-43] | 48% | 48% | 26% | 14 | 12 |
+| EasyOCR | 38% [35-41] | 45% | 69% | 0% | 225 | 0 |
+| deepseek-ocr | 33% [30-35] | 58% | 40% | 0% | 32 | 0 |
+| glm-ocr | 0% | 0% | 0% | 0% | 15 | 24 |
+
+McNemar test on the amounts that one engine reads and the other misses: RapidOCR against each other engine, p < 1e-60 (for example 452 amounts only RapidOCR read, 73 only qwen2.5vl:3b read).
+
+**Choice: RapidOCR.** It reads almost every amount of the real scans, it is the fastest, and it never failed a page.
+
+What the others did:
+- **EasyOCR** reads fewer amounts and runs on the processor here, 25 times slower.
+- **qwen2.5vl:3b** reads the SFBT pages but stops on every Telnet page: Ollama aborts it when it repeats the same tokens.
+- **deepseek-ocr** often writes no table: on many pages it produces thousands of tokens that come out as almost no text. At 6.7 GB it also does not fit fully on the GPU.
+- **glm-ocr** is aborted on every page for repeating itself, whatever the prompt or image size.
+
+These results hold for the models as served by Ollama on this machine; larger vision models may do better on a bigger GPU.
+
+**Limit found:** on « poor » scans every engine reads less than a third of the amounts. With RapidOCR, the table structure model reaches its decoding limit and the whole table becomes one cell. qwen2.5vl:3b reads a little more there (26%), so a vision model as a fallback for such pages is a possible improvement, not built in version 1.
+
+To run again (EasyOCR is not a project dependency: `python -m pip install easyocr` first):
+
+```powershell
+python evaluation/compare_ocr_engines.py rapidocr easyocr deepseek-ocr qwen2.5vl:3b glm-ocr
+```
+
+## LLM that maps unknown row labels
+
+Measured on 668 hand-labelled rows of the development documents. Full results and the reasons in [decision 004](decisions/004-llm-proposes-checks-confirm.md).
+
+| Model | Precision [95% interval] | Recall | Seconds per statement | Size |
+|---|---|---|---|---|
+| **qwen3:4b** | **43% [35-52]** | 95% | **1.6** | **2.5 GB** |
+| qwen2.5:7b | 37% [29-44] | 97% | 2.6 | 4.7 GB |
+| qwen3:8b | 30% [24-37] | 98% | 4.2 | 5.2 GB |
+| gemma3:4b | 14% [11-18] | 97% | 2.1 | 3.4 GB |
+
+McNemar test, qwen3:4b against qwen2.5:7b: p = 0.0016.

@@ -237,7 +237,7 @@ The agent only answers from tool results and cites the page of every fact it use
 | Question | How good is the system? | Is it still working well? |
 | Data | Test set of hand-checked documents | Real documents processed |
 | Measures | Field accuracy (digital vs scanned, dictionary vs LLM mappings), statement detection accuracy | Analyst correction rate, failed checks, step durations, LLM errors |
-| Tools | Evaluation script, results and settings tracked in MLflow | `job`, `step_run` and `correction` tables shown on the monitoring page |
+| Tools | Evaluation scripts, results and settings tracked in MLflow ([evaluation.md](evaluation.md)) | `job`, `step_run` and `correction` tables shown on the monitoring page |
 
 Documents that monitoring reveals as problematic are added to the test set, so evaluation keeps covering real failures.
 
