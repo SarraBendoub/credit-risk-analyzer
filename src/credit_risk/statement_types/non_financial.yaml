@@ -13,9 +13,9 @@
 #     trailing ":" and "(*)" are ignored, and "&" reads as "et".
 #   - A wording only has to be unique inside its section: "Autres passifs
 #     financiers" is non-current in some statements and current in others.
-#   - Amounts are stored as printed. A field marked `expense` is a charge: a document
-#     prints all its charges positive, or all negative ("(239 357 291)"); formulas see
-#     them positive.
+#   - Amounts are stored as printed. A field marked `expense` is a charge: inside a
+#     section, a document prints all its charges positive, or all negative
+#     ("(239 357 291)"); formulas see them positive.
 #   - A field marked `optional` is a line that companies leave out when it is
 #     zero, so a missing value counts as 0. Any other missing value means a
 #     formula that uses it is not calculated.
@@ -259,6 +259,7 @@ statements:
           - id: net_financial_expenses
             label: Charges financières nettes
             expense: true
+            net: true
             synonyms: [Produits et charges financiers nets]
             optional: true
           - id: investment_income
@@ -282,6 +283,16 @@ statements:
             label: Impôt sur les bénéfices
             expense: true
             synonyms: [Impôt sur le bénéfice, Impôt sur les sociétés]
+            optional: true
+          - id: profit_contributions
+            # Contributions on profits that some years' finance laws add to the tax.
+            label: Contribution sociale de solidarité
+            expense: true
+            synonyms:
+              - Contribution sociale
+              - Contrubition sociale de solidarité
+              - Contribution au profit de l'Etat
+              - Contribution conjoncturelle
             optional: true
           - id: profit_after_tax
             label: Résultat des activités ordinaires après impôt
@@ -412,6 +423,16 @@ checks:
     description: Operating profit equals operating income minus operating expenses
     left: operating_profit
     right: operating_income_total - operating_expenses_total
+    tolerance: 1
+  - id: profit_after_tax_adds_up
+    description: Profit after tax equals profit before tax minus the tax and contributions
+    left: profit_after_tax
+    right: profit_before_tax - income_tax - profit_contributions
+    tolerance: 1
+  - id: net_income_adds_up
+    description: Net income equals profit after tax plus extraordinary items
+    left: net_income
+    right: profit_after_tax + extraordinary_items
     tolerance: 1
   - id: net_income_matches_balance_sheet
     description: Net income in the income statement equals the one in the balance sheet

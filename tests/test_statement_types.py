@@ -262,3 +262,49 @@ def test_a_net_financial_income_keeps_its_meaning():
     )
     assert known["operating_expenses_total"] == 1_000.0
     assert known["net_financial_expenses"] == -50.0
+
+
+def test_each_section_prints_charges_its_own_way():
+    # As in AMS: operating charges printed positive, the results section negative.
+    known = NON_FINANCIAL.values_for_formulas(
+        {
+            "operating_expenses_total": 39_987_555.0,
+            "net_financial_expenses": -7_034_679.0,
+            "other_ordinary_losses": -370_476.0,
+            "income_tax": -52_000.0,
+        }
+    )
+    assert known["operating_expenses_total"] == 39_987_555.0
+    assert known["net_financial_expenses"] == 7_034_679.0
+    assert known["income_tax"] == 52_000.0
+
+
+def check(check_id: str, values: dict[str, float]) -> bool:
+    known = NON_FINANCIAL.values_for_formulas(values)
+    found = next(c for c in NON_FINANCIAL.checks if c.id == check_id)
+    return abs(evaluate(found.left, known) - evaluate(found.right, known)) <= found.tolerance
+
+
+def test_profit_after_tax_includes_the_contributions_on_profits():
+    sfbt = {  # tax and "Contribution au profit de l'Etat" printed negative
+        "profit_before_tax": 331_882_577.12,
+        "income_tax": -56_247_937.6,
+        "profit_contributions": -8_437_190.64,
+        "profit_after_tax": 267_197_448.88,
+    }
+    assert check("profit_after_tax_adds_up", sfbt)
+
+
+def test_a_lost_minus_sign_fails_the_profit_after_tax_check():
+    servicom = {"profit_before_tax": -3_062_473.0, "income_tax": 898.0}
+    assert check("profit_after_tax_adds_up", servicom | {"profit_after_tax": -3_063_371.0})
+    signs_lost_by_ocr = {"profit_before_tax": 3_062_473.0, "income_tax": 898.0}
+    assert not check(
+        "profit_after_tax_adds_up", signs_lost_by_ocr | {"profit_after_tax": 3_063_371.0}
+    )
+
+
+def test_net_income_adds_up_with_extraordinary_items():
+    values = {"profit_after_tax": 1_000.0, "extraordinary_items": -200.0, "net_income": 800.0}
+    assert check("net_income_adds_up", values)
+    assert not check("net_income_adds_up", values | {"net_income": 1_000.0})

@@ -251,3 +251,60 @@ def test_an_extra_number_column_on_the_left_is_dropped():
     mapping = map_statements([(2, ASSETS, [notes_as_numbers], TWO_YEARS)], NON_FINANCIAL)
     assert values_of(mapping)["inventories"] == Decimal("30000")
     assert values_of(mapping, DEC_2023)["current_assets_total"] == Decimal("112476406")
+
+
+CASH_FLOW = "cash_flow_statement"
+SIGN_COLUMNS_TABLE = table(  # Servicom prints each sign in a column of its own
+    ["", "Notes", "", "décembre 2024", "", "31/12/2023"],
+    ["Flux de trésorerie affectés aux activités d'investissement", "", "", "-", "", "29 079"],
+    ["Trésorerie au début de l'exercice", "", "-", "798 636", "-", "792 426"],
+    ["Trésorerie à la clôture de l'exercice", "31", "-", "830 742", "-", "798 636"],
+)
+
+
+def test_a_sign_printed_in_its_own_column_is_read():
+    mapping = map_statements([(5, CASH_FLOW, [SIGN_COLUMNS_TABLE], TWO_YEARS)], NON_FINANCIAL)
+    current, previous = values_of(mapping), values_of(mapping, DEC_2023)
+    assert current["cash_at_end"] == Decimal("-830742")
+    assert previous["cash_at_beginning"] == Decimal("-792426")
+    assert current["investing_cash_flow"] == 0  # a dash in the amount column is still zero
+    assert previous["investing_cash_flow"] == Decimal("29079")  # no sign printed
+    value = next(v for v in mapping.values if v.field == "cash_at_end")
+    assert (value.raw_text, value.label) == ("- 830 742", "Trésorerie à la clôture de l'exercice")
+
+
+def test_a_lone_dash_among_amounts_is_zero_not_a_sign():
+    rows = table(  # Unimed: "-" is the current year's zero, not the sign of 9 274 059
+        ["Notes", "2024", "2023"],
+        ["Liquidités et équivalents de liquidités", "-", "9 274 059"],
+        ["Stocks", "200 700", "-"],
+        ["Total des actifs", "240 000", "230 000"],
+    )
+    mapping = map_statements([(2, ASSETS, [rows], TWO_YEARS)], NON_FINANCIAL)
+    assert values_of(mapping)["cash"] == 0
+    assert values_of(mapping, DEC_2023)["cash"] == Decimal("9274059")
+
+
+def test_an_amount_after_a_stuck_dash_is_not_guessed():
+    rows = table(  # the dash after 3 063 371 is the sign of 3 299 345, or its zero
+        ["", "Notes", "", "2024", "2023"],
+        ["Résultat de l'exercice", "", "-", "3 063 371 -", "3 299 345"],
+        ["Capital social", "", "-", "1 000", "1 000"],
+        ["Total des capitaux propres", "", "", "2 000", "2 000"],
+    )
+    mapping = map_statements([(3, LIABILITIES, [rows], TWO_YEARS)], NON_FINANCIAL)
+    assert "equity_net_income" not in values_of(mapping)
+    assert "equity_net_income" not in values_of(mapping, DEC_2023)
+    row = next(r for r in mapping.unmatched if r.label == "Résultat de l'exercice")
+    assert (row.reason, row.amounts) == (UNREADABLE_AMOUNT, ["- 3 063 371 -", "3 299 345"])
+
+
+def test_two_signs_for_one_amount_are_not_guessed():
+    rows = table(
+        ["", "Notes", "", "2024", "2023"],
+        ["Capital social", "", "-", "- 1 000", "1 000"],
+        ["Total des capitaux propres", "", "-", "2 000", "2 000"],
+    )
+    mapping = map_statements([(3, LIABILITIES, [rows], TWO_YEARS)], NON_FINANCIAL)
+    assert "share_capital" not in values_of(mapping)
+    assert values_of(mapping)["total_equity"] == Decimal("-2000")
