@@ -119,6 +119,33 @@ def amount_columns(rows: list[list[Cell]]) -> list[int]:
     return found
 
 
+LONE_DASH = re.compile(r"^[-−–—]$")
+# "3 063 371 -": a dash stuck after an amount belongs to the next column, as its sign or
+# as its zero; the next amount of the row is then unclear.
+STUCK_DASH = re.compile(r"\d\s+[-−–—]$")
+DASHES = re.compile(r"^[-−–—](\s+[-−–—])*$")  # "- -": two merged rows of signs
+
+
+def sign_columns(rows: list[list[Cell]], value_columns: list[int]) -> dict[int, int]:
+    """Columns that hold only the minus signs of the amount column on their right.
+
+    Apart from the dashes, such a column only holds its header ("décembre").
+
+    Some statements print the sign apart from the amount: "-   3 063 371". A column of
+    lone dashes reads as amounts (a lone dash is zero), so it is told apart here:
+    {amount column: its sign column}. In other statements a lone dash sits among the
+    amounts of its column and means zero; such a column is not a sign column.
+    """
+    signs = {}
+    for index in value_columns:
+        texts = [row[index].text for row in rows if row[index].text]
+        dashes = [text for text in texts if DASHES.match(text)]
+        others = [text for text in texts if not DASHES.match(text)]
+        if index + 1 in value_columns and dashes and all(map(is_header_text, others)):
+            signs[index + 1] = index
+    return signs
+
+
 class FieldFinder:
     """Finds the field of a row label in one statement, keeping track of the section."""
 
@@ -166,7 +193,11 @@ def map_table(
     """Add the values and the unmatched rows of one statement table to `mapping`."""
     rows = table_rows(table)
     value_columns = amount_columns(rows)
-    if len(value_columns) > len(columns):  # extra columns on the left are notes
+    signs = {}
+    if len(value_columns) > len(columns):  # sign columns, or notes on the left
+        signs = sign_columns(rows, value_columns)
+        value_columns = [index for index in value_columns if index not in signs.values()]
+    if len(value_columns) > len(columns):
         value_columns = value_columns[-len(columns) :]
     if len(value_columns) != len(columns):
         mapping.unmatched.append(UnmatchedRow(page, "", [], NO_COLUMNS))
@@ -180,14 +211,22 @@ def map_table(
             if title:
                 finder.find(title)
             continue
-        before = [cell.text for cell in row[: value_columns[0]] if cell.text]
+        before = [
+            cell.text
+            for index, cell in enumerate(row[: value_columns[0]])
+            if cell.text and index not in signs.values()
+        ]
         words = [text for text in before if not is_note(text)]
         # OCR tables can put the section in a column of its own, left of the label:
         # "ACTIFS COURANTS | Stocks". The label is then the last text cell.
         for text in words[:-1]:
             finder.note_section(text)
         label = words[-1] if words and finder.knows(words[-1]) else " ".join(words)
-        texts = [cell.text for cell in cells]
+        printed_signs = [row[signs[i]].text if i in signs else "" for i in value_columns]
+        # As printed, sign included, for the analyst: "- 3 063 371".
+        texts = [
+            f"{sign} {cell.text}".strip() for sign, cell in zip(printed_signs, cells, strict=True)
+        ]
         if all(is_header_text(text) for text in texts if text) and not finder.knows(label):
             continue  # the header row: dates, years and column names
         if not normalize_label(label):
@@ -199,18 +238,33 @@ def map_table(
             continue
         # Each cell on its own: one misread amount does not lose the others of the row.
         unreadable = False
-        for cell, column in zip(cells, columns, strict=True):
+        unclear_sign = False
+        for sign, cell, column in zip(printed_signs, cells, columns, strict=True):
+            after_stuck_dash, unclear_sign = unclear_sign, bool(STUCK_DASH.search(cell.text))
             if not cell.text or column.type == VARIATION:
                 continue
-            if not is_amount(cell.text):
+            text = None if after_stuck_dash else signed_text(cell.text, sign)
+            if text is None or not is_amount(text):
                 unreadable = True
                 continue
             mapping.values.append(
-                Value(field_id, column, parse_amount(cell.text), cell.text, page, label,
-                      cell.position)
-            )  # fmt: skip
+                Value(field_id, column, parse_amount(text), text, page, label, cell.position)
+            )
         if unreadable:
             mapping.unmatched.append(UnmatchedRow(page, label, texts, UNREADABLE_AMOUNT))
+
+
+def signed_text(amount: str, sign: str) -> str | None:
+    """The amount with the sign printed in its sign column; None when the sign is unclear.
+
+    A lone dash in the amount column is zero and keeps no sign. An amount with a sign of
+    its own as well ("- - 1 000") is refused by the parser.
+    """
+    if not sign or LONE_DASH.match(amount):
+        return amount
+    if not LONE_DASH.match(sign):  # "- -": two merged rows
+        return None
+    return f"- {amount}"
 
 
 HEADER_TEXT = re.compile(
