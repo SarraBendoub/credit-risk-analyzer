@@ -252,6 +252,29 @@ Documents that monitoring reveals as problematic are added to the test set, so e
 
 The collected documents were split at random before any measurement, half and half within each kind (digital, scanned, interim or consolidated, out of scope), with a fixed seed (`evaluation/split_documents.py`). A document that fails is never moved from test to development: that would leave only easy documents in the test set and inflate its score.
 
+**Simulated scans** (`evaluation/simulate_scans.py`). Real scans are rare in the public documents, so the digital evaluation documents are also turned into scans: each page is rendered as an image and degraded (rotation, blur, noise, paper tint, specks, JPEG compression) at three levels, with a fixed seed per page. The digital ground truth then measures the scanned path too. The scanned pages are read with RapidOCR.
+
+Realism check (`evaluation/check_simulated_scans.py`): the SFBT and Telnet statements exist both as real scans and as PDFs, so the amount cells of their statement tables are compared with the PDF tables.
+
+| Version | Amount cells read right (SFBT + Telnet) |
+|---|---|
+| Real scan | 393/396 (99%) |
+| Simulated « medium » | 388/396 (98%) |
+| Simulated « clean » | 358/396 (90%) |
+| Simulated « poor » | 80/396 (20%) |
+
+The « medium » level is the closest to the real scans, so it is the reference level. Results on the 19 development documents with key values:
+
+| Version | Key values right | Wrong | Ratio fields found | Checks passed |
+|---|---|---|---|---|
+| Digital | 83/90 | 0 | | |
+| Simulated « medium » | 81/90 | 1 | 199/228 | 111/118 |
+| Simulated « clean » | 64/90 | 1 | 164/228 | 85/90 |
+
+- « clean » does worse than « medium »: on sharp images the OCR drops the thin space inside some amounts (`1 620798.492`), and the parser then refuses them. These values are missing, not wrong.
+- « poor » was not measured end to end. Its tables collapse into one cell: the table structure model reaches its decoding limit. Such pages need another reader (compared in the OCR engine comparison).
+- The one wrong value is a net loss read as a profit: the minus sign is printed in its own column and the OCR drops it. The balance-sheet check passed because the equity result lost its sign too (issue #65).
+
 ## 10. Delivery
 
 | Need | Tool |
