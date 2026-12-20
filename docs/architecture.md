@@ -153,7 +153,7 @@ Reading a scanned document can take several minutes, so uploads do not wait for 
 2. The worker takes the next queued job and runs the pipeline, updating the status at each step. Row locking ensures two workers never take the same job.
 3. The interface shows the status to the analyst.
 
-The job queue is a PostgreSQL table, not a separate message broker, to keep the number of components low. It can be replaced by a dedicated queue (Redis, RabbitMQ) if volume grows.
+The job queue is a PostgreSQL table, not a separate message broker, to keep the number of components low. It can be replaced by a dedicated queue (Redis, RabbitMQ) if volume grows. No workflow orchestrator such as Airflow is used: the work is one job per upload, not a scheduled batch ([decision 005](decisions/005-no-orchestrator-monitoring-in-database.md)).
 
 **Document statuses**
 
@@ -313,6 +313,7 @@ None of these require changes to the pipeline steps.
 | [002 – PostgreSQL with pgvector](decisions/002-postgresql-with-pgvector.md) | One database for structured data, vector search and the job queue |
 | [003 – The LLM maps labels; code reads numbers](decisions/003-llm-maps-labels-code-reads-numbers.md) | Hallucinated figures are impossible by design |
 | [004 – The LLM proposes a field; the checks confirm it](decisions/004-llm-proposes-checks-confirm.md) | A wrong LLM mapping cannot become a value unless it agrees with the rest of the statement |
+| [005 – No orchestrator; monitoring from the database and MLflow](decisions/005-no-orchestrator-monitoring-in-database.md) | One job per upload needs a queue, not Airflow; the correction rate measures extraction quality in use |
 | Streamlit interface | Effort stays on the ML parts; replaceable because it only talks to the API |
 | LangGraph agent | The agent loops between reasoning and tools |
 | MLflow for tracking and tracing | One local tool for experiments and LLM traces; no document leaves the machine |
