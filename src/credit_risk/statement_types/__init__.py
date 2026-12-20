@@ -10,6 +10,7 @@ of a document.
 import ast
 import re
 import unicodedata
+from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
 from typing import Literal
@@ -107,9 +108,12 @@ class StatementField(Strict):
     synonyms: list[str] = []
     # A line that companies leave out when it is zero: a missing value counts as 0.
     optional: bool = False
-    # A charge. Documents print charges all positive or all negative; formulas see them
-    # positive.
+    # A charge. Inside a section, a document prints its charges all positive or all
+    # negative; formulas see them positive.
     expense: bool = False
+    # A charge that is net of income ("Charges financières nettes"): either sign is
+    # normal, so its sign does not show how the section prints charges.
+    net: bool = False
 
     @property
     def wordings(self) -> list[str]:
@@ -166,6 +170,19 @@ class Ratio(Strict):
     meaning: str
 
 
+def prints_charges_negative(
+    fields: Iterable[StatementField], known: dict[str, float | None]
+) -> bool | None:
+    """Whether the largest of these charges (often a total) is printed negative.
+
+    None when none of them has a value.
+    """
+    charges = [known[f.id] for f in fields if f.expense and known.get(f.id)]
+    if not charges:
+        return None
+    return max(charges, key=abs) < 0
+
+
 class StatementType(Strict):
     id: str
     name: str
@@ -173,6 +190,10 @@ class StatementType(Strict):
     derived: list[Derived] = []
     checks: list[Check] = []
     ratios: list[Ratio] = []
+
+    @property
+    def sections(self) -> list[Section]:
+        return [section for statement in self.statements for section in statement.sections]
 
     @property
     def fields(self) -> dict[str, StatementField]:
@@ -200,13 +221,18 @@ class StatementType(Strict):
             field.id: 0.0 for field in self.fields.values() if field.optional
         }
         known.update(values)
-        expenses = [f.id for f in self.fields.values() if f.expense and known.get(f.id)]
-        if expenses:
-            # The largest charge (usually the total) shows how the document prints charges.
-            largest = max(expenses, key=lambda name: abs(known[name]))
-            if known[largest] < 0:
-                for name in expenses:
-                    known[name] = -known[name]
+        document_negative = prints_charges_negative(self.fields.values(), known)
+        for section in self.sections:
+            # A document can print its operating charges positive and the charges of the
+            # results section negative, so the convention is read section by section,
+            # from the lines that are always charges; else the document's convention.
+            negative = prints_charges_negative([f for f in section.fields if not f.net], known)
+            if negative is None:
+                negative = document_negative
+            if negative:
+                for field in section.fields:
+                    if field.expense and known.get(field.id):
+                        known[field.id] = -known[field.id]
         for derived in self.derived:
             known[derived.id] = evaluate(derived.formula, known)
         return known
