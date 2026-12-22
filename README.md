@@ -62,6 +62,7 @@ With the services running, start each part in its own terminal (virtual environm
 uvicorn credit_risk.api.main:app --reload   # the API; try it at http://localhost:8000/docs
 python -m credit_risk.worker                # processes the uploaded documents
 python -m credit_risk.watch                 # shows the jobs in progress, refreshed every 2 seconds
+streamlit run src/credit_risk/ui/app.py     # the review screen, at http://localhost:8501
 ```
 
 Restart the worker after changing the code: it keeps the code it started with.
