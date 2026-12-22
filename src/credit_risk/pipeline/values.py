@@ -50,6 +50,8 @@ class UnmatchedRow:
     amounts: list[str]
     reason: str
     section: str | None = None  # the section the row sits in, when known
+    # Where each amount is on the page, kept for the values the LLM step may confirm.
+    positions: tuple[list[float] | None, ...] = ()
 
     def as_json(self) -> dict:
         row = {"label": self.label, "amounts": self.amounts, "reason": self.reason}
@@ -234,7 +236,10 @@ def map_table(
             continue
         field_id, reason = finder.find(label)
         if field_id is None:
-            mapping.unmatched.append(UnmatchedRow(page, label, texts, reason, finder.section))
+            positions = tuple(cell.position for cell in cells)
+            mapping.unmatched.append(
+                UnmatchedRow(page, label, texts, reason, finder.section, positions)
+            )
             continue
         # Each cell on its own: one misread amount does not lose the others of the row.
         unreadable = False

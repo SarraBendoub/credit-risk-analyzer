@@ -146,14 +146,15 @@ class Proposal:
 def row_values(row: UnmatchedRow, field_id: str, columns: list[Column]) -> list[Value]:
     """The amounts of an unmatched row as values of `field_id`, read by the French parser."""
     values = []
-    for text, column in zip(row.amounts, columns, strict=False):
+    positions = row.positions or (None,) * len(row.amounts)
+    for text, column, position in zip(row.amounts, columns, positions, strict=False):
         if not text or column.type == VARIATION:
             continue
         try:
             amount = parse_amount(text)
         except AmountError:
             continue
-        values.append(Value(field_id, column, amount, text, row.page, row.label))
+        values.append(Value(field_id, column, amount, text, row.page, row.label, position))
     return values
 
 
