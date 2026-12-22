@@ -54,7 +54,14 @@ def upload_document(file: UploadFile, session: SessionDependency) -> dict:
     file_hash = compute_hash(content)
     existing = session.scalar(select(Document).where(Document.file_hash == file_hash))
     if existing is not None:
-        raise HTTPException(409, f"This file was already uploaded as document {existing.id}.")
+        # The id lets the interface open the document already there.
+        raise HTTPException(
+            409,
+            {
+                "message": f"This file was already uploaded as document {existing.id}.",
+                "document_id": existing.id,
+            },
+        )
 
     path = save_file(content, file_hash, settings.storage_dir)
     document = Document(file_path=path.as_posix(), file_hash=file_hash)

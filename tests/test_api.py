@@ -52,8 +52,10 @@ def test_stored_path_uses_forward_slashes():
 
 def test_same_file_twice_is_refused():
     content = make_pdf()
-    upload(content)
-    assert upload(content).status_code == 409
+    first = upload(content).json()["document_id"]
+    second = upload(content)
+    assert second.status_code == 409
+    assert second.json()["detail"]["document_id"] == first
 
 
 def test_non_pdf_is_refused():

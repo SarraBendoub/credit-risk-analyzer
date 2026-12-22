@@ -47,7 +47,11 @@ with st.sidebar:
             st.session_state.document_id = api.upload(uploaded.name, uploaded.getvalue())
             st.success("Uploaded: processing has started.")
         except ApiError as error:
-            st.error(str(error))
+            if error.document_id is None:
+                st.error(str(error))
+            else:  # the same file was uploaded before: open that document
+                st.session_state.document_id = error.document_id
+                st.info(f"{error} It is shown here.")
 
     documents = api.documents()
     if not documents:

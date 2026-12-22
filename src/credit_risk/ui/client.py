@@ -8,7 +8,12 @@ from credit_risk.config import settings
 
 
 class ApiError(Exception):
-    """A request the API refused, with its reason for the analyst."""
+    """A request the API refused, with its reason for the analyst, and the document it
+    concerns when the API gives one (a file already uploaded)."""
+
+    def __init__(self, message: str, document_id: int | None = None):
+        super().__init__(message)
+        self.document_id = document_id
 
 
 class ApiClient:
@@ -19,6 +24,8 @@ class ApiClient:
         response = self.http.request(method, path, **kwargs)
         if response.is_error:
             detail = response.json().get("detail") if response.content else None
+            if isinstance(detail, dict):
+                raise ApiError(detail["message"], detail.get("document_id"))
             raise ApiError(detail if isinstance(detail, str) else f"Error {response.status_code}")
         return response
 

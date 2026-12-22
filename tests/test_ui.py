@@ -1,3 +1,4 @@
+import uuid
 from io import BytesIO
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 from credit_risk.api.main import app
 from credit_risk.ui import client as api_client
-from credit_risk.ui.client import ApiClient
+from credit_risk.ui.client import ApiClient, ApiError
 from credit_risk.ui.review import HIGHLIGHT, flagged_first, highlight, table_rows, value_label
 
 APP = str(Path(api_client.__file__).with_name("app.py"))
@@ -129,3 +130,13 @@ def test_an_analyst_corrects_adds_and_validates(screen):
 
     screen.button[-1].click().run()
     assert screen.success[-1].value.startswith("Validated")
+
+
+def test_a_file_uploaded_twice_names_the_document_already_there():
+    client = ApiClient(TestClient(app))
+    content = b"%PDF-1.7\n" + uuid.uuid4().bytes
+    first = client.upload("report.pdf", content)
+    with pytest.raises(ApiError) as refused:
+        client.upload("copy.pdf", content)
+    assert refused.value.document_id == first
+    assert str(refused.value) == f"This file was already uploaded as document {first}."
