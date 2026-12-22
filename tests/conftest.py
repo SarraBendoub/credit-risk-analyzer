@@ -49,6 +49,30 @@ PRINTED = {
     "current_liabilities_total": "250 000 000",
     "net_income": "12 500 000",
 }
+# A row the pipeline could not read: in the table, but it gave no value.
+NOT_READ = ("Part des minoritaires", "2 118 195")
+
+
+def amount_box(row: int) -> list[float]:
+    """The position of the amount of a table row on page 2, in PDF points."""
+    return [400.0, 100.0 + 20 * row, 480.0, 110.0 + 20 * row]
+
+
+def statement_table() -> dict:
+    """Page 2's table: one row per printed amount, labels in the first column."""
+    rows = [*PRINTED.items(), NOT_READ]
+    cells = []
+    for row, (label, amount) in enumerate(rows):
+        cells.append(
+            {
+                "row": row,
+                "column": 0,
+                "text": label,
+                "position": [60.0, 100.0 + 20 * row, 300.0, 110.0 + 20 * row],
+            }
+        )
+        cells.append({"row": row, "column": 1, "text": amount, "position": amount_box(row)})
+    return {"rows": len(rows), "columns": 2, "cells": cells, "position": None}
 
 
 @pytest.fixture
@@ -67,8 +91,24 @@ def reviewed_document(statement_pdf) -> int:
         text = "\n".join(f"| {field} | {amount} |" for field, amount in PRINTED.items())
         session.add_all(
             [
-                Page(document_id=document.id, number=1, is_scanned=False, text="cover"),
-                Page(document_id=document.id, number=2, is_scanned=False, text=text),
+                Page(
+                    document_id=document.id,
+                    number=1,
+                    is_scanned=False,
+                    text="cover",
+                    statement_type="other",
+                ),
+                Page(
+                    document_id=document.id,
+                    number=2,
+                    is_scanned=False,
+                    text=text,
+                    statement_type="balance_sheet_equity_liabilities",
+                    raw_tables=[statement_table()],
+                    unmatched_rows=[
+                        {"label": NOT_READ[0], "amounts": [NOT_READ[1]], "reason": "unknown label"}
+                    ],
+                ),
             ]
         )
         session.add_all(
@@ -79,9 +119,10 @@ def reviewed_document(statement_pdf) -> int:
                 value=Decimal(amount.replace(" ", "")),
                 raw_text=amount,
                 page_number=2,
+                position={"box": amount_box(row)},
                 source="rule",
             )
-            for field, amount in PRINTED.items()
+            for row, (field, amount) in enumerate(PRINTED.items())
         )
         # Values of other columns: they neither count for the document's period nor lend it
         # their failed checks (last year's balance sheet does not balance).

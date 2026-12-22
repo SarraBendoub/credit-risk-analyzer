@@ -212,3 +212,28 @@ def test_a_page_is_shown_as_an_image_at_the_requested_scale(statement_pdf):
     assert Image.open(BytesIO(response.content)).size == (893, 1263)  # 595 x 842 points, rounded up
     assert client.get(f"/documents/{document_id}/pages/3/image").status_code == 404
     assert client.get(f"/documents/{document_id}/pages/1/image?scale=9").status_code == 422
+
+
+def test_statement_tables_are_shown_as_extracted_with_their_values(reviewed_document):
+    pages = client.get(f"/documents/{reviewed_document}/statements").json()
+    assert [(page["number"], page["name"]) for page in pages] == [
+        (2, "Balance sheet - equity and liabilities")
+    ]
+    [table] = pages[0]["tables"]
+    rows = {row[0]["text"]: row for row in table}
+    assert len(table) == 7  # every row, the one not read included
+    wrong = values_of(reviewed_document)["total_equity_and_liabilities"]
+    amount = rows["total_equity_and_liabilities"][1]
+    assert (amount["text"], amount["value_id"], amount["check_status"]) == (
+        "874 050 701",
+        wrong["id"],
+        "failed",
+    )
+    assert rows["total_equity_and_liabilities"][0]["value_id"] is None  # the label
+    not_read = rows["Part des minoritaires"][1]
+    assert (not_read["text"], not_read["value_id"], not_read["not_read"]) == (
+        "2 118 195",
+        None,
+        "unknown label",
+    )
+    assert amount["not_read"] is None

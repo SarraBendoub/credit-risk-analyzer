@@ -55,6 +55,26 @@ class ValueOut(BaseModel):
     failed_checks: list[FailedCheck]
 
 
+class CellOut(BaseModel):
+    text: str
+    box: list[float] | None
+    # The value read from this cell, when the cell gave one.
+    value_id: int | None = None
+    check_status: str | None = None
+    # Why an amount of the table gave no value ("unknown label"...), from the pipeline.
+    not_read: str | None = None
+
+
+class StatementPage(BaseModel):
+    """A page of a statement with its tables as extracted: every row and column, in the
+    order of the document."""
+
+    number: int
+    statement: str
+    name: str
+    tables: list[list[list[CellOut]]]
+
+
 class CorrectionIn(BaseModel):
     value: Decimal
     reason: str = Field(min_length=1)

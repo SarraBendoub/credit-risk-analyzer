@@ -9,11 +9,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from credit_risk.api.schemas import (
+    CellOut,
     CorrectionIn,
     DocumentOut,
     DocumentSummary,
     FailedCheck,
     NewValueIn,
+    StatementPage,
     ValueOut,
 )
 from credit_risk.config import settings
@@ -28,6 +30,7 @@ from credit_risk.db.models import (
 )
 from credit_risk.db.session import get_session
 from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBLE
+from credit_risk.pipeline.statements import NOTES, OTHER
 from credit_risk.pipeline.steps import run_checks, statement_type_of
 from credit_risk.statement_types import StatementType
 from credit_risk.storage import compute_hash, save_file
@@ -198,6 +201,76 @@ def page_image(
     buffer = BytesIO()
     image.save(buffer, format="PNG")
     return Response(buffer.getvalue(), media_type="image/png")
+
+
+def cell_grid(table: dict, values: dict, unmatched: list[dict]) -> list[list[CellOut]]:
+    """A table as rows of cells. Each cell is linked to the value read from it (same page,
+    same position); the amounts of a row that gave no value carry the pipeline's reason."""
+    grid = [
+        [CellOut(text="", box=None) for _ in range(table["columns"])] for _ in range(table["rows"])
+    ]
+    for cell in table["cells"]:
+        box = cell.get("position")
+        value = values.get(tuple(box)) if box else None
+        grid[cell["row"]][cell["column"]] = CellOut(
+            text=cell["text"],
+            box=box,
+            value_id=value.id if value else None,
+            check_status=value.check_status if value else None,
+        )
+    for row in grid:
+        if not any(cell.value_id for cell in row):
+            mark_not_read(row, unmatched)
+    return grid
+
+
+def mark_not_read(row: list[CellOut], unmatched: list[dict]) -> None:
+    """Find the unmatched rows saved by the pipeline for this table row (same label and
+    amounts) and give their reason to the amount cells. A duplicate is saved once per
+    amount, so several saved rows can match one table row."""
+    texts = " ".join(cell.text for cell in row)
+    for saved in unmatched:
+        amounts = [amount for amount in saved["amounts"] if amount]
+        # An amount is saved with the sign printed in its own column: "- 3 063".
+        printed = {amount.lstrip("-+ ") for amount in amounts} | set(amounts)
+        cells = [cell for cell in row if cell.text.strip() in printed]
+        if amounts and saved["label"] in texts and len(cells) >= len(amounts):
+            for cell in cells:
+                cell.not_read = cell.not_read or saved["reason"]
+
+
+@app.get("/documents/{document_id}/statements")
+def read_statements(document_id: int, session: SessionDependency) -> list[StatementPage]:
+    """The statement pages of a document with their tables as extracted, for the analyst
+    to compare with the PDF page by page."""
+    document = get_document(session, document_id)
+    names = {
+        statement.id: statement.name
+        for statement in statement_type_of(session, document).statements
+    }
+    pages = session.scalars(
+        select(Page)
+        .where(Page.document_id == document.id, Page.statement_type.not_in([OTHER, NOTES]))
+        .order_by(Page.number)
+    ).all()
+    values: dict[int, dict] = {}
+    for value in session.scalars(
+        select(ExtractedValue).where(ExtractedValue.document_id == document.id)
+    ):
+        if value.position and value.position.get("box"):
+            values.setdefault(value.page_number, {})[tuple(value.position["box"])] = value
+    return [
+        StatementPage(
+            number=page.number,
+            statement=page.statement_type,
+            name=names.get(page.statement_type, page.statement_type),
+            tables=[
+                cell_grid(table, values.get(page.number, {}), page.unmatched_rows or [])
+                for table in page.raw_tables or []
+            ],
+        )
+        for page in pages
+    ]
 
 
 @app.get("/documents/{document_id}")
