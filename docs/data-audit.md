@@ -22,6 +22,7 @@ Scanned documents (`data/scanned/`) are audited separately.
 2. **The number and meaning of columns change.** Annual: 2 columns (N, N-1). Interim: 3 columns (June N, June N-1, December N-1). Pro forma: 4 columns, including an adjustment. The extractor must read the column headers and attach a date to every value, never assume "first column = current year".
 3. **Each company references its notes differently** (`AC01`, `3.1`, `II.1`, `II-1-2`, `B1`, `1`). Note references sit in the same area as the numbers and can be mistaken for values.
 4. **Labels change and are sometimes missing.** Some net totals have no label at all, so their meaning comes only from their position in the table.
+   - The table reader can also lose labels or a whole table. Docling can merge the labels of two printed rows into one cell (Carthage: "Total des actifs courants TOTAL DES ACTIFS", the total assets then without a label), and its table structure model can loop on a table and keep it as a single cell (Servicom's income statement). On digital pages, both are repaired from the positions of the characters in the PDF.
 5. **The balance sheet is not always on page 2.** When the auditor's report comes first, it's on page 4. Page detection must search, not assume.
 
 ## Scope questions this raises
