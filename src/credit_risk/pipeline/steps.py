@@ -27,6 +27,12 @@ LLM_ATTEMPTS = 2
 log = logging.getLogger(__name__)
 
 
+def statement_type_of(session: Session, document: Document) -> StatementType:
+    """The statement type of the document's company; the default while it is not known."""
+    company = session.get(Company, document.company_id) if document.company_id else None
+    return get_statement_type(company.statement_type if company else DEFAULT_STATEMENT_TYPE)
+
+
 def check_file(session: Session, document: Document) -> None:
     """Check that the stored file exists and starts like a PDF."""
     path = Path(document.file_path)
@@ -75,10 +81,7 @@ def read_scanned_pages(session: Session, document: Document) -> None:
 
 def detect_statements(session: Session, document: Document) -> None:
     """Save what each page holds: a financial statement, the notes, or something else."""
-    company = session.get(Company, document.company_id) if document.company_id else None
-    statement_type = get_statement_type(
-        company.statement_type if company else DEFAULT_STATEMENT_TYPE
-    )
+    statement_type = statement_type_of(session, document)
     pages = session.scalars(
         select(Page).where(Page.document_id == document.id).order_by(Page.number)
     ).all()
@@ -129,10 +132,7 @@ def map_values(session: Session, document: Document) -> None:
     the field the LLM suggested when no check could test it.
     """
     session.execute(delete(ExtractedValue).where(ExtractedValue.document_id == document.id))
-    company = session.get(Company, document.company_id) if document.company_id else None
-    statement_type = get_statement_type(
-        company.statement_type if company else DEFAULT_STATEMENT_TYPE
-    )
+    statement_type = statement_type_of(session, document)
     pages = session.scalars(
         select(Page)
         .where(Page.document_id == document.id, Page.statement_type.not_in([OTHER, NOTES]))
@@ -183,10 +183,7 @@ def run_checks(session: Session, document: Document) -> None:
     check_result, one row per check and column, for the analyst and for monitoring.
     """
     session.execute(delete(CheckResult).where(CheckResult.document_id == document.id))
-    company = session.get(Company, document.company_id) if document.company_id else None
-    statement_type = get_statement_type(
-        company.statement_type if company else DEFAULT_STATEMENT_TYPE
-    )
+    statement_type = statement_type_of(session, document)
     page_texts = dict(
         session.execute(select(Page.number, Page.text).where(Page.document_id == document.id)).all()
     )
@@ -201,6 +198,7 @@ def run_checks(session: Session, document: Document) -> None:
             value.value,
             value.raw_text,
             page_texts.get(value.page_number) or "",
+            value.source,
         )
         for value in saved
     ]

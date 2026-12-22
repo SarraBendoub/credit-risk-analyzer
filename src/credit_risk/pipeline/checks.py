@@ -25,6 +25,9 @@ from credit_risk.statement_types import StatementType, evaluate, formula_names
 NUMBER_IN_SOURCE = "number_in_source_text"
 UNIT_PLAUSIBLE = "unit_plausible"
 
+# A value typed by the analyst: they are its source, so it is not searched in the page.
+ANALYST = "analyst"
+
 PASSED = "passed"
 FAILED = "failed"
 UNCHECKED = "unchecked"
@@ -40,6 +43,7 @@ class CheckedValue:
     value: Decimal
     raw_text: str
     page_text: str
+    source: str = "rule"
 
 
 @dataclass(frozen=True)
@@ -104,7 +108,8 @@ def in_source_text(values: list[CheckedValue]) -> list[Outcome]:
             {"raw_text": value.raw_text},
         )
         for value in values
-        if re.search(r"\d", value.raw_text)  # a dash read as zero has no digits
+        # a dash read as zero has no digits
+        if value.source != ANALYST and re.search(r"\d", value.raw_text)
     ]
 
 

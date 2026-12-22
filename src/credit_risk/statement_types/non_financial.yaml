@@ -460,6 +460,18 @@ unit_check:
   min_dinars: 1000000
   max_dinars: 10000000000
 
+# A document cannot be validated while one of these is missing for its period (the real
+# column). They are the totals of the balance sheet and income statement that most
+# ratios use; a ratio whose other fields are missing is shown as not calculable.
+required_fields:
+  - total_assets
+  - total_equity_and_liabilities
+  - total_equity
+  - current_assets_total
+  - current_liabilities_total
+  - revenue
+  - net_income
+
 # Ratios describe the company's situation; they never decide on a loan.
 # unit: ratio (shown as 1.25x), percent (the formula gives 0.125, shown as 12.5 %)
 # or amount (shown in the statement's currency).

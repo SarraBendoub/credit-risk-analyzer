@@ -200,6 +200,8 @@ class StatementType(Strict):
     derived: list[Derived] = []
     checks: list[Check] = []
     unit_check: UnitCheck | None = None
+    # Fields the analyst must have for the document's period before validating it.
+    required_fields: list[str] = []
     ratios: list[Ratio] = []
 
     @property
@@ -272,6 +274,9 @@ class StatementType(Strict):
             self._require_known(f"ratio {ratio.id}", ratio.formula, known)
         if self.unit_check and self.unit_check.field not in self.fields:
             raise ValueError(f"unit check uses unknown field {self.unit_check.field}")
+        unknown = sorted(set(self.required_fields) - set(self.fields))
+        if unknown:
+            raise ValueError(f"required fields unknown: {', '.join(unknown)}")
         return self
 
     @staticmethod
