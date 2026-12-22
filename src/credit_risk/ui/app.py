@@ -12,8 +12,12 @@ from credit_risk.pipeline.numbers import AmountError, parse_amount
 from credit_risk.ui import client as api_client
 from credit_risk.ui.client import ApiError
 from credit_risk.ui.review import (
+    GROUPS,
     LEGEND,
+    SCANNED_DOCUMENTS,
+    documents_in,
     draw_frames,
+    group_of,
     page_frames,
     selected_cell,
     styled_table,
@@ -103,6 +107,15 @@ with st.sidebar:
     if not documents:
         st.info("No document yet: upload a statement to start.")
         st.stop()
+    current = st.session_state.get("document_id")
+    known = {document["id"]: document for document in documents}
+    groups = list(GROUPS)
+    start = group_of(known[current]) if current in known else groups[0]
+    group = st.radio("Type", groups, index=groups.index(start), horizontal=True)
+    documents = documents_in(documents, group)
+    if not documents:
+        st.info(f"No document in {group.lower()} yet.")
+        st.stop()
     ids = [document["id"] for document in documents]
     names = {
         document["id"]: (
@@ -111,7 +124,6 @@ with st.sidebar:
         )
         for document in documents
     }
-    current = st.session_state.get("document_id")
     document_id = st.selectbox(
         "Document", ids, index=ids.index(current) if current in ids else 0, format_func=names.get
     )
@@ -124,6 +136,11 @@ st.caption(
     f"Period ending {document['period_end'] or 'not found'} · unit: "
     f"{document['unit'] or 'not found'} · status: {document['status']}"
 )
+if document["kind"] in GROUPS[SCANNED_DOCUMENTS]:
+    st.info(
+        "Scanned document: its pages were read by OCR. Compare each amount and the row it "
+        "sits in with the page: OCR can misread a digit or shift a row."
+    )
 for warning in document["warnings"]:
     st.warning(f"Warning: {warning.replace('_', ' ')}")
 

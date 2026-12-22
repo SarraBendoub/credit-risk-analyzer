@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from credit_risk.api.main import app
 from credit_risk.config import settings
-from credit_risk.db.models import Correction, Document, Job
+from credit_risk.db.models import Correction, Document, Job, Page
 from credit_risk.db.session import SessionLocal
 
 client = TestClient(app)
@@ -237,3 +237,21 @@ def test_statement_tables_are_shown_as_extracted_with_their_values(reviewed_docu
         "unknown label",
     )
     assert amount["not_read"] is None
+
+
+def test_documents_say_whether_they_are_digital_or_scanned(reviewed_document):
+    with SessionLocal() as session:
+        scan = Document(file_path="scan.pdf", file_hash=uuid.uuid4().hex)
+        session.add(scan)
+        session.flush()
+        session.add_all(
+            Page(document_id=scan.id, number=number, is_scanned=scanned)
+            for number, scanned in [(1, True), (2, True)]
+        )
+        session.commit()
+        scan_id = scan.id
+    queued = upload(make_pdf()).json()["document_id"]  # pages not read yet
+
+    kinds = {document["id"]: document["kind"] for document in client.get("/documents").json()}
+    assert (kinds[reviewed_document], kinds[scan_id], kinds[queued]) == ("digital", "scanned", None)
+    assert client.get(f"/documents/{scan_id}").json()["kind"] == "scanned"

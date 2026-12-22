@@ -32,6 +32,22 @@ LEGEND = (
 )
 
 
+# The document lists of the sidebar: scanned pages are read by OCR, so they are reviewed
+# apart. A document whose pages are not read yet (kind None) is in both lists.
+DIGITAL_DOCUMENTS = "Digital PDFs"
+SCANNED_DOCUMENTS = "Scanned documents"
+GROUPS = {DIGITAL_DOCUMENTS: {"digital"}, SCANNED_DOCUMENTS: {"scanned", "mixed"}}
+
+
+def group_of(document: dict) -> str:
+    """The list a document is shown in first."""
+    return SCANNED_DOCUMENTS if document["kind"] in GROUPS[SCANNED_DOCUMENTS] else DIGITAL_DOCUMENTS
+
+
+def documents_in(documents: list[dict], group: str) -> list[dict]:
+    return [d for d in documents if d["kind"] is None or d["kind"] in GROUPS[group]]
+
+
 def cell_state(cell: dict) -> str | None:
     """The colour key of a table cell; None for labels, notes and empty cells."""
     if cell["value_id"] is not None:

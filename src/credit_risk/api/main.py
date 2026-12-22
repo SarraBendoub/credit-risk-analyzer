@@ -38,6 +38,7 @@ from credit_risk.storage import compute_hash, save_file
 app = FastAPI(title="Credit Risk Analyzer")
 
 AWAITING_REVIEW = "awaiting_review"
+DIGITAL, SCANNED, MIXED = "digital", "scanned", "mixed"
 VALIDATED = "validated"
 CHECK_DESCRIPTIONS = {
     NUMBER_IN_SOURCE: "The number is not found in the text of its page",
@@ -104,14 +105,29 @@ def missing_fields(session: Session, document: Document) -> list[str]:
     return [field for field in required if field not in found]
 
 
+def document_kind(pages: int, scanned: int) -> str | None:
+    """Digital or scanned: scanned amounts are read by OCR and need a closer look."""
+    if pages == 0:
+        return None
+    if scanned == 0:
+        return DIGITAL
+    return SCANNED if scanned == pages else MIXED
+
+
 def document_out(session: Session, document: Document) -> DocumentOut:
     company = session.get(Company, document.company_id) if document.company_id else None
+    pages, scanned = session.execute(
+        select(func.count(), func.count().filter(Page.is_scanned.is_(True))).where(
+            Page.document_id == document.id
+        )
+    ).one()
     return DocumentOut(
         id=document.id,
         status=document.status,
         company=company.name if company else None,
         period_end=document.period_end,
-        page_count=session.scalar(select(func.count()).where(Page.document_id == document.id)),
+        page_count=pages,
+        kind=document_kind(pages, scanned),
         fiscal_year=document.fiscal_year,
         unit=document.unit,
         warnings=document.warnings or [],
@@ -165,8 +181,15 @@ def values_out(session: Session, document: Document, values: list[ExtractedValue
 def list_documents(session: SessionDependency) -> list[DocumentSummary]:
     """All documents, the most recent first."""
     rows = session.execute(
-        select(Document, Company.name)
+        select(
+            Document,
+            Company.name,
+            func.count(Page.id),
+            func.count(Page.id).filter(Page.is_scanned.is_(True)),
+        )
         .outerjoin(Company, Company.id == Document.company_id)
+        .outerjoin(Page, Page.document_id == Document.id)
+        .group_by(Document.id, Company.name)
         .order_by(Document.uploaded_at.desc(), Document.id.desc())
     ).all()
     return [
@@ -176,8 +199,9 @@ def list_documents(session: SessionDependency) -> list[DocumentSummary]:
             company=company,
             period_end=document.period_end,
             uploaded_at=document.uploaded_at,
+            kind=document_kind(pages, scanned),
         )
-        for document, company in rows
+        for document, company, pages, scanned in rows
     ]
 
 

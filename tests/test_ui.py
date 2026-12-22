@@ -12,11 +12,15 @@ from credit_risk.ui import client as api_client
 from credit_risk.ui.client import ApiClient, ApiError
 from credit_risk.ui.review import (
     BACKGROUNDS,
+    DIGITAL_DOCUMENTS,
     FRAMES,
     NOT_READ,
+    SCANNED_DOCUMENTS,
     SELECTED,
     cell_state,
+    documents_in,
     draw_frames,
+    group_of,
     page_frames,
     selected_cell,
     styled_table,
@@ -40,6 +44,23 @@ ROWS = [
     [cell("Capitaux propres"), cell("20 590 558", 2, "failed", box=[10, 30, 20, 35])],
     [cell("Part des minoritaires"), cell("2 118 195", not_read="unknown label")],
 ]
+
+
+def test_digital_and_scanned_documents_are_listed_apart():
+    documents = [
+        {"id": 1, "kind": "digital"},
+        {"id": 2, "kind": "scanned"},
+        {"id": 3, "kind": "mixed"},  # some pages scanned: read by OCR too
+        {"id": 4, "kind": None},  # pages not read yet: shown in both lists
+    ]
+    assert [d["id"] for d in documents_in(documents, DIGITAL_DOCUMENTS)] == [1, 4]
+    assert [d["id"] for d in documents_in(documents, SCANNED_DOCUMENTS)] == [2, 3, 4]
+    assert [group_of(d) for d in documents] == [
+        DIGITAL_DOCUMENTS,
+        SCANNED_DOCUMENTS,
+        SCANNED_DOCUMENTS,
+        DIGITAL_DOCUMENTS,
+    ]
 
 
 def test_a_cell_is_coloured_by_its_value_or_as_not_read():
@@ -154,3 +175,10 @@ def test_a_file_uploaded_twice_names_the_document_already_there():
         client.upload("copy.pdf", content)
     assert refused.value.document_id == first
     assert str(refused.value) == f"This file was already uploaded as document {first}."
+
+
+def test_the_scanned_list_does_not_show_digital_documents(screen, reviewed_document):
+    assert screen.sidebar.radio[0].value == DIGITAL_DOCUMENTS  # the document's own list
+    screen.sidebar.radio[0].set_value(SCANNED_DOCUMENTS).run()
+    listed = next(box for box in screen.sidebar.selectbox if box.label == "Document").options
+    assert not any(option.startswith(f"#{reviewed_document} ") for option in listed)

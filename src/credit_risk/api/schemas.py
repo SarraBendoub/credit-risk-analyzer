@@ -16,6 +16,8 @@ class DocumentSummary(BaseModel):
     company: str | None
     period_end: date | None
     uploaded_at: datetime
+    # digital, scanned (read by OCR), mixed, or None while its pages are not read yet.
+    kind: str | None
 
 
 class DocumentOut(BaseModel):
@@ -24,6 +26,7 @@ class DocumentOut(BaseModel):
     company: str | None
     period_end: date | None
     page_count: int
+    kind: str | None
     fiscal_year: int | None
     unit: str | None
     warnings: list[str]
