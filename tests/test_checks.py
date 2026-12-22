@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 from credit_risk.pipeline.checks import (
+    ANALYST,
     FAILED,
     NUMBER_IN_SOURCE,
     PASSED,
@@ -103,6 +104,11 @@ def test_a_number_inside_a_longer_one_is_not_found():
 
 def test_a_dash_read_as_zero_is_not_searched():
     assert in_source_text([value("inventories", "-", page_text="Stocks | - | -")]) == []
+
+
+def test_a_value_typed_by_the_analyst_is_not_searched_in_its_page():
+    typed = CheckedValue("revenue", DEC_2023, "real", Decimal(293152), "293152", "", ANALYST)
+    assert in_source_text([typed]) == []
 
 
 def test_a_plausible_total_in_dinars_passes():

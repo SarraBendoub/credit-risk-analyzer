@@ -215,6 +215,13 @@ def test_id_used_twice_is_refused():
         StatementType.model_validate(config)
 
 
+def test_unknown_required_field_is_refused():
+    config = minimal_type()
+    config["required_fields"] = ["cash", "turnover"]
+    with pytest.raises(ValidationError, match="required fields unknown: turnover"):
+        StatementType.model_validate(config)
+
+
 def test_unknown_key_is_refused():
     config = minimal_type()
     config["ratios"][0]["formule"] = "cash"
