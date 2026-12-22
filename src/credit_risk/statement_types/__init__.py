@@ -161,6 +161,16 @@ class Check(Strict):
     tolerance: float = Field(default=1, ge=0)
 
 
+class UnitCheck(Strict):
+    """A field whose size shows whether the unit was read right: converted to dinars, it
+    must lie in this range. A unit read as thousands instead of dinars multiplies it by
+    1 000 and takes it out of the range, except for the smallest and largest companies."""
+
+    field: str
+    min_dinars: float = Field(gt=0)
+    max_dinars: float = Field(gt=0)
+
+
 class Ratio(Strict):
     id: str
     name: str
@@ -189,6 +199,7 @@ class StatementType(Strict):
     statements: list[Statement]
     derived: list[Derived] = []
     checks: list[Check] = []
+    unit_check: UnitCheck | None = None
     ratios: list[Ratio] = []
 
     @property
@@ -259,6 +270,8 @@ class StatementType(Strict):
             self._require_known(f"check {check.id}", check.right, known)
         for ratio in self.ratios:
             self._require_known(f"ratio {ratio.id}", ratio.formula, known)
+        if self.unit_check and self.unit_check.field not in self.fields:
+            raise ValueError(f"unit check uses unknown field {self.unit_check.field}")
         return self
 
     @staticmethod

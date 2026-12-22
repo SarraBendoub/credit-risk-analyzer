@@ -9,7 +9,15 @@ import pypdfium2 as pdfium
 import pytest
 from sqlalchemy import delete, func, select, text
 
-from credit_risk.db.models import Company, Document, ExtractedValue, Job, Page, StepRun
+from credit_risk.db.models import (
+    CheckResult,
+    Company,
+    Document,
+    ExtractedValue,
+    Job,
+    Page,
+    StepRun,
+)
 from credit_risk.db.session import SessionLocal
 from credit_risk.pipeline import digital, scanned, steps
 from credit_risk.pipeline.llm_labels import LabelMapper
@@ -370,7 +378,7 @@ def test_values_and_unmatched_rows_are_saved(tmp_path, monkeypatch):
         ]
 
 
-def run_assets_page(tmp_path, monkeypatch, rows: list[list[str]]):
+def run_assets_page(tmp_path, monkeypatch, rows: list[list[str]], text: str = ASSETS):
     """Run the pipeline on a cover page and an assets page holding `rows`."""
     cells = [
         {"row": r, "column": c, "text": text}
@@ -382,7 +390,7 @@ def run_assets_page(tmp_path, monkeypatch, rows: list[list[str]]):
     def read_pdf(pdf_path):
         return {
             1: digital.PageContent(text=COVER),
-            2: digital.PageContent(text=ASSETS, tables=[table]),
+            2: digital.PageContent(text=text, tables=[table]),
         }
 
     monkeypatch.setattr(digital, "read_pdf", read_pdf)
@@ -458,3 +466,54 @@ def test_without_the_llm_the_rows_stay_unmatched_and_the_document_is_flagged(
             "Total actifs immobilisés nets",
             "Caisse",
         ]
+
+
+ROWS_WITH_A_WRONG_TOTAL = [
+    ["ACTIFS", "30/06/2025", "30/06/2024", "31/12/2024"],
+    ["Total des actifs non courants", "400 000", "350 000", "380 000"],
+    ["Liquidités et équivalents de liquidités", "50 000", "40 000", "45 000"],
+    ["Total des actifs courants", "250 000", "240 000", "240 000"],
+    ["Total des actifs", "650 000", "600 000", "620 000"],  # 2024: 350 + 240 is 590
+]
+
+
+def test_check_results_are_saved_and_failed_values_are_flagged(tmp_path, monkeypatch):
+    # Pages are read as markdown, with each table cell between bars, like real pages.
+    text = "BILAN\n(Exprimé en milliers de dinars)\n" + "\n".join(
+        "| " + " | ".join(row) + " |" for row in ROWS_WITH_A_WRONG_TOTAL
+    )
+    session, job = run_assets_page(tmp_path, monkeypatch, ROWS_WITH_A_WRONG_TOTAL, text)
+    with session:
+        results = session.scalars(
+            select(CheckResult).where(CheckResult.document_id == job.document_id)
+        ).all()
+        values = session.scalars(
+            select(ExtractedValue).where(ExtractedValue.document_id == job.document_id)
+        ).all()
+
+        assert job.status == "done"
+        adds_up = {
+            r.period_end.isoformat(): r.passed for r in results if r.check == "assets_add_up"
+        }
+        assert adds_up == {"2025-06-30": True, "2024-06-30": False, "2024-12-31": True}
+        failed = next(r for r in results if r.check == "assets_add_up" and not r.passed)
+        assert failed.fields == [
+            "current_assets_total",
+            "non_current_assets_total",
+            "total_assets",
+        ]
+        assert failed.detail == {"left": 600000.0, "right": 590000.0}
+        assert all(r.passed for r in results if r.check != "assets_add_up")
+        status = {(v.field, v.period_end.isoformat()): v.check_status for v in values}
+        assert status[("total_assets", "2024-06-30")] == "failed"
+        assert status[("current_assets_total", "2024-06-30")] == "failed"
+        assert status[("total_assets", "2025-06-30")] == "passed"
+        assert status[("cash", "2024-06-30")] == "passed"  # its number is on its page
+
+        # Running the checks again replaces their results.
+        steps.run_checks(session, session.get(Document, job.document_id))
+        session.commit()
+        count = session.scalar(
+            select(func.count()).where(CheckResult.document_id == job.document_id)
+        )
+        assert count == len(results)

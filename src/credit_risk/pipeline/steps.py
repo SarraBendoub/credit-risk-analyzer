@@ -10,8 +10,9 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from credit_risk.config import settings
-from credit_risk.db.models import Company, Document, ExtractedValue, Page
-from credit_risk.pipeline import digital, scanned
+from credit_risk.db.models import CheckResult, Company, Document, ExtractedValue, Page
+from credit_risk.pipeline import checks, digital, scanned
+from credit_risk.pipeline.checks import CheckedValue
 from credit_risk.pipeline.llm_labels import CONFIRMED, LabelMapper, map_unknown_rows
 from credit_risk.pipeline.metadata import Column, detect_metadata
 from credit_risk.pipeline.pages import detect_page_types
@@ -175,6 +176,51 @@ def map_values(session: Session, document: Document) -> None:
         ]
 
 
+def run_checks(session: Session, document: Document) -> None:
+    """Run the automatic checks on the document's values and save what each one found.
+
+    Every value gets its check status (passed, failed, unchecked); the reasons are saved in
+    check_result, one row per check and column, for the analyst and for monitoring.
+    """
+    session.execute(delete(CheckResult).where(CheckResult.document_id == document.id))
+    company = session.get(Company, document.company_id) if document.company_id else None
+    statement_type = get_statement_type(
+        company.statement_type if company else DEFAULT_STATEMENT_TYPE
+    )
+    page_texts = dict(
+        session.execute(select(Page.number, Page.text).where(Page.document_id == document.id)).all()
+    )
+    saved = session.scalars(
+        select(ExtractedValue).where(ExtractedValue.document_id == document.id)
+    ).all()
+    values = [
+        CheckedValue(
+            value.field,
+            value.period_end,
+            value.column_type,
+            value.value,
+            value.raw_text,
+            page_texts.get(value.page_number) or "",
+        )
+        for value in saved
+    ]
+    outcomes = checks.run_checks(statement_type, values, document.unit)
+    for outcome in outcomes:
+        session.add(
+            CheckResult(
+                document_id=document.id,
+                check=outcome.check,
+                period_end=outcome.period_end,
+                column_type=outcome.column_type,
+                fields=list(outcome.fields),
+                passed=outcome.passed,
+                detail=outcome.detail,
+            )
+        )
+    for row, value in zip(saved, values, strict=True):
+        row.check_status = checks.value_status(value, outcomes)
+
+
 def ask_llm(mapping, inputs, statement_type: StatementType, document: Document) -> list:
     """The LLM proposals for the unknown rows, with their status. When the LLM cannot be
     reached, the rows stay unmatched and the document gets a warning for the analyst."""
@@ -207,4 +253,5 @@ STEPS: list[tuple[str, Step]] = [
     ("detect_statements", detect_statements),
     ("detect_metadata", detect_document_metadata),
     ("map_values", map_values),
+    ("run_checks", run_checks),
 ]
