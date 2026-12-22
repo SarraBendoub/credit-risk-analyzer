@@ -255,3 +255,16 @@ def test_documents_say_whether_they_are_digital_or_scanned(reviewed_document):
     kinds = {document["id"]: document["kind"] for document in client.get("/documents").json()}
     assert (kinds[reviewed_document], kinds[scan_id], kinds[queued]) == ("digital", "scanned", None)
     assert client.get(f"/documents/{scan_id}").json()["kind"] == "scanned"
+
+
+def test_each_page_is_listed_and_shown_as_docling_read_it(reviewed_document):
+    pages = client.get(f"/documents/{reviewed_document}/pages").json()
+    assert [(p["number"], p["name"], p["table_count"]) for p in pages] == [
+        (1, "Other page", 0),
+        (2, "Balance sheet - equity and liabilities", 1),
+    ]
+    page = client.get(f"/documents/{reviewed_document}/pages/2").json()
+    assert page["text"].startswith("| total_assets | 874 050 799 |")
+    first_amount = page["tables"][0][0][1]
+    assert (first_amount["text"], first_amount["value_id"]) == ("874 050 799", None)
+    assert client.get(f"/documents/{reviewed_document}/pages/9").status_code == 404

@@ -1,5 +1,6 @@
-"""Review screen: upload a statement, follow its processing, then check each statement
-table as extracted next to its PDF page, correct the values and validate the document.
+"""Review screen: upload a statement, follow its processing, then check the work in two
+steps: what Docling read on each page, then each statement table after processing, next to
+its PDF page, where the values are corrected and the document validated.
 
 Run with: streamlit run src/credit_risk/ui/app.py (the API must be running).
 """
@@ -15,10 +16,12 @@ from credit_risk.ui.review import (
     GROUPS,
     LEGEND,
     SCANNED_DOCUMENTS,
+    docling_frames,
     documents_in,
     draw_frames,
     group_of,
     page_frames,
+    plain_table,
     selected_cell,
     styled_table,
 )
@@ -161,84 +164,141 @@ counts[0].metric("Values", len(values))
 counts[1].metric("Flagged by the checks", len(flagged))
 counts[2].metric("Required fields missing", len(document["missing_fields"]))
 
-# --- Each statement table next to its page -----------------------------------------------
-statements = api.statements(document_id)
-if not statements:
-    st.warning("No statement page was found in this document.")
-else:
-    page = st.selectbox(
-        "Statement page",
-        statements,
-        format_func=lambda page: f"Page {page['number']} · {page['name']}",
-    )
-    st.caption(LEGEND)
-    pdf_side, table_side = st.columns(2)
-    selected = None
-    with table_side:
-        if not page["tables"]:
-            st.warning("No table was found on this page.")
-        for index, rows in enumerate(page["tables"]):
-            event = st.dataframe(
-                styled_table(rows),
-                hide_index=True,
-                width="stretch",
-                height=35 * (len(rows) + 1) + 3,  # every row, no scrolling
-                on_select="rerun",
-                selection_mode="single-cell",
-                key=f"table_{document_id}_{page['number']}_{index}",
-            )
-            selected = selected_cell(rows, event.selection.cells) or selected
-    with pdf_side:
-        show_page(document_id, page["number"], page_frames(page["tables"], selected))
-    with table_side:
-        show_cell(selected, values, page["number"])
+read_tab, processed_tab = st.tabs(["1 · Read by Docling", "2 · After processing"])
 
-# --- Missing values and validation ------------------------------------------------------
-st.divider()
-if document["missing_fields"]:
-    st.subheader("Required fields missing")
-    st.write(
-        "Validation waits for these fields. Find each one in the PDF and add it with its page."
+# --- Step 1: each page as Docling read it --------------------------------------------------
+with read_tab:
+    st.caption(
+        "What Docling extracted from each page, before any processing: the tables cell by "
+        "cell (one frame colour per column on the page) and the text."
     )
-    if reviewing and document["period_end"] is None:
-        st.error("The period of the document was not found, so values cannot be added.")
-    elif reviewing:
-        with st.form("add_value", clear_on_submit=True):
-            field = st.selectbox("Field", document["missing_fields"], key="add_field")
-            page_number = st.number_input(
-                "Page", min_value=1, max_value=max(document["page_count"], 1), key="add_page"
+    pages = api.pages(document_id)
+    if not pages:
+        st.info("No page was read.")
+    else:
+        names = {
+            page["number"]: (
+                f"Page {page['number']} · {page['name']} · "
+                f"{'scanned (OCR)' if page['is_scanned'] else 'digital'} · "
+                f"{page['table_count']} table(s)"
             )
-            amount = amount_input("Amount, as printed", "add_amount")
-            reason = st.text_input("Reason", value="Not found by the pipeline", key="add_reason")
-            if st.form_submit_button("Add the value"):
-                if amount is None or not reason:
-                    st.error("Give the amount and the reason.")
-                else:
-                    period = date.fromisoformat(document["period_end"])
-                    try:
-                        api.add_value(document_id, field, period, amount, page_number, reason)
-                        st.rerun()
-                    except ApiError as error:
-                        st.error(str(error))
-        with st.expander("Browse the pages"):
-            number = st.number_input(
-                "Page to show", min_value=1, max_value=max(document["page_count"], 1)
-            )
-            show_page(document_id, number)
+            for page in pages
+        }
+        statements_first = [p["number"] for p in pages if p["kind"] not in ("notes", "other")]
+        numbers = list(names)
+        number = st.selectbox(
+            "Page",
+            numbers,
+            index=numbers.index(statements_first[0]) if statements_first else 0,
+            format_func=names.get,
+            key=f"docling_page_{document_id}",
+        )
+        content = api.page(document_id, number)
+        st.caption(
+            "Scanned page: layout and tables found by Docling, text read by RapidOCR."
+            if content["is_scanned"]
+            else "Digital page: layout and tables found by Docling, text from the PDF itself."
+        )
+        pdf_side, read_side = st.columns(2)
+        with pdf_side:
+            show_page(document_id, number, docling_frames(content["tables"]))
+        with read_side:
+            if not content["tables"]:
+                st.caption("No table found on this page.")
+            for index, rows in enumerate(content["tables"], start=1):
+                columns = len(rows[0]) if rows else 0
+                st.markdown(f"**Table {index}** · {len(rows)} rows × {columns} columns")
+                st.dataframe(
+                    plain_table(rows),
+                    hide_index=True,
+                    width="stretch",
+                    height=35 * (len(rows) + 1) + 3,
+                )
+            with st.expander("Text read on the page", expanded=not content["tables"]):
+                st.markdown(content["text"] or "_No text._")
 
-if reviewing:
-    st.subheader("Validation")
-    st.write(
-        "Validate once the flagged values are reviewed. Validated values are used for the "
-        "ratios and the report, and can no longer change."
-    )
-    if st.button(
-        "Validate the document", type="primary", disabled=bool(document["missing_fields"])
-    ):
-        try:
-            api.validate(document_id)
-            st.rerun()
-        except ApiError as error:
-            st.error(str(error))
-elif document["status"] == "validated":
-    st.success("Validated: these values are used for the ratios and the report.")
+# --- Step 2: after processing ---------------------------------------------------------------
+with processed_tab:
+    # --- Each statement table next to its page -----------------------------------------------
+    statements = api.statements(document_id)
+    if not statements:
+        st.warning("No statement page was found in this document.")
+    else:
+        page = st.selectbox(
+            "Statement page",
+            statements,
+            format_func=lambda page: f"Page {page['number']} · {page['name']}",
+        )
+        st.caption(LEGEND)
+        pdf_side, table_side = st.columns(2)
+        selected = None
+        with table_side:
+            if not page["tables"]:
+                st.warning("No table was found on this page.")
+            for index, rows in enumerate(page["tables"]):
+                event = st.dataframe(
+                    styled_table(rows),
+                    hide_index=True,
+                    width="stretch",
+                    height=35 * (len(rows) + 1) + 3,  # every row, no scrolling
+                    on_select="rerun",
+                    selection_mode="single-cell",
+                    key=f"table_{document_id}_{page['number']}_{index}",
+                )
+                selected = selected_cell(rows, event.selection.cells) or selected
+        with pdf_side:
+            show_page(document_id, page["number"], page_frames(page["tables"], selected))
+        with table_side:
+            show_cell(selected, values, page["number"])
+
+    # --- Missing values and validation ------------------------------------------------------
+    st.divider()
+    if document["missing_fields"]:
+        st.subheader("Required fields missing")
+        st.write(
+            "Validation waits for these fields. Find each one in the PDF and add it with its page."
+        )
+        if reviewing and document["period_end"] is None:
+            st.error("The period of the document was not found, so values cannot be added.")
+        elif reviewing:
+            with st.form("add_value", clear_on_submit=True):
+                field = st.selectbox("Field", document["missing_fields"], key="add_field")
+                page_number = st.number_input(
+                    "Page", min_value=1, max_value=max(document["page_count"], 1), key="add_page"
+                )
+                amount = amount_input("Amount, as printed", "add_amount")
+                reason = st.text_input(
+                    "Reason", value="Not found by the pipeline", key="add_reason"
+                )
+                if st.form_submit_button("Add the value"):
+                    if amount is None or not reason:
+                        st.error("Give the amount and the reason.")
+                    else:
+                        period = date.fromisoformat(document["period_end"])
+                        try:
+                            api.add_value(document_id, field, period, amount, page_number, reason)
+                            st.rerun()
+                        except ApiError as error:
+                            st.error(str(error))
+            with st.expander("Browse the pages"):
+                number = st.number_input(
+                    "Page to show", min_value=1, max_value=max(document["page_count"], 1)
+                )
+                show_page(document_id, number)
+
+    if reviewing:
+        st.subheader("Validation")
+        st.write(
+            "Validate once the flagged values are reviewed. Validated values are used for the "
+            "ratios and the report, and can no longer change."
+        )
+        if st.button(
+            "Validate the document", type="primary", disabled=bool(document["missing_fields"])
+        ):
+            try:
+                api.validate(document_id)
+                st.rerun()
+            except ApiError as error:
+                st.error(str(error))
+    elif document["status"] == "validated":
+        st.success("Validated: these values are used for the ratios and the report.")

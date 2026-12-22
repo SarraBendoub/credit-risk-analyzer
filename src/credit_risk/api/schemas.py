@@ -78,6 +78,23 @@ class StatementPage(BaseModel):
     tables: list[list[list[CellOut]]]
 
 
+class PageSummary(BaseModel):
+    number: int
+    is_scanned: bool
+    # What the page holds: a statement, the notes, or something else.
+    kind: str | None
+    name: str
+    table_count: int
+
+
+class PageContent(PageSummary):
+    """A page as Docling read it, before any processing: its text (Markdown) and its
+    tables, cell by cell."""
+
+    text: str
+    tables: list[list[list[CellOut]]]
+
+
 class CorrectionIn(BaseModel):
     value: Decimal
     reason: str = Field(min_length=1)

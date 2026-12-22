@@ -38,6 +38,12 @@ class ApiClient:
     def values(self, document_id: int) -> list[dict]:
         return self._call("GET", f"/documents/{document_id}/values").json()
 
+    def pages(self, document_id: int) -> list[dict]:
+        return self._call("GET", f"/documents/{document_id}/pages").json()
+
+    def page(self, document_id: int, number: int) -> dict:
+        return self._call("GET", f"/documents/{document_id}/pages/{number}").json()
+
     def statements(self, document_id: int) -> list[dict]:
         return self._call("GET", f"/documents/{document_id}/statements").json()
 

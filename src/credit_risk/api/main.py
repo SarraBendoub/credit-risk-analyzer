@@ -15,6 +15,8 @@ from credit_risk.api.schemas import (
     DocumentSummary,
     FailedCheck,
     NewValueIn,
+    PageContent,
+    PageSummary,
     StatementPage,
     ValueOut,
 )
@@ -261,6 +263,71 @@ def mark_not_read(row: list[CellOut], unmatched: list[dict]) -> None:
         if amounts and saved["label"] in texts and len(cells) >= len(amounts):
             for cell in cells:
                 cell.not_read = cell.not_read or saved["reason"]
+
+
+PAGE_NAMES = {NOTES: "Notes", OTHER: "Other page"}
+
+
+def page_name(page: Page, names: dict[str, str]) -> str:
+    if page.statement_type is None:
+        return "Not classified"
+    return names.get(page.statement_type) or PAGE_NAMES.get(
+        page.statement_type, page.statement_type
+    )
+
+
+def statement_names(session: Session, document: Document) -> dict[str, str]:
+    return {s.id: s.name for s in statement_type_of(session, document).statements}
+
+
+def raw_grid(table: dict) -> list[list[CellOut]]:
+    """A table as Docling read it: its cells only, linked to nothing."""
+    grid = [
+        [CellOut(text="", box=None) for _ in range(table["columns"])] for _ in range(table["rows"])
+    ]
+    for cell in table["cells"]:
+        grid[cell["row"]][cell["column"]] = CellOut(text=cell["text"], box=cell.get("position"))
+    return grid
+
+
+@app.get("/documents/{document_id}/pages")
+def list_pages(document_id: int, session: SessionDependency) -> list[PageSummary]:
+    """Every page of the document, with what it holds and how many tables were read."""
+    document = get_document(session, document_id)
+    names = statement_names(session, document)
+    pages = session.scalars(
+        select(Page).where(Page.document_id == document.id).order_by(Page.number)
+    ).all()
+    return [
+        PageSummary(
+            number=page.number,
+            is_scanned=page.is_scanned,
+            kind=page.statement_type,
+            name=page_name(page, names),
+            table_count=len(page.raw_tables or []),
+        )
+        for page in pages
+    ]
+
+
+@app.get("/documents/{document_id}/pages/{number}")
+def read_page(document_id: int, number: int, session: SessionDependency) -> PageContent:
+    """A page as Docling read it: text and tables, before the pipeline used them."""
+    document = get_document(session, document_id)
+    page = session.scalar(
+        select(Page).where(Page.document_id == document.id, Page.number == number)
+    )
+    if page is None:
+        raise HTTPException(404, f"The document has no page {number}.")
+    return PageContent(
+        number=page.number,
+        is_scanned=page.is_scanned,
+        kind=page.statement_type,
+        name=page_name(page, statement_names(session, document)),
+        table_count=len(page.raw_tables or []),
+        text=page.text or "",
+        tables=[raw_grid(table) for table in page.raw_tables or []],
+    )
 
 
 @app.get("/documents/{document_id}/statements")

@@ -18,10 +18,12 @@ from credit_risk.ui.review import (
     SCANNED_DOCUMENTS,
     SELECTED,
     cell_state,
+    docling_frames,
     documents_in,
     draw_frames,
     group_of,
     page_frames,
+    plain_table,
     selected_cell,
     styled_table,
 )
@@ -87,6 +89,16 @@ def test_a_click_gives_the_cell_from_its_row_and_column_name():
     assert selected_cell(ROWS, []) is None
 
 
+def test_docling_cells_are_shown_as_read_and_framed_by_column():
+    assert plain_table(ROWS).values.tolist() == [[c["text"] for c in row] for row in ROWS]
+    frames = docling_frames([ROWS])
+    # Cells without a position are not framed; the two amount cells are in column 2.
+    assert [(box, colour) for box, colour, _ in frames] == [
+        ([10, 10, 20, 15], frames[0][1]),
+        ([10, 30, 20, 35], frames[0][1]),
+    ]
+
+
 def test_every_amount_is_framed_and_the_selected_one_stands_out():
     frames = page_frames([ROWS], ROWS[1][1])
     assert frames == [
@@ -134,7 +146,7 @@ def test_the_statement_table_is_shown_next_to_its_page(screen):
     assert not screen.exception
     page = next(box for box in screen.selectbox if box.label == "Statement page")
     assert page.format_func(page.value) == "Page 2 · Balance sheet - equity and liabilities"
-    [table] = screen.dataframe
+    [table] = screen.tabs[1].dataframe
     assert len(table.value) == 7  # every row of the table, the one not read included
     assert metric(screen, "Required fields missing") == "1"
 
@@ -182,3 +194,13 @@ def test_the_scanned_list_does_not_show_digital_documents(screen, reviewed_docum
     screen.sidebar.radio[0].set_value(SCANNED_DOCUMENTS).run()
     listed = next(box for box in screen.sidebar.selectbox if box.label == "Document").options
     assert not any(option.startswith(f"#{reviewed_document} ") for option in listed)
+
+
+def test_the_first_tab_shows_what_docling_read(screen):
+    read = screen.tabs[0]
+    page = next(box for box in read.selectbox if box.label == "Page")
+    assert page.format_func(page.value) == (
+        "Page 2 · Balance sheet - equity and liabilities · digital · 1 table(s)"
+    )
+    [table] = read.dataframe
+    assert table.value.values.tolist()[1] == ["total_equity_and_liabilities", "874 050 701"]

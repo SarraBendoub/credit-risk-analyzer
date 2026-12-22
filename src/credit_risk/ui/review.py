@@ -26,6 +26,8 @@ BACKGROUNDS = {
     NOT_READ: "#fed7aa",
 }
 SELECTED = (37, 99, 235)
+# Docling's own reading: one frame colour per table column, to see how it split them.
+COLUMN_COLOURS = [(31, 119, 180), (214, 39, 40), (44, 160, 44), (148, 103, 189), (255, 127, 14)]
 LEGEND = (
     "Green: checks passed · Red: flagged by a check · Grey: no check could test it · "
     "Orange: amount the pipeline did not read"
@@ -84,6 +86,23 @@ def selected_cell(rows: list[list[dict]], selection: list) -> dict | None:
     for row, column in selection:
         return rows[row][int(column) - 1]
     return None
+
+
+def plain_table(rows: list[list[dict]]) -> pd.DataFrame:
+    """A table exactly as Docling read it: its cell texts, nothing added."""
+    names = column_names(len(rows[0]) if rows else 0)
+    return pd.DataFrame([[cell["text"] for cell in row] for row in rows], columns=names)
+
+
+def docling_frames(tables: list[list[list[dict]]]) -> list[tuple[list[float], tuple, int]]:
+    """A frame around every cell Docling read, coloured by its column."""
+    return [
+        (cell["box"], COLUMN_COLOURS[column % len(COLUMN_COLOURS)], 2)
+        for rows in tables
+        for row in rows
+        for column, cell in enumerate(row)
+        if cell["box"] and cell["text"]
+    ]
 
 
 def page_frames(
