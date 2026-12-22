@@ -10,11 +10,20 @@ from decimal import Decimal
 from pydantic import BaseModel, Field
 
 
+class DocumentSummary(BaseModel):
+    id: int
+    status: str
+    company: str | None
+    period_end: date | None
+    uploaded_at: datetime
+
+
 class DocumentOut(BaseModel):
     id: int
     status: str
     company: str | None
     period_end: date | None
+    page_count: int
     fiscal_year: int | None
     unit: str | None
     warnings: list[str]
@@ -38,6 +47,9 @@ class ValueOut(BaseModel):
     value: Decimal
     raw_text: str
     page_number: int
+    # Where the amount is on its page: left, top, right, bottom in PDF points from the top
+    # left corner; none when the table gave no position.
+    box: list[float] | None
     source: str
     check_status: str
     failed_checks: list[FailedCheck]

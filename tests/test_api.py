@@ -1,16 +1,16 @@
 import uuid
-from datetime import date
 from decimal import Decimal
+from io import BytesIO
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import select
 
 from credit_risk.api.main import app
 from credit_risk.config import settings
-from credit_risk.db.models import Correction, Document, ExtractedValue, Job, Page
+from credit_risk.db.models import Correction, Document, Job
 from credit_risk.db.session import SessionLocal
-from credit_risk.pipeline.steps import run_checks
 
 client = TestClient(app)
 
@@ -60,77 +60,6 @@ def test_non_pdf_is_refused():
     assert upload(b"hello", name="notes.txt").status_code == 422
 
 
-PERIOD = date(2023, 12, 31)
-# Revenue is missing, and total equity and liabilities was misread: the balance sheet
-# does not balance.
-PRINTED = {
-    "total_assets": "874 050 799",
-    "total_equity_and_liabilities": "874 050 701",
-    "total_equity": "512 300 000",
-    "current_assets_total": "301 000 000",
-    "current_liabilities_total": "250 000 000",
-    "net_income": "12 500 000",
-}
-
-
-@pytest.fixture
-def reviewed_document() -> int:
-    """A processed document awaiting review, with its values checked."""
-    with SessionLocal() as session:
-        document = Document(
-            file_path="report.pdf",
-            file_hash=uuid.uuid4().hex,
-            status="awaiting_review",
-            period_end=PERIOD,
-            unit="dinar",
-        )
-        session.add(document)
-        session.flush()
-        text = "\n".join(f"| {field} | {amount} |" for field, amount in PRINTED.items())
-        session.add_all(
-            [
-                Page(document_id=document.id, number=1, is_scanned=False, text="cover"),
-                Page(document_id=document.id, number=2, is_scanned=False, text=text),
-            ]
-        )
-        session.add_all(
-            ExtractedValue(
-                document_id=document.id,
-                field=field,
-                period_end=PERIOD,
-                value=Decimal(amount.replace(" ", "")),
-                raw_text=amount,
-                page_number=2,
-                source="rule",
-            )
-            for field, amount in PRINTED.items()
-        )
-        # Values of other columns: they neither count for the document's period nor lend it
-        # their failed checks (last year's balance sheet does not balance).
-        session.add_all(
-            ExtractedValue(
-                document_id=document.id,
-                field=field,
-                period_end=period_end,
-                column_type=column_type,
-                value=Decimal(amount),
-                raw_text=amount,
-                page_number=1,
-                source="rule",
-            )
-            for field, period_end, column_type, amount in [
-                ("revenue", date(2022, 12, 31), "real", "1"),
-                ("revenue", PERIOD, "pro_forma", "1"),
-                ("total_assets", date(2022, 12, 31), "real", "1"),
-                ("total_equity_and_liabilities", date(2022, 12, 31), "real", "2"),
-            ]
-        )
-        session.flush()
-        run_checks(session, document)
-        session.commit()
-        return document.id
-
-
 def values_of(document_id: int) -> dict[str, dict]:
     """The values of the document's period, real column, by field."""
     response = client.get(f"/documents/{document_id}/values")
@@ -156,6 +85,7 @@ def test_a_document_shows_its_status_and_missing_fields(reviewed_document):
     assert document["status"] == "awaiting_review"
     assert document["unit"] == "dinar"
     assert document["missing_fields"] == ["revenue"]
+    assert document["page_count"] == 2
 
 
 def test_an_unknown_document_is_not_found():
@@ -260,3 +190,23 @@ def test_a_document_still_processing_cannot_be_reviewed():
     document_id = upload(make_pdf()).json()["document_id"]
     assert client.post(f"/documents/{document_id}/validate").status_code == 409
     assert client.post(f"/documents/{document_id}/values", json=REVENUE).status_code == 409
+
+
+def test_documents_are_listed_most_recent_first(reviewed_document):
+    uploaded = upload(make_pdf()).json()["document_id"]
+    listed = [document["id"] for document in client.get("/documents").json()]
+    assert listed.index(uploaded) < listed.index(reviewed_document)
+
+
+def test_a_page_is_shown_as_an_image_at_the_requested_scale(statement_pdf):
+    with SessionLocal() as session:
+        document = Document(file_path=statement_pdf, file_hash=uuid.uuid4().hex)
+        session.add(document)
+        session.commit()
+        document_id = document.id
+
+    response = client.get(f"/documents/{document_id}/pages/2/image", params={"scale": 1.5})
+    assert response.headers["content-type"] == "image/png"
+    assert Image.open(BytesIO(response.content)).size == (893, 1263)  # 595 x 842 points, rounded up
+    assert client.get(f"/documents/{document_id}/pages/3/image").status_code == 404
+    assert client.get(f"/documents/{document_id}/pages/1/image?scale=9").status_code == 422

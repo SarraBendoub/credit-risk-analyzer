@@ -1,12 +1,21 @@
 """The REST API: the single entry point of the application."""
 
+from io import BytesIO
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, UploadFile
-from sqlalchemy import select
+import pypdfium2 as pdfium
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, UploadFile
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from credit_risk.api.schemas import CorrectionIn, DocumentOut, FailedCheck, NewValueIn, ValueOut
+from credit_risk.api.schemas import (
+    CorrectionIn,
+    DocumentOut,
+    DocumentSummary,
+    FailedCheck,
+    NewValueIn,
+    ValueOut,
+)
 from credit_risk.config import settings
 from credit_risk.db.models import (
     CheckResult,
@@ -92,6 +101,7 @@ def document_out(session: Session, document: Document) -> DocumentOut:
         status=document.status,
         company=company.name if company else None,
         period_end=document.period_end,
+        page_count=session.scalar(select(func.count()).where(Page.document_id == document.id)),
         fiscal_year=document.fiscal_year,
         unit=document.unit,
         warnings=document.warnings or [],
@@ -126,6 +136,7 @@ def value_out(
         value=value.value,
         raw_text=value.raw_text,
         page_number=value.page_number,
+        box=(value.position or {}).get("box"),
         source=value.source,
         check_status=value.check_status,
         failed_checks=failed,
@@ -138,6 +149,48 @@ def values_out(session: Session, document: Document, values: list[ExtractedValue
         session.scalars(select(CheckResult).where(CheckResult.document_id == document.id))
     )
     return [value_out(value, statement_type, results) for value in values]
+
+
+@app.get("/documents")
+def list_documents(session: SessionDependency) -> list[DocumentSummary]:
+    """All documents, the most recent first."""
+    rows = session.execute(
+        select(Document, Company.name)
+        .outerjoin(Company, Company.id == Document.company_id)
+        .order_by(Document.uploaded_at.desc(), Document.id.desc())
+    ).all()
+    return [
+        DocumentSummary(
+            id=document.id,
+            status=document.status,
+            company=company,
+            period_end=document.period_end,
+            uploaded_at=document.uploaded_at,
+        )
+        for document, company in rows
+    ]
+
+
+@app.get("/documents/{document_id}/pages/{number}/image")
+def page_image(
+    document_id: int,
+    number: int,
+    session: SessionDependency,
+    scale: Annotated[float, Query(gt=0, le=4)] = 2,
+) -> Response:
+    """A page of the PDF as a PNG image, for the analyst to compare with the values. One
+    PDF point is `scale` pixels, so positions saved in points are multiplied by it."""
+    document = get_document(session, document_id)
+    pdf = pdfium.PdfDocument(document.file_path)
+    try:
+        if not 1 <= number <= len(pdf):
+            raise HTTPException(404, f"The document has no page {number}.")
+        image = pdf[number - 1].render(scale=scale).to_pil()
+    finally:
+        pdf.close()
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return Response(buffer.getvalue(), media_type="image/png")
 
 
 @app.get("/documents/{document_id}")
