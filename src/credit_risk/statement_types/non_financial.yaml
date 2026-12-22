@@ -450,6 +450,16 @@ checks:
     right: cash_at_end - cash_at_beginning
     tolerance: 1
 
+# Unit check: total assets in dinars must lie in this range. The 37 evaluation documents
+# (listed non-financial companies) go from 7.3 million to 1.33 billion dinars; the range
+# leaves a margin of about 7 times on each side. A unit read wrong (dinars for thousands,
+# or the reverse) multiplies the total by 1 000 and takes it out of the range, except for
+# companies under 10 million dinars read as thousands, or over 1 billion read as dinars.
+unit_check:
+  field: total_assets
+  min_dinars: 1000000
+  max_dinars: 10000000000
+
 # Ratios describe the company's situation; they never decide on a loan.
 # unit: ratio (shown as 1.25x), percent (the formula gives 0.125, shown as 12.5 %)
 # or amount (shown in the statement's currency).

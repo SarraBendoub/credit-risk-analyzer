@@ -25,6 +25,8 @@ VARIATION = "variation"  # the difference between two periods, not a period of i
 DINAR = "dinar"
 THOUSAND_DINARS = "thousand_dinars"
 MILLION_DINARS = "million_dinars"
+# Values are stored as printed; this turns them into dinars for checks and ratios.
+UNIT_FACTORS = {DINAR: 1, THOUSAND_DINARS: 1_000, MILLION_DINARS: 1_000_000}
 
 # Warning codes, saved in document.warnings.
 INTERIM = "interim"
