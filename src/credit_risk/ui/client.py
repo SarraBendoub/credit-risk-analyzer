@@ -38,6 +38,9 @@ class ApiClient:
     def values(self, document_id: int) -> list[dict]:
         return self._call("GET", f"/documents/{document_id}/values").json()
 
+    def statements(self, document_id: int) -> list[dict]:
+        return self._call("GET", f"/documents/{document_id}/statements").json()
+
     def upload(self, name: str, content: bytes) -> int:
         files = {"file": (name, content, "application/pdf")}
         return self._call("POST", "/documents", files=files).json()["document_id"]

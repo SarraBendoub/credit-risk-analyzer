@@ -1,52 +1,102 @@
-"""What the review screen shows, as plain functions testable without Streamlit."""
+"""What the review screen shows, as plain functions testable without Streamlit.
+
+A statement page is shown twice, side by side: the PDF page with a frame around every
+amount, and the table as extracted. Both use the same colour for a cell: the check
+status of the value read from it, or "not read" when the pipeline could not use it.
+"""
 
 from io import BytesIO
 
+import pandas as pd
+from pandas.io.formats.style import Styler
 from PIL import Image, ImageDraw
 
-FAILED = "failed"
-STATUS_MARKS = {FAILED: "⚠ failed", "passed": "✓ passed", "unchecked": "· unchecked"}
-HIGHLIGHT = (220, 38, 38)
+NOT_READ = "not_read"
+# Frame colours on the page image, and cell colours in the table.
+FRAMES = {
+    "failed": (220, 38, 38),
+    "passed": (22, 163, 74),
+    "unchecked": (107, 114, 128),
+    NOT_READ: (234, 88, 12),
+}
+BACKGROUNDS = {
+    "failed": "#fecaca",
+    "passed": "#dcfce7",
+    "unchecked": "#e5e7eb",
+    NOT_READ: "#fed7aa",
+}
+SELECTED = (37, 99, 235)
+LEGEND = (
+    "Green: checks passed · Red: flagged by a check · Grey: no check could test it · "
+    "Orange: amount the pipeline did not read"
+)
 
 
-def value_label(value: dict) -> str:
-    """One line naming a value: what the analyst picks to review it."""
-    column = "" if value["column_type"] == "real" else f" ({value['column_type']})"
-    mark = "⚠ " if value["check_status"] == FAILED else ""
-    return f"{mark}{value['label']} · {value['period_end']}{column} = {value['raw_text']}"
+def cell_state(cell: dict) -> str | None:
+    """The colour key of a table cell; None for labels, notes and empty cells."""
+    if cell["value_id"] is not None:
+        return cell["check_status"]
+    return NOT_READ if cell["not_read"] else None
 
 
-def flagged_first(values: list[dict]) -> list[dict]:
-    """Failed values first, each group in page order."""
-    return sorted(values, key=lambda value: value["check_status"] != FAILED)
+def column_names(count: int) -> list[str]:
+    """Columns are numbered: the table's own header is one of its rows, as printed."""
+    return [str(number) for number in range(1, count + 1)]
 
 
-def table_rows(values: list[dict]) -> list[dict]:
-    """The values as the analyst reads them: amounts as printed in the PDF."""
-    return [
-        {
-            "Check": STATUS_MARKS.get(value["check_status"], value["check_status"]),
-            "Field": value["label"],
-            "Period": value["period_end"],
-            "Column": value["column_type"],
-            "Amount": value["raw_text"],
-            "Page": value["page_number"],
-            "Source": value["source"],
-        }
-        for value in values
+def styled_table(rows: list[list[dict]]) -> Styler:
+    """The table as extracted, each cell coloured by its state."""
+    names = column_names(len(rows[0]) if rows else 0)
+    texts = pd.DataFrame([[cell["text"] for cell in row] for row in rows], columns=names)
+    css = pd.DataFrame(
+        [
+            [
+                f"background-color: {BACKGROUNDS[state]}; color: #111827"
+                if (state := cell_state(cell))
+                else ""
+                for cell in row
+            ]
+            for row in rows
+        ],
+        columns=names,
+    )
+    return texts.style.apply(lambda _: css, axis=None)
+
+
+def selected_cell(rows: list[list[dict]], selection: list) -> dict | None:
+    """The cell picked in the table: Streamlit gives (row, column name)."""
+    for row, column in selection:
+        return rows[row][int(column) - 1]
+    return None
+
+
+def page_frames(
+    tables: list[list[list[dict]]], selected: dict | None
+) -> list[tuple[list[float], tuple, int]]:
+    """A frame per amount of the page (box, colour, width); the selected cell stands out."""
+    frames = [
+        (cell["box"], FRAMES[state], 2)
+        for rows in tables
+        for row in rows
+        for cell in row
+        if cell["box"] and (state := cell_state(cell))
     ]
+    if selected and selected["box"]:
+        frames.append((selected["box"], SELECTED, 5))
+    return frames
 
 
-def highlight(png: bytes, box: list[float] | None, scale: float) -> Image.Image:
-    """The page image with a frame around a value. The box is in PDF points from the top
-    left corner; the image has `scale` pixels per point."""
+def draw_frames(png: bytes, frames: list, scale: float) -> Image.Image:
+    """The page image with the frames drawn. Boxes are in PDF points from the top left
+    corner; the image has `scale` pixels per point."""
     image = Image.open(BytesIO(png)).convert("RGB")
-    if box:
+    draw = ImageDraw.Draw(image)
+    margin = 2 * scale
+    for box, colour, width in frames:
         left, top, right, bottom = (coordinate * scale for coordinate in box)
-        margin = 3 * scale
-        ImageDraw.Draw(image).rectangle(
+        draw.rectangle(
             (left - margin, top - margin, right + margin, bottom + margin),
-            outline=HIGHLIGHT,
-            width=max(2, round(scale)),
+            outline=colour,
+            width=width,
         )
     return image

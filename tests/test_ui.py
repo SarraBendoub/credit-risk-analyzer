@@ -10,52 +10,68 @@ from streamlit.testing.v1 import AppTest
 from credit_risk.api.main import app
 from credit_risk.ui import client as api_client
 from credit_risk.ui.client import ApiClient, ApiError
-from credit_risk.ui.review import HIGHLIGHT, flagged_first, highlight, table_rows, value_label
+from credit_risk.ui.review import (
+    BACKGROUNDS,
+    FRAMES,
+    NOT_READ,
+    SELECTED,
+    cell_state,
+    draw_frames,
+    page_frames,
+    selected_cell,
+    styled_table,
+)
 
 APP = str(Path(api_client.__file__).with_name("app.py"))
 
 
-def a_value(status: str, label: str = "Total des actifs", **changes) -> dict:
-    value = {
-        "id": 1,
-        "label": label,
-        "period_end": "2023-12-31",
-        "column_type": "real",
-        "raw_text": "874 050 799",
-        "page_number": 2,
-        "source": "rule",
+def cell(text: str, value_id=None, status=None, not_read=None, box=None) -> dict:
+    return {
+        "text": text,
+        "box": box,
+        "value_id": value_id,
         "check_status": status,
+        "not_read": not_read,
     }
-    return {**value, **changes}
 
 
-def test_flagged_values_come_first_in_page_order():
-    values = [
-        a_value("passed", "A"),
-        a_value("failed", "B"),
-        a_value("unchecked", "C"),
-        a_value("failed", "D"),
+ROWS = [
+    [cell("Capital social"), cell("14 662 164", 1, "passed", box=[10, 10, 20, 15])],
+    [cell("Capitaux propres"), cell("20 590 558", 2, "failed", box=[10, 30, 20, 35])],
+    [cell("Part des minoritaires"), cell("2 118 195", not_read="unknown label")],
+]
+
+
+def test_a_cell_is_coloured_by_its_value_or_as_not_read():
+    assert [cell_state(c) for row in ROWS for c in row] == [
+        None,
+        "passed",
+        None,
+        "failed",
+        None,
+        NOT_READ,
     ]
-    assert [value["label"] for value in flagged_first(values)] == ["B", "D", "A", "C"]
 
 
-def test_a_value_is_named_with_its_column_and_amount_as_printed():
-    assert value_label(a_value("failed")) == "⚠ Total des actifs · 2023-12-31 = 874 050 799"
-    pro_forma = a_value("passed", column_type="pro_forma")
-    assert value_label(pro_forma) == "Total des actifs · 2023-12-31 (pro_forma) = 874 050 799"
+def test_the_table_keeps_every_row_and_column_as_extracted():
+    styler = styled_table(ROWS)
+    assert styler.data.values.tolist() == [[c["text"] for c in row] for row in ROWS]
+    html = styler.to_html()
+    assert BACKGROUNDS["failed"] in html
+    assert BACKGROUNDS[NOT_READ] in html
 
 
-def test_the_table_shows_amounts_as_printed():
-    assert table_rows([a_value("failed")]) == [
-        {
-            "Check": "⚠ failed",
-            "Field": "Total des actifs",
-            "Period": "2023-12-31",
-            "Column": "real",
-            "Amount": "874 050 799",
-            "Page": 2,
-            "Source": "rule",
-        }
+def test_a_click_gives_the_cell_from_its_row_and_column_name():
+    assert selected_cell(ROWS, [(1, "2")])["text"] == "20 590 558"
+    assert selected_cell(ROWS, []) is None
+
+
+def test_every_amount_is_framed_and_the_selected_one_stands_out():
+    frames = page_frames([ROWS], ROWS[1][1])
+    assert frames == [
+        ([10, 10, 20, 15], FRAMES["passed"], 2),
+        ([10, 30, 20, 35], FRAMES["failed"], 2),
+        ([10, 30, 20, 35], SELECTED, 5),
     ]
 
 
@@ -65,17 +81,12 @@ def png(width: int, height: int) -> bytes:
     return buffer.getvalue()
 
 
-def test_the_box_of_a_value_is_framed_at_the_image_scale():
-    image = highlight(png(200, 200), [40, 50, 60, 55], scale=2)
-    # The box (80, 100)-(120, 110) in pixels, with a margin of 6 pixels.
-    assert image.getpixel((74, 105)) == HIGHLIGHT
-    assert image.getpixel((100, 94)) == HIGHLIGHT
+def test_frames_are_drawn_at_the_image_scale():
+    image = draw_frames(png(200, 200), [([40, 50, 60, 55], SELECTED, 2)], scale=2)
+    # The box (80, 100)-(120, 110) in pixels, with a margin of 4 pixels.
+    assert image.getpixel((76, 105)) == SELECTED
+    assert image.getpixel((100, 96)) == SELECTED
     assert image.getpixel((100, 105)) == (255, 255, 255)  # the amount stays readable
-
-
-def test_a_value_without_a_box_shows_the_plain_page():
-    image = highlight(png(50, 50), None, scale=2)
-    assert image.getcolors() == [(50 * 50, (255, 255, 255))]
 
 
 @pytest.fixture
@@ -91,44 +102,47 @@ def metric(screen: AppTest, label: str) -> str:
     return next(m.value for m in screen.metric if m.label == label)
 
 
-def test_flagged_values_are_visible_at_a_glance(screen):
+def click(screen: AppTest, document_id: int, row: int, column: int) -> AppTest:
+    """Pick a cell of page 2's table, as a click does."""
+    selection = {"rows": [], "columns": [], "cells": [[row, str(column)]]}
+    screen.session_state[f"table_{document_id}_2_0"] = {"selection": selection}
+    return screen.run()
+
+
+def test_the_statement_table_is_shown_next_to_its_page(screen):
     assert not screen.exception
+    page = next(box for box in screen.selectbox if box.label == "Statement page")
+    assert page.format_func(page.value) == "Page 2 · Balance sheet - equity and liabilities"
+    [table] = screen.dataframe
+    assert len(table.value) == 7  # every row of the table, the one not read included
     assert metric(screen, "Required fields missing") == "1"
-    assert metric(screen, "Flagged by the checks") != "0"
-    reviewed = screen.main.selectbox[0]
-    # The first value offered for review is a flagged one, with the reason it is flagged.
-    assert reviewed.value["check_status"] == "failed"
-    assert [error.value for error in screen.error] == [
-        "The number is not found in the text of its page"
-    ]
-    reviewed.select(next(v for v in reviewed.options if "actifs · 2023" in v)).run()
+
+
+def test_a_flagged_amount_shows_why(screen, reviewed_document):
+    click(screen, reviewed_document, row=1, column=2)
     assert [error.value for error in screen.error] == [
         "Total assets equal total equity and liabilities (874 050 799 vs 874 050 701)"
     ]
-    assert screen.button[-1].disabled  # validation waits for the missing revenue
 
 
-def test_an_analyst_corrects_adds_and_validates(screen):
-    wrong = next(
-        value
-        for value in screen.main.selectbox[0].options
-        if value.startswith("⚠ Total des capitaux propres et des passifs · 2023")
-    )
-    screen.main.selectbox[0].select(wrong).run()
+def test_an_amount_not_read_shows_the_reason(screen, reviewed_document):
+    click(screen, reviewed_document, row=6, column=2)
+    assert "was not read by the pipeline (unknown label)" in screen.warning[-1].value
+
+
+def test_an_analyst_corrects_adds_and_validates(screen, reviewed_document):
+    click(screen, reviewed_document, row=1, column=2)
     screen.text_input(key="correct_amount").input("874 050 799")
     screen.text_input(key="correct_reason").input("Misread digit")
-    screen.button(key="FormSubmitter:correction-Save the correction").click().run()
+    next(b for b in screen.button if b.label == "Save the correction").click().run()
     assert not screen.exception
-    assert not any(
-        option.startswith("⚠ Total des capitaux propres et des passifs · 2023")
-        for option in screen.main.selectbox[0].options
-    )
+    assert [error.value for error in screen.error] == []  # it balances now
 
     screen.text_input(key="add_amount").input("293 152 000")
-    screen.button(key="FormSubmitter:add_value-Add the value").click().run()
+    next(b for b in screen.button if b.label == "Add the value").click().run()
     assert metric(screen, "Required fields missing") == "0"
 
-    screen.button[-1].click().run()
+    next(b for b in screen.button if b.label == "Validate the document").click().run()
     assert screen.success[-1].value.startswith("Validated")
 
 

@@ -1,5 +1,5 @@
-"""Review screen: upload a statement, follow its processing, then check the extracted
-values against the page they come from, correct them and validate the document.
+"""Review screen: upload a statement, follow its processing, then check each statement
+table as extracted next to its PDF page, correct the values and validate the document.
 
 Run with: streamlit run src/credit_risk/ui/app.py (the API must be running).
 """
@@ -11,7 +11,13 @@ import streamlit as st
 from credit_risk.pipeline.numbers import AmountError, parse_amount
 from credit_risk.ui import client as api_client
 from credit_risk.ui.client import ApiError
-from credit_risk.ui.review import flagged_first, highlight, table_rows, value_label
+from credit_risk.ui.review import (
+    LEGEND,
+    draw_frames,
+    page_frames,
+    selected_cell,
+    styled_table,
+)
 
 SCALE = 2  # pixels per PDF point in the page images
 WAITING = {"queued", "processing"}
@@ -33,9 +39,49 @@ def amount_input(label: str, key: str) -> str | None:
         return None
 
 
-def show_page(document_id: int, number: int, box: list[float] | None = None) -> None:
+def show_page(document_id: int, number: int, frames: list | None = None) -> None:
     png = api.page_image(document_id, number, SCALE)
-    st.image(highlight(png, box, SCALE), caption=f"Page {number}", width="stretch")
+    st.image(draw_frames(png, frames or [], SCALE), caption=f"Page {number}", width="stretch")
+
+
+def show_cell(cell: dict | None, values: dict[int, dict], page_number: int) -> None:
+    """What the analyst needs about the cell picked in the table."""
+    if cell is None:
+        st.info("Click an amount in the table: it is framed in blue on the page.")
+        return
+    if cell["value_id"] is None:
+        if cell["not_read"]:
+            st.warning(
+                f"**{cell['text']}** was not read by the pipeline ({cell['not_read']}). "
+                f"If a required field needs it, add it below with page {page_number}."
+            )
+        else:
+            st.caption(f'"{cell["text"]}" is not an amount read by the pipeline.')
+        return
+    value = values[cell["value_id"]]
+    column = "" if value["column_type"] == "real" else f", {value['column_type']} column"
+    st.markdown(
+        f"**{value['label']}** · {value['period_end']}{column} · read as "
+        f"**{value['raw_text']}** · source: {value['source']} · check: {value['check_status']}"
+    )
+    for check in value["failed_checks"]:
+        detail = check["detail"]
+        amounts = (
+            f" ({detail['left']:,.0f} vs {detail['right']:,.0f})".replace(",", " ")
+            if "left" in detail
+            else ""
+        )
+        st.error(f"{check['description']}{amounts}")
+    if reviewing:
+        with st.form(f"correction_{value['id']}", clear_on_submit=True):
+            new_value = amount_input("Correct amount, as printed", "correct_amount")
+            reason = st.text_input("Reason", key="correct_reason")
+            if st.form_submit_button("Save the correction"):
+                if new_value is None or not reason:
+                    st.error("Give the correct amount and the reason.")
+                else:
+                    api.correct(value["id"], new_value, reason)
+                    st.rerun()
 
 
 # --- Choose or upload a document ---------------------------------------------------------
@@ -89,8 +135,8 @@ if document["status"] == "failed":
     st.error("Processing failed. The error is recorded in the job's steps.")
     st.stop()
 
-values = api.values(document_id)
-flagged = [value for value in values if value["check_status"] == "failed"]
+values = {value["id"]: value for value in api.values(document_id)}
+flagged = [value for value in values.values() if value["check_status"] == "failed"]
 reviewing = document["status"] == "awaiting_review"
 
 counts = st.columns(3)
@@ -98,47 +144,37 @@ counts[0].metric("Values", len(values))
 counts[1].metric("Flagged by the checks", len(flagged))
 counts[2].metric("Required fields missing", len(document["missing_fields"]))
 
-table, page = st.columns([3, 2])
-
-# --- Values, flagged first ---------------------------------------------------------------
-with table:
-    only_flagged = st.toggle("Show flagged values only", value=bool(flagged))
-    shown = flagged_first(flagged if only_flagged else values)
-    if shown:
-        st.dataframe(
-            table_rows(shown),
-            hide_index=True,
-            width="stretch",
-            column_config={"Page": st.column_config.NumberColumn(format="%d")},
-        )
-    else:
-        st.info("No value to show.")
-
-# --- One value next to its page ----------------------------------------------------------
-with page:
-    if shown:
-        value = st.selectbox("Value to review", shown, format_func=value_label)
-        for check in value["failed_checks"]:
-            detail = check["detail"]
-            amounts = (
-                f" ({detail['left']:,.0f} vs {detail['right']:,.0f})".replace(",", " ")
-                if "left" in detail
-                else ""
+# --- Each statement table next to its page -----------------------------------------------
+statements = api.statements(document_id)
+if not statements:
+    st.warning("No statement page was found in this document.")
+else:
+    page = st.selectbox(
+        "Statement page",
+        statements,
+        format_func=lambda page: f"Page {page['number']} · {page['name']}",
+    )
+    st.caption(LEGEND)
+    pdf_side, table_side = st.columns(2)
+    selected = None
+    with table_side:
+        if not page["tables"]:
+            st.warning("No table was found on this page.")
+        for index, rows in enumerate(page["tables"]):
+            event = st.dataframe(
+                styled_table(rows),
+                hide_index=True,
+                width="stretch",
+                height=35 * (len(rows) + 1) + 3,  # every row, no scrolling
+                on_select="rerun",
+                selection_mode="single-cell",
+                key=f"table_{document_id}_{page['number']}_{index}",
             )
-            st.error(f"{check['description']}{amounts}")
-        show_page(document_id, value["page_number"], value["box"])
-
-        if reviewing:
-            with st.form("correction", clear_on_submit=True):
-                st.subheader("Correct this value")
-                new_value = amount_input("Correct amount, as printed", "correct_amount")
-                reason = st.text_input("Reason", key="correct_reason")
-                if st.form_submit_button("Save the correction"):
-                    if new_value is None or not reason:
-                        st.error("Give the correct amount and the reason.")
-                    else:
-                        api.correct(value["id"], new_value, reason)
-                        st.rerun()
+            selected = selected_cell(rows, event.selection.cells) or selected
+    with pdf_side:
+        show_page(document_id, page["number"], page_frames(page["tables"], selected))
+    with table_side:
+        show_cell(selected, values, page["number"])
 
 # --- Missing values and validation ------------------------------------------------------
 st.divider()
