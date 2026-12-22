@@ -74,7 +74,29 @@ class ExtractedValue(Base):
     page_number: Mapped[int]
     position: Mapped[dict | None] = mapped_column(JSONB)
     source: Mapped[str] = mapped_column(String(10))
+    # pending until the checks step: then passed, failed or unchecked (no check could
+    # be calculated on it); the reasons are in check_result.
     check_status: Mapped[str] = mapped_column(String(20), default="pending")
+
+
+class CheckResult(Base):
+    """One automatic check on one column of a document's values: shown to the analyst
+    next to the values it tested, and counted by monitoring."""
+
+    __tablename__ = "check_result"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("document.id", ondelete="CASCADE"), index=True
+    )
+    check: Mapped[str] = mapped_column(String(100))
+    period_end: Mapped[date | None]
+    column_type: Mapped[str | None] = mapped_column(String(20))
+    fields: Mapped[list[str]] = mapped_column(JSONB)
+    passed: Mapped[bool]
+    # What the analyst sees: both sides of an accounting check, the printed number, or the
+    # total in dinars and its plausible range.
+    detail: Mapped[dict] = mapped_column(JSONB, default=dict)
 
 
 class Correction(Base):
