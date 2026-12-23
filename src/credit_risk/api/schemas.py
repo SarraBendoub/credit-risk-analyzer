@@ -77,6 +77,7 @@ class CellOut(BaseModel):
     box: list[float] | None
     # The value read from this cell, when the cell gave one.
     value_id: int | None = None
+    value: Decimal | None = None
     check_status: str | None = None
     # Why an amount of the table gave no value ("unknown label"...), from the pipeline.
     not_read: str | None = None

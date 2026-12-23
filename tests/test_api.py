@@ -238,6 +238,7 @@ def test_statement_tables_are_shown_as_extracted_with_their_values(reviewed_docu
         wrong["id"],
         "failed",
     )
+    assert Decimal(amount["value"]) == Decimal(wrong["value"])  # the number read, for the screen
     assert rows["total_equity_and_liabilities"][0]["value_id"] is None  # the label
     not_read = rows["Part des minoritaires"][1]
     assert (not_read["text"], not_read["value_id"], not_read["not_read"]) == (

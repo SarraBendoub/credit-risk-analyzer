@@ -17,6 +17,7 @@ from credit_risk.ui.review import (
     NOT_READ,
     SCANNED_DOCUMENTS,
     SELECTED,
+    amount_text,
     cell_state,
     docling_frames,
     documents_in,
@@ -32,19 +33,26 @@ from credit_risk.ui.review import (
 APP = str(Path(api_client.__file__).with_name("app.py"))
 
 
-def cell(text: str, value_id=None, status=None, not_read=None, box=None) -> dict:
+def cell(text: str, value_id=None, status=None, not_read=None, box=None, value=None) -> dict:
     return {
         "text": text,
         "box": box,
         "value_id": value_id,
+        "value": value,
         "check_status": status,
         "not_read": not_read,
     }
 
 
 ROWS = [
-    [cell("Capital social"), cell("14 662 164", 1, "passed", box=[10, 10, 20, 15])],
-    [cell("Capitaux propres"), cell("20 590 558", 2, "failed", box=[10, 30, 20, 35])],
+    [
+        cell("Capital social"),
+        cell("14 662 164", 1, "passed", box=[10, 10, 20, 15], value="14662164.000"),
+    ],
+    [
+        cell("Résultat net"),
+        cell("(20 590 558)", 2, "failed", box=[10, 30, 20, 35], value="-20590558.000"),
+    ],
     [cell("Part des minoritaires"), cell("2 118 195", not_read="unknown label")],
 ]
 
@@ -98,14 +106,34 @@ def test_a_cell_is_coloured_by_its_value_or_as_not_read():
 
 def test_the_table_keeps_every_row_and_column_as_extracted():
     styler = styled_table(ROWS)
-    assert styler.data.values.tolist() == [[c["text"] for c in row] for row in ROWS]
+    # Amounts as the pipeline read them, "(20 590 558)" as a negative; the rest as printed.
+    assert styler.data.values.tolist() == [
+        ["Capital social", "14 662 164"],
+        ["Résultat net", "-20 590 558"],
+        ["Part des minoritaires", "2 118 195"],
+    ]
     html = styler.to_html()
     assert BACKGROUNDS["failed"] in html
     assert BACKGROUNDS[NOT_READ] in html
 
 
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        ("-150229.000", "-150 229"),
+        ("5577515.245", "5 577 515,245"),
+        ("90176.200", "90 176,200"),
+        ("-0.500", "-0,500"),
+        ("756", "756"),
+        ("0.000", "0"),
+    ],
+)
+def test_an_amount_is_written_one_way_for_every_document(value, text):
+    assert amount_text(value) == text
+
+
 def test_a_click_gives_the_cell_from_its_row_and_column_name():
-    assert selected_cell(ROWS, [(1, "2")])["text"] == "20 590 558"
+    assert selected_cell(ROWS, [(1, "2")])["text"] == "(20 590 558)"
     assert selected_cell(ROWS, []) is None
 
 

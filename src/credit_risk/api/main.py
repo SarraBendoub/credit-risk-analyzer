@@ -278,6 +278,7 @@ def cell_grid(table: dict, values: dict, unmatched: list[dict]) -> list[list[Cel
             text=cell["text"],
             box=box,
             value_id=value.id if value else None,
+            value=value.value if value else None,
             check_status=value.check_status if value else None,
         )
     for row in grid:

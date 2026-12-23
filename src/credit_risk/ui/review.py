@@ -5,6 +5,7 @@ amount, and the table as extracted. Both use the same colour for a cell: the che
 status of the value read from it, or "not read" when the pipeline could not use it.
 """
 
+from decimal import Decimal
 from io import BytesIO
 
 import pandas as pd
@@ -83,6 +84,20 @@ def cell_state(cell: dict) -> str | None:
     return NOT_READ if cell["not_read"] else None
 
 
+def amount_text(value: str) -> str:
+    """An amount as the pipeline read it, written one way for every document: minus sign,
+    spaces between thousands, millimes after a comma only when there are some.
+    "-150229.000" -> "-150 229"; "5577515.245" -> "5 577 515,245"."""
+    amount = Decimal(value)
+    text = f"{abs(amount):,.3f}".replace(",", " ").replace(".", ",").removesuffix(",000")
+    return f"-{text}" if amount < 0 else text
+
+
+def shown_text(cell: dict) -> str:
+    """What a cell shows after processing: the amount read from it, else its printed text."""
+    return amount_text(cell["value"]) if cell["value"] is not None else cell["text"]
+
+
 def column_names(count: int) -> list[str]:
     """Columns are numbered: the table's own header is one of its rows, as printed."""
     return [str(number) for number in range(1, count + 1)]
@@ -91,7 +106,7 @@ def column_names(count: int) -> list[str]:
 def styled_table(rows: list[list[dict]]) -> Styler:
     """The table as extracted, each cell coloured by its state."""
     names = column_names(len(rows[0]) if rows else 0)
-    texts = pd.DataFrame([[cell["text"] for cell in row] for row in rows], columns=names)
+    texts = pd.DataFrame([[shown_text(cell) for cell in row] for row in rows], columns=names)
     css = pd.DataFrame(
         [
             [
