@@ -51,6 +51,16 @@ def detect_pages(session: Session, document: Document) -> None:
         session.add(Page(document_id=document.id, number=number, is_scanned=is_scanned))
 
 
+def release_gpu_memory() -> None:
+    """Give back the GPU memory PyTorch kept after reading the pages (its working memory at
+    the peak, not the models). Without it the LLM of the next step does not fit on the GPU
+    next to it, and Ollama runs it on the processor, many times slower."""
+    import torch  # loaded by Docling already; imported here to keep this module light
+
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
 def read_digital_pages(session: Session, document: Document) -> None:
     """Save the text and tables of the digital pages. Scanned pages are read by OCR later."""
     pages = session.scalars(
@@ -59,6 +69,7 @@ def read_digital_pages(session: Session, document: Document) -> None:
     if not pages:
         return
     content = digital.read_pdf(document.file_path)
+    release_gpu_memory()
     for page in pages:
         page_content = content.get(page.number, digital.PageContent())
         page.text = page_content.text
@@ -73,6 +84,7 @@ def read_scanned_pages(session: Session, document: Document) -> None:
     if not pages:
         return
     content = scanned.read_scanned_pages(document.file_path, [page.number for page in pages])
+    release_gpu_memory()
     for page in pages:
         page_content = content.get(page.number, digital.PageContent())
         page.text = page_content.text

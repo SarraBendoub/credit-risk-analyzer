@@ -18,6 +18,15 @@ python -m pip install -e ".[dev]"
 
 On Linux or macOS, activate with `source .venv/bin/activate`.
 
+**NVIDIA GPU (recommended).** pip installs the CPU-only build of PyTorch, and Docling then reads the pages on the processor, about 13 times slower (Office Plast, 29 pages: 259 s instead of 19.5 s). Replace it with the CUDA build, choosing the CUDA version your driver supports (`nvidia-smi`):
+
+```powershell
+python -m pip install --force-reinstall --no-deps "torch==2.15.0+cu132" "torchvision==0.29.2+cu132" --index-url https://download.pytorch.org/whl/cu132
+python -c "import torch; print(torch.cuda.is_available())"   # True
+```
+
+Ollama uses the GPU on its own. If `ollama ps` shows `100% CPU` with a free GPU, its GPU check failed at start-up (the server log says "GPU discovery watchdog timed out"): quit Ollama and start it again.
+
 ## Checks
 
 ```powershell
