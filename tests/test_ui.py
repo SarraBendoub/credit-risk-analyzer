@@ -24,6 +24,7 @@ from credit_risk.ui.review import (
     group_of,
     page_frames,
     plain_table,
+    progress_text,
     selected_cell,
     styled_table,
 )
@@ -63,6 +64,25 @@ def test_digital_and_scanned_documents_are_listed_apart():
         SCANNED_DOCUMENTS,
         DIGITAL_DOCUMENTS,
     ]
+
+
+def test_progress_says_what_happens_now():
+    queued = {"job_status": "queued", "waiting_before": 2, "step": None}
+    assert progress_text(queued) == (0.0, "Waiting for the worker: 2 document(s) before it")
+    assert (
+        progress_text({**queued, "waiting_before": 0})[1] == "Waiting for the worker: next in line"
+    )
+    running = {
+        "job_status": "running",
+        "waiting_before": 0,
+        "step": "read_scanned_pages",
+        "step_number": 4,
+        "step_count": 8,
+    }
+    assert progress_text(running) == (
+        3 / 8,
+        "Step 4 of 8: Reading the scanned pages (Docling and OCR)",
+    )
 
 
 def test_a_cell_is_coloured_by_its_value_or_as_not_read():
@@ -213,3 +233,15 @@ def test_a_document_is_deleted_from_the_screen(screen, reviewed_document):
     assert not any(
         option.startswith(f"#{reviewed_document} ") for box in listed for option in box.options
     )
+
+
+def test_a_document_being_processed_shows_its_progress(monkeypatch):
+    client = ApiClient(TestClient(app))
+    document_id = client.upload("report.pdf", b"%PDF-1.7\n" + uuid.uuid4().bytes)
+    monkeypatch.setattr(api_client, "make_client", lambda: client)
+    screen = AppTest.from_file(APP, default_timeout=30)
+    screen.session_state["document_id"] = document_id
+    screen.run()
+    assert not screen.exception
+    [bar] = screen.get("progress")
+    assert bar.proto.text.startswith("Waiting for the worker")

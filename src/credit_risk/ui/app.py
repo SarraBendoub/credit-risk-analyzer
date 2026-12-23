@@ -22,12 +22,14 @@ from credit_risk.ui.review import (
     group_of,
     page_frames,
     plain_table,
+    progress_text,
     selected_cell,
     styled_table,
 )
 
 SCALE = 2  # pixels per PDF point in the page images
 WAITING = {"queued", "processing"}
+REFRESH_SECONDS = 3
 
 st.set_page_config(page_title="Credit Risk Analyzer", layout="wide")
 api = api_client.make_client()
@@ -160,9 +162,24 @@ if document["kind"] in GROUPS[SCANNED_DOCUMENTS]:
 for warning in document["warnings"]:
     st.warning(f"Warning: {warning.replace('_', ' ')}")
 
+
+@st.fragment(run_every=REFRESH_SECONDS)
+def follow_processing(document_id: int) -> None:
+    """Show where the processing is, asked again every few seconds; the review opens by
+    itself when it is done."""
+    document = api.document(document_id)
+    if document["status"] not in WAITING:
+        st.rerun()
+    share, text = progress_text(document["progress"])
+    st.progress(share, text=text)
+    st.caption(
+        "This page follows the processing by itself. About 20 seconds to a minute for a "
+        "digital PDF, a few minutes for a long scan."
+    )
+
+
 if document["status"] in WAITING:
-    st.info("The document is being processed. This takes a few minutes per document.")
-    st.button("Refresh")
+    follow_processing(document_id)
     st.stop()
 if document["status"] == "failed":
     st.error("Processing failed. The error is recorded in the job's steps.")

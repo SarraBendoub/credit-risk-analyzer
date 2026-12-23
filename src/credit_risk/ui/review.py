@@ -50,6 +50,32 @@ def documents_in(documents: list[dict], group: str) -> list[dict]:
     return [d for d in documents if d["kind"] is None or d["kind"] in GROUPS[group]]
 
 
+# What each pipeline step does, in the analyst's words.
+STEP_LABELS = {
+    "check_file": "Checking the file",
+    "detect_pages": "Finding the scanned pages",
+    "read_digital_pages": "Reading the digital pages (Docling)",
+    "read_scanned_pages": "Reading the scanned pages (Docling and OCR)",
+    "detect_statements": "Finding the statements",
+    "detect_metadata": "Reading the company, period and unit",
+    "map_values": "Matching rows to fields (LLM for unknown labels)",
+    "run_checks": "Running the checks",
+}
+
+
+def progress_text(progress: dict | None) -> tuple[float, str]:
+    """The share of the work done and what is happening now, for a progress bar."""
+    if progress is None or progress["job_status"] == "queued":
+        before = progress["waiting_before"] if progress else 0
+        waiting = f"{before} document(s) before it" if before else "next in line"
+        return 0.0, f"Waiting for the worker: {waiting}"
+    if progress["step"] is None:
+        return 0.0, "Starting"
+    number, count = progress["step_number"], progress["step_count"]
+    label = STEP_LABELS.get(progress["step"], progress["step"])
+    return (number - 1) / count, f"Step {number} of {count}: {label}"
+
+
 def cell_state(cell: dict) -> str | None:
     """The colour key of a table cell; None for labels, notes and empty cells."""
     if cell["value_id"] is not None:

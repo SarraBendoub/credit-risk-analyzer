@@ -20,6 +20,18 @@ class DocumentSummary(BaseModel):
     kind: str | None
 
 
+class Progress(BaseModel):
+    """Where the processing of a document is: waiting in the queue, or at which step."""
+
+    job_status: str
+    # Jobs the worker takes before this one (it takes them in order, one at a time).
+    waiting_before: int
+    # The step running now, with its place among the pipeline's steps.
+    step: str | None
+    step_number: int
+    step_count: int
+
+
 class DocumentOut(BaseModel):
     id: int
     status: str
@@ -33,6 +45,8 @@ class DocumentOut(BaseModel):
     uploaded_at: datetime
     # Required fields with no value for the document's period: validation waits for them.
     missing_fields: list[str]
+    # The latest processing job; None when the document was never queued.
+    progress: Progress | None
 
 
 class FailedCheck(BaseModel):

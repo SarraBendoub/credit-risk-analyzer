@@ -18,6 +18,7 @@ from credit_risk.api.schemas import (
     NewValueIn,
     PageContent,
     PageSummary,
+    Progress,
     StatementPage,
     ValueOut,
 )
@@ -30,11 +31,12 @@ from credit_risk.db.models import (
     ExtractedValue,
     Job,
     Page,
+    StepRun,
 )
 from credit_risk.db.session import get_session
 from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBLE
 from credit_risk.pipeline.statements import NOTES, OTHER
-from credit_risk.pipeline.steps import run_checks, statement_type_of
+from credit_risk.pipeline.steps import STEPS, run_checks, statement_type_of
 from credit_risk.statement_types import StatementType
 from credit_risk.storage import compute_hash, save_file
 
@@ -117,6 +119,38 @@ def document_kind(pages: int, scanned: int) -> str | None:
     return SCANNED if scanned == pages else MIXED
 
 
+STEP_NAMES = [name for name, _ in STEPS]
+
+
+def progress_of(session: Session, document: Document) -> Progress | None:
+    """The latest job of the document: its place in the queue, or its running step."""
+    job = session.scalar(
+        select(Job).where(Job.document_id == document.id).order_by(Job.id.desc()).limit(1)
+    )
+    if job is None:
+        return None
+    waiting_before = 0
+    if job.status == "queued":
+        waiting_before = session.scalar(
+            select(func.count()).where(
+                (Job.status == "running") | ((Job.status == "queued") & (Job.id < job.id))
+            )
+        )
+    step = session.scalar(
+        select(StepRun.step)
+        .where(StepRun.job_id == job.id, StepRun.status == "running")
+        .order_by(StepRun.id.desc())
+        .limit(1)
+    )
+    return Progress(
+        job_status=job.status,
+        waiting_before=waiting_before,
+        step=step,
+        step_number=STEP_NAMES.index(step) + 1 if step in STEP_NAMES else 0,
+        step_count=len(STEP_NAMES),
+    )
+
+
 def document_out(session: Session, document: Document) -> DocumentOut:
     company = session.get(Company, document.company_id) if document.company_id else None
     pages, scanned = session.execute(
@@ -136,6 +170,7 @@ def document_out(session: Session, document: Document) -> DocumentOut:
         warnings=document.warnings or [],
         uploaded_at=document.uploaded_at,
         missing_fields=missing_fields(session, document),
+        progress=progress_of(session, document),
     )
 
 

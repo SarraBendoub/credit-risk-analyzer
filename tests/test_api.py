@@ -10,7 +10,15 @@ from sqlalchemy import func, select
 
 from credit_risk.api.main import app
 from credit_risk.config import settings
-from credit_risk.db.models import CheckResult, Correction, Document, ExtractedValue, Job, Page
+from credit_risk.db.models import (
+    CheckResult,
+    Correction,
+    Document,
+    ExtractedValue,
+    Job,
+    Page,
+    StepRun,
+)
 from credit_risk.db.session import SessionLocal
 
 client = TestClient(app)
@@ -316,3 +324,28 @@ def test_a_document_being_processed_cannot_be_deleted():
         session.commit()
     assert client.delete(f"/documents/{document_id}").status_code == 409
     assert client.get(f"/documents/{document_id}").status_code == 200
+
+
+def test_a_queued_document_says_how_many_wait_before_it():
+    first = upload(make_pdf()).json()["document_id"]
+    second = upload(make_pdf()).json()["document_id"]
+    before_first = client.get(f"/documents/{first}").json()["progress"]
+    before_second = client.get(f"/documents/{second}").json()["progress"]
+    assert before_second["job_status"] == "queued"
+    assert before_second["waiting_before"] == before_first["waiting_before"] + 1
+
+
+def test_a_document_being_processed_says_which_step_runs():
+    document_id = upload(make_pdf()).json()["document_id"]
+    with SessionLocal() as session:
+        job = session.scalar(select(Job).where(Job.document_id == document_id))
+        job.status = "running"
+        session.add(StepRun(job_id=job.id, step="check_file", status="done"))
+        session.add(StepRun(job_id=job.id, step="read_scanned_pages", status="running"))
+        session.commit()
+    progress = client.get(f"/documents/{document_id}").json()["progress"]
+    assert (progress["step"], progress["step_number"], progress["step_count"]) == (
+        "read_scanned_pages",
+        4,
+        8,
+    )
