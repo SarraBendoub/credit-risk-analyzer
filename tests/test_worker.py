@@ -2,7 +2,8 @@
 
 import json
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pypdfium2 as pdfium
@@ -169,6 +170,36 @@ def test_failed_step_marks_the_job_failed():
         assert document.status == "failed"
         assert step.status == "failed"
         assert "File not found" in step.error
+
+
+def test_a_row_the_database_refuses_marks_the_job_failed(monkeypatch):
+    # The rows a step adds are written to the database after the step: a refused row must
+    # still fail the job, not leave it "running" until it is declared stuck.
+    def save_too_large_value(session, document):
+        session.add(
+            ExtractedValue(
+                document_id=document.id,
+                field="total_assets",
+                period_end=date(2024, 12, 31),
+                value=Decimal(10) ** 18,  # more digits than the column holds
+                raw_text="1 000 000 000 000 000 000",
+                page_number=1,
+                source="rule",
+            )
+        )
+
+    monkeypatch.setattr("credit_risk.worker.STEPS", [("save_values", save_too_large_value)])
+    add_job("any.pdf")
+    with SessionLocal() as session:
+        job = claim_next_job(session)
+        run_job(session, job)
+        step = session.scalar(select(StepRun).where(StepRun.job_id == job.id))
+
+        assert job.status == "failed"
+        assert job.error.startswith("save_values:")
+        assert session.get(Document, job.document_id).status == "failed"
+        assert step.status == "failed"
+        assert session.scalar(select(func.count(ExtractedValue.id))) == 0
 
 
 def test_restarted_job_skips_the_steps_already_done(tmp_path):

@@ -26,6 +26,9 @@ SPACES = re.compile(r"\s+")  # \s also matches non-breaking and narrow spaces
 MINUS_SIGNS = "-−–—"  # hyphen, minus sign, en dash, em dash
 # Digits in groups separated by spaces, points or commas; no space next to a point or comma.
 AMOUNT_SHAPE = re.compile(r"\d+( \d+)*([.,]\d+)*")
+# No company figure reaches a million billion dinars: a number this large is two amounts that
+# ended up in one cell, with well-formed groups ("149 458 965 138 358 240", Air Liquide scan).
+TOO_LARGE = Decimal(10) ** 15
 
 
 class AmountError(ValueError):
@@ -63,6 +66,8 @@ def parse_amount(text: str) -> Decimal:
     compact = body.replace(" ", "")
 
     value = Decimal(standard_form(compact, text))
+    if value >= TOO_LARGE:
+        raise AmountError(text, "too large, probably two amounts")
     return -value if negative else value
 
 

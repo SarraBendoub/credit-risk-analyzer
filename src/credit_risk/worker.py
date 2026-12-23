@@ -94,6 +94,7 @@ def run_job(session: Session, job: Job) -> None:
         start = time.perf_counter()
         try:
             step(session, document)
+            session.flush()  # a row the database refuses fails this step, not the worker
         except Exception as error:
             session.rollback()
             run.status = "failed"
