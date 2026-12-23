@@ -57,7 +57,7 @@ flowchart LR
 | Local LLM | Maps unknown labels to fields, answers agent questions, writes the report summary; also embeddings | Ollama |
 | Experiment tracking | Evaluation runs and LLM call traces | MLflow |
 
-The interface only talks to the API. It is built with Streamlit to keep the effort on the ML parts, and it can be replaced (for example by React) without changing the API, pipeline or database.
+The review screen lists digital and scanned documents apart, follows the processing step by step while it runs, and lets the analyst delete a document. It shows the work in two tabs, so the analyst sees each stage. **Read by Docling** shows every page as Docling read it: its text and its raw tables, with a frame around every cell, one colour per column. **After processing** shows each statement page as two views side by side: the PDF page with a frame around every amount, and the table as extracted, with every row and column in the order of the document. A cell that gave a value shows the number the pipeline read, written the same way for every document (`(150 229)` becomes `-150 229`); the printed text stays visible when the cell is selected. Both use the same colours: green when the checks passed, red when a check flagged the value, grey when no check could test it, orange for an amount the pipeline did not read (with its reason, such as an unknown label). Clicking a cell frames it in blue on the page and shows the field it was read as, the reasons it is flagged and a correction form. Missing required fields are added from a page the analyst browses, and validation is offered once none is missing. The interface only talks to the API. It is built with Streamlit to keep the effort on the ML parts, and it can be replaced (for example by React) without changing the API, pipeline or database.
 
 ## 2. Non-functional requirements
 
@@ -204,8 +204,14 @@ A REST API. Request and response formats are validated with Pydantic.
 | Method and path | Purpose |
 |---|---|
 | `POST /documents` | Upload a PDF, start processing |
-| `GET /documents/{id}` | Status, metadata, warnings, required fields still missing |
-| `GET /documents/{id}/values` | Extracted values with source, check status and the failed checks |
+| `GET /documents` | All documents, the most recent first |
+| `GET /documents/{id}` | Status, progress of the processing, metadata, warnings, number of pages, required fields still missing |
+| `DELETE /documents/{id}` | Delete a document, its file and its results; refused while it is being processed |
+| `GET /documents/{id}/pages` | Every page: scanned or digital, what it holds, number of tables |
+| `GET /documents/{id}/pages/{n}` | A page as Docling read it: text and raw tables |
+| `GET /documents/{id}/pages/{n}/image` | A page as an image, to compare the values with the PDF |
+| `GET /documents/{id}/statements` | The statement pages with their tables as extracted; each cell linked to the value read from it (with the number read), or the reason it gave none |
+| `GET /documents/{id}/values` | Extracted values with source, position on the page, check status and the failed checks |
 | `PATCH /values/{id}` | Analyst correction (new value and reason); the checks run again |
 | `POST /documents/{id}/values` | Add a value the pipeline did not find, with its page and a reason |
 | `POST /documents/{id}/validate` | Analyst validation, refused while a required field is missing; triggers ratios and note indexing |

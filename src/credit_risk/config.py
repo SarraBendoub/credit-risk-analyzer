@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     label_model: str = "qwen3:4b"
     embedding_model: str = "bge-m3"
     storage_dir: str = "storage"
+    # Where the review screen reaches the API.
+    api_url: str = "http://localhost:8000"
     mlflow_tracking_uri: str = "http://localhost:5000"
     # OCR engine for scanned pages; RapidOCR comes with Docling, the others need installing.
     ocr_engine: Literal["rapidocr", "easyocr", "tesseract"] = "rapidocr"

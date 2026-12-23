@@ -1,16 +1,25 @@
 import uuid
-from datetime import date
 from decimal import Decimal
+from io import BytesIO
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from PIL import Image
+from sqlalchemy import func, select
 
 from credit_risk.api.main import app
 from credit_risk.config import settings
-from credit_risk.db.models import Correction, Document, ExtractedValue, Job, Page
+from credit_risk.db.models import (
+    CheckResult,
+    Correction,
+    Document,
+    ExtractedValue,
+    Job,
+    Page,
+    StepRun,
+)
 from credit_risk.db.session import SessionLocal
-from credit_risk.pipeline.steps import run_checks
 
 client = TestClient(app)
 
@@ -52,83 +61,14 @@ def test_stored_path_uses_forward_slashes():
 
 def test_same_file_twice_is_refused():
     content = make_pdf()
-    upload(content)
-    assert upload(content).status_code == 409
+    first = upload(content).json()["document_id"]
+    second = upload(content)
+    assert second.status_code == 409
+    assert second.json()["detail"]["document_id"] == first
 
 
 def test_non_pdf_is_refused():
     assert upload(b"hello", name="notes.txt").status_code == 422
-
-
-PERIOD = date(2023, 12, 31)
-# Revenue is missing, and total equity and liabilities was misread: the balance sheet
-# does not balance.
-PRINTED = {
-    "total_assets": "874 050 799",
-    "total_equity_and_liabilities": "874 050 701",
-    "total_equity": "512 300 000",
-    "current_assets_total": "301 000 000",
-    "current_liabilities_total": "250 000 000",
-    "net_income": "12 500 000",
-}
-
-
-@pytest.fixture
-def reviewed_document() -> int:
-    """A processed document awaiting review, with its values checked."""
-    with SessionLocal() as session:
-        document = Document(
-            file_path="report.pdf",
-            file_hash=uuid.uuid4().hex,
-            status="awaiting_review",
-            period_end=PERIOD,
-            unit="dinar",
-        )
-        session.add(document)
-        session.flush()
-        text = "\n".join(f"| {field} | {amount} |" for field, amount in PRINTED.items())
-        session.add_all(
-            [
-                Page(document_id=document.id, number=1, is_scanned=False, text="cover"),
-                Page(document_id=document.id, number=2, is_scanned=False, text=text),
-            ]
-        )
-        session.add_all(
-            ExtractedValue(
-                document_id=document.id,
-                field=field,
-                period_end=PERIOD,
-                value=Decimal(amount.replace(" ", "")),
-                raw_text=amount,
-                page_number=2,
-                source="rule",
-            )
-            for field, amount in PRINTED.items()
-        )
-        # Values of other columns: they neither count for the document's period nor lend it
-        # their failed checks (last year's balance sheet does not balance).
-        session.add_all(
-            ExtractedValue(
-                document_id=document.id,
-                field=field,
-                period_end=period_end,
-                column_type=column_type,
-                value=Decimal(amount),
-                raw_text=amount,
-                page_number=1,
-                source="rule",
-            )
-            for field, period_end, column_type, amount in [
-                ("revenue", date(2022, 12, 31), "real", "1"),
-                ("revenue", PERIOD, "pro_forma", "1"),
-                ("total_assets", date(2022, 12, 31), "real", "1"),
-                ("total_equity_and_liabilities", date(2022, 12, 31), "real", "2"),
-            ]
-        )
-        session.flush()
-        run_checks(session, document)
-        session.commit()
-        return document.id
 
 
 def values_of(document_id: int) -> dict[str, dict]:
@@ -156,6 +96,7 @@ def test_a_document_shows_its_status_and_missing_fields(reviewed_document):
     assert document["status"] == "awaiting_review"
     assert document["unit"] == "dinar"
     assert document["missing_fields"] == ["revenue"]
+    assert document["page_count"] == 2
 
 
 def test_an_unknown_document_is_not_found():
@@ -260,3 +201,152 @@ def test_a_document_still_processing_cannot_be_reviewed():
     document_id = upload(make_pdf()).json()["document_id"]
     assert client.post(f"/documents/{document_id}/validate").status_code == 409
     assert client.post(f"/documents/{document_id}/values", json=REVENUE).status_code == 409
+
+
+def test_documents_are_listed_most_recent_first(reviewed_document):
+    uploaded = upload(make_pdf()).json()["document_id"]
+    listed = [document["id"] for document in client.get("/documents").json()]
+    assert listed.index(uploaded) < listed.index(reviewed_document)
+
+
+def test_a_page_is_shown_as_an_image_at_the_requested_scale(statement_pdf):
+    with SessionLocal() as session:
+        document = Document(file_path=statement_pdf, file_hash=uuid.uuid4().hex)
+        session.add(document)
+        session.commit()
+        document_id = document.id
+
+    response = client.get(f"/documents/{document_id}/pages/2/image", params={"scale": 1.5})
+    assert response.headers["content-type"] == "image/png"
+    assert Image.open(BytesIO(response.content)).size == (893, 1263)  # 595 x 842 points, rounded up
+    assert client.get(f"/documents/{document_id}/pages/3/image").status_code == 404
+    assert client.get(f"/documents/{document_id}/pages/1/image?scale=9").status_code == 422
+
+
+def test_statement_tables_are_shown_as_extracted_with_their_values(reviewed_document):
+    pages = client.get(f"/documents/{reviewed_document}/statements").json()
+    assert [(page["number"], page["name"]) for page in pages] == [
+        (2, "Balance sheet - equity and liabilities")
+    ]
+    [table] = pages[0]["tables"]
+    rows = {row[0]["text"]: row for row in table}
+    assert len(table) == 7  # every row, the one not read included
+    wrong = values_of(reviewed_document)["total_equity_and_liabilities"]
+    amount = rows["total_equity_and_liabilities"][1]
+    assert (amount["text"], amount["value_id"], amount["check_status"]) == (
+        "874 050 701",
+        wrong["id"],
+        "failed",
+    )
+    assert Decimal(amount["value"]) == Decimal(wrong["value"])  # the number read, for the screen
+    assert rows["total_equity_and_liabilities"][0]["value_id"] is None  # the label
+    not_read = rows["Part des minoritaires"][1]
+    assert (not_read["text"], not_read["value_id"], not_read["not_read"]) == (
+        "2 118 195",
+        None,
+        "unknown label",
+    )
+    assert amount["not_read"] is None
+
+
+def test_documents_say_whether_they_are_digital_or_scanned(reviewed_document):
+    with SessionLocal() as session:
+        scan = Document(file_path="scan.pdf", file_hash=uuid.uuid4().hex)
+        session.add(scan)
+        session.flush()
+        session.add_all(
+            Page(document_id=scan.id, number=number, is_scanned=scanned)
+            for number, scanned in [(1, True), (2, True)]
+        )
+        session.commit()
+        scan_id = scan.id
+    queued = upload(make_pdf()).json()["document_id"]  # pages not read yet
+
+    kinds = {document["id"]: document["kind"] for document in client.get("/documents").json()}
+    assert (kinds[reviewed_document], kinds[scan_id], kinds[queued]) == ("digital", "scanned", None)
+    assert client.get(f"/documents/{scan_id}").json()["kind"] == "scanned"
+
+
+def test_each_page_is_listed_and_shown_as_docling_read_it(reviewed_document):
+    pages = client.get(f"/documents/{reviewed_document}/pages").json()
+    assert [(p["number"], p["name"], p["table_count"]) for p in pages] == [
+        (1, "Other page", 0),
+        (2, "Balance sheet - equity and liabilities", 1),
+    ]
+    page = client.get(f"/documents/{reviewed_document}/pages/2").json()
+    assert page["text"].startswith("| total_assets | 874 050 799 |")
+    first_amount = page["tables"][0][0][1]
+    assert (first_amount["text"], first_amount["value_id"]) == ("874 050 799", None)
+    assert client.get(f"/documents/{reviewed_document}/pages/9").status_code == 404
+
+
+def test_a_deleted_document_goes_with_everything_read_from_it(reviewed_document):
+    value_id = values_of(reviewed_document)["net_income"]["id"]
+    client.patch(f"/values/{value_id}", json={"value": "1", "reason": "test"})
+
+    assert client.delete(f"/documents/{reviewed_document}").status_code == 204
+    assert client.get(f"/documents/{reviewed_document}").status_code == 404
+    with SessionLocal() as session:
+        for table in (Page, ExtractedValue, CheckResult):
+            left = session.scalar(
+                select(func.count()).where(table.document_id == reviewed_document)
+            )
+            assert left == 0, table.__name__
+        assert (
+            session.scalar(select(func.count()).where(Correction.extracted_value_id == value_id))
+            == 0
+        )
+
+
+def test_deleting_removes_the_stored_copy_but_no_other_file(tmp_path):
+    document_id = upload(make_pdf()).json()["document_id"]
+    elsewhere = tmp_path / "elsewhere"  # not the storage folder (tmp_path in these tests)
+    elsewhere.mkdir()
+    original = elsewhere / "statement.pdf"
+    original.write_bytes(make_pdf())
+    with SessionLocal() as session:
+        stored = Path(session.get(Document, document_id).file_path)
+        outside = Document(file_path=original.as_posix(), file_hash=uuid.uuid4().hex)
+        session.add(outside)
+        session.commit()
+        outside_id = outside.id
+    assert stored.is_file()
+
+    client.delete(f"/documents/{document_id}")
+    client.delete(f"/documents/{outside_id}")
+    assert not stored.exists()
+    assert original.is_file()  # not the application's copy: left alone
+
+
+def test_a_document_being_processed_cannot_be_deleted():
+    document_id = upload(make_pdf()).json()["document_id"]
+    with SessionLocal() as session:
+        session.scalar(select(Job).where(Job.document_id == document_id)).status = "running"
+        session.commit()
+    assert client.delete(f"/documents/{document_id}").status_code == 409
+    assert client.get(f"/documents/{document_id}").status_code == 200
+
+
+def test_a_queued_document_says_how_many_wait_before_it():
+    first = upload(make_pdf()).json()["document_id"]
+    second = upload(make_pdf()).json()["document_id"]
+    before_first = client.get(f"/documents/{first}").json()["progress"]
+    before_second = client.get(f"/documents/{second}").json()["progress"]
+    assert before_second["job_status"] == "queued"
+    assert before_second["waiting_before"] == before_first["waiting_before"] + 1
+
+
+def test_a_document_being_processed_says_which_step_runs():
+    document_id = upload(make_pdf()).json()["document_id"]
+    with SessionLocal() as session:
+        job = session.scalar(select(Job).where(Job.document_id == document_id))
+        job.status = "running"
+        session.add(StepRun(job_id=job.id, step="check_file", status="done"))
+        session.add(StepRun(job_id=job.id, step="read_scanned_pages", status="running"))
+        session.commit()
+    progress = client.get(f"/documents/{document_id}").json()["progress"]
+    assert (progress["step"], progress["step_number"], progress["step_count"]) == (
+        "read_scanned_pages",
+        4,
+        8,
+    )

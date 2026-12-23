@@ -1,12 +1,27 @@
 """The REST API: the single entry point of the application."""
 
+from io import BytesIO
+from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, UploadFile
-from sqlalchemy import select
+import pypdfium2 as pdfium
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, UploadFile
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from credit_risk.api.schemas import CorrectionIn, DocumentOut, FailedCheck, NewValueIn, ValueOut
+from credit_risk.api.schemas import (
+    CellOut,
+    CorrectionIn,
+    DocumentOut,
+    DocumentSummary,
+    FailedCheck,
+    NewValueIn,
+    PageContent,
+    PageSummary,
+    Progress,
+    StatementPage,
+    ValueOut,
+)
 from credit_risk.config import settings
 from credit_risk.db.models import (
     CheckResult,
@@ -16,16 +31,19 @@ from credit_risk.db.models import (
     ExtractedValue,
     Job,
     Page,
+    StepRun,
 )
 from credit_risk.db.session import get_session
 from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBLE
-from credit_risk.pipeline.steps import run_checks, statement_type_of
+from credit_risk.pipeline.statements import NOTES, OTHER
+from credit_risk.pipeline.steps import STEPS, run_checks, statement_type_of
 from credit_risk.statement_types import StatementType
 from credit_risk.storage import compute_hash, save_file
 
 app = FastAPI(title="Credit Risk Analyzer")
 
 AWAITING_REVIEW = "awaiting_review"
+DIGITAL, SCANNED, MIXED = "digital", "scanned", "mixed"
 VALIDATED = "validated"
 CHECK_DESCRIPTIONS = {
     NUMBER_IN_SOURCE: "The number is not found in the text of its page",
@@ -45,7 +63,14 @@ def upload_document(file: UploadFile, session: SessionDependency) -> dict:
     file_hash = compute_hash(content)
     existing = session.scalar(select(Document).where(Document.file_hash == file_hash))
     if existing is not None:
-        raise HTTPException(409, f"This file was already uploaded as document {existing.id}.")
+        # The id lets the interface open the document already there.
+        raise HTTPException(
+            409,
+            {
+                "message": f"This file was already uploaded as document {existing.id}.",
+                "document_id": existing.id,
+            },
+        )
 
     path = save_file(content, file_hash, settings.storage_dir)
     document = Document(file_path=path.as_posix(), file_hash=file_hash)
@@ -85,18 +110,67 @@ def missing_fields(session: Session, document: Document) -> list[str]:
     return [field for field in required if field not in found]
 
 
+def document_kind(pages: int, scanned: int) -> str | None:
+    """Digital or scanned: scanned amounts are read by OCR and need a closer look."""
+    if pages == 0:
+        return None
+    if scanned == 0:
+        return DIGITAL
+    return SCANNED if scanned == pages else MIXED
+
+
+STEP_NAMES = [name for name, _ in STEPS]
+
+
+def progress_of(session: Session, document: Document) -> Progress | None:
+    """The latest job of the document: its place in the queue, or its running step."""
+    job = session.scalar(
+        select(Job).where(Job.document_id == document.id).order_by(Job.id.desc()).limit(1)
+    )
+    if job is None:
+        return None
+    waiting_before = 0
+    if job.status == "queued":
+        waiting_before = session.scalar(
+            select(func.count()).where(
+                (Job.status == "running") | ((Job.status == "queued") & (Job.id < job.id))
+            )
+        )
+    step = session.scalar(
+        select(StepRun.step)
+        .where(StepRun.job_id == job.id, StepRun.status == "running")
+        .order_by(StepRun.id.desc())
+        .limit(1)
+    )
+    return Progress(
+        job_status=job.status,
+        waiting_before=waiting_before,
+        step=step,
+        step_number=STEP_NAMES.index(step) + 1 if step in STEP_NAMES else 0,
+        step_count=len(STEP_NAMES),
+    )
+
+
 def document_out(session: Session, document: Document) -> DocumentOut:
     company = session.get(Company, document.company_id) if document.company_id else None
+    pages, scanned = session.execute(
+        select(func.count(), func.count().filter(Page.is_scanned.is_(True))).where(
+            Page.document_id == document.id
+        )
+    ).one()
     return DocumentOut(
         id=document.id,
         status=document.status,
         company=company.name if company else None,
         period_end=document.period_end,
+        page_count=pages,
+        kind=document_kind(pages, scanned),
         fiscal_year=document.fiscal_year,
         unit=document.unit,
         warnings=document.warnings or [],
         uploaded_at=document.uploaded_at,
         missing_fields=missing_fields(session, document),
+        progress=progress_of(session, document),
     )
 
 
@@ -126,6 +200,7 @@ def value_out(
         value=value.value,
         raw_text=value.raw_text,
         page_number=value.page_number,
+        box=(value.position or {}).get("box"),
         source=value.source,
         check_status=value.check_status,
         failed_checks=failed,
@@ -138,6 +213,210 @@ def values_out(session: Session, document: Document, values: list[ExtractedValue
         session.scalars(select(CheckResult).where(CheckResult.document_id == document.id))
     )
     return [value_out(value, statement_type, results) for value in values]
+
+
+@app.get("/documents")
+def list_documents(session: SessionDependency) -> list[DocumentSummary]:
+    """All documents, the most recent first."""
+    rows = session.execute(
+        select(
+            Document,
+            Company.name,
+            func.count(Page.id),
+            func.count(Page.id).filter(Page.is_scanned.is_(True)),
+        )
+        .outerjoin(Company, Company.id == Document.company_id)
+        .outerjoin(Page, Page.document_id == Document.id)
+        .group_by(Document.id, Company.name)
+        .order_by(Document.uploaded_at.desc(), Document.id.desc())
+    ).all()
+    return [
+        DocumentSummary(
+            id=document.id,
+            status=document.status,
+            company=company,
+            period_end=document.period_end,
+            uploaded_at=document.uploaded_at,
+            kind=document_kind(pages, scanned),
+        )
+        for document, company, pages, scanned in rows
+    ]
+
+
+@app.get("/documents/{document_id}/pages/{number}/image")
+def page_image(
+    document_id: int,
+    number: int,
+    session: SessionDependency,
+    scale: Annotated[float, Query(gt=0, le=4)] = 2,
+) -> Response:
+    """A page of the PDF as a PNG image, for the analyst to compare with the values. One
+    PDF point is `scale` pixels, so positions saved in points are multiplied by it."""
+    document = get_document(session, document_id)
+    pdf = pdfium.PdfDocument(document.file_path)
+    try:
+        if not 1 <= number <= len(pdf):
+            raise HTTPException(404, f"The document has no page {number}.")
+        image = pdf[number - 1].render(scale=scale).to_pil()
+    finally:
+        pdf.close()
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return Response(buffer.getvalue(), media_type="image/png")
+
+
+def cell_grid(table: dict, values: dict, unmatched: list[dict]) -> list[list[CellOut]]:
+    """A table as rows of cells. Each cell is linked to the value read from it (same page,
+    same position); the amounts of a row that gave no value carry the pipeline's reason."""
+    grid = [
+        [CellOut(text="", box=None) for _ in range(table["columns"])] for _ in range(table["rows"])
+    ]
+    for cell in table["cells"]:
+        box = cell.get("position")
+        value = values.get(tuple(box)) if box else None
+        grid[cell["row"]][cell["column"]] = CellOut(
+            text=cell["text"],
+            box=box,
+            value_id=value.id if value else None,
+            value=value.value if value else None,
+            check_status=value.check_status if value else None,
+        )
+    for row in grid:
+        if not any(cell.value_id for cell in row):
+            mark_not_read(row, unmatched)
+    return grid
+
+
+def mark_not_read(row: list[CellOut], unmatched: list[dict]) -> None:
+    """Find the unmatched rows saved by the pipeline for this table row (same label and
+    amounts) and give their reason to the amount cells. A duplicate is saved once per
+    amount, so several saved rows can match one table row."""
+    texts = " ".join(cell.text for cell in row)
+    for saved in unmatched:
+        amounts = [amount for amount in saved["amounts"] if amount]
+        # An amount is saved with the sign printed in its own column: "- 3 063".
+        printed = {amount.lstrip("-+ ") for amount in amounts} | set(amounts)
+        cells = [cell for cell in row if cell.text.strip() in printed]
+        if amounts and saved["label"] in texts and len(cells) >= len(amounts):
+            for cell in cells:
+                cell.not_read = cell.not_read or saved["reason"]
+
+
+PAGE_NAMES = {NOTES: "Notes", OTHER: "Other page"}
+
+
+def page_name(page: Page, names: dict[str, str]) -> str:
+    if page.statement_type is None:
+        return "Not classified"
+    return names.get(page.statement_type) or PAGE_NAMES.get(
+        page.statement_type, page.statement_type
+    )
+
+
+def statement_names(session: Session, document: Document) -> dict[str, str]:
+    return {s.id: s.name for s in statement_type_of(session, document).statements}
+
+
+def raw_grid(table: dict) -> list[list[CellOut]]:
+    """A table as Docling read it: its cells only, linked to nothing."""
+    grid = [
+        [CellOut(text="", box=None) for _ in range(table["columns"])] for _ in range(table["rows"])
+    ]
+    for cell in table["cells"]:
+        grid[cell["row"]][cell["column"]] = CellOut(text=cell["text"], box=cell.get("position"))
+    return grid
+
+
+@app.get("/documents/{document_id}/pages")
+def list_pages(document_id: int, session: SessionDependency) -> list[PageSummary]:
+    """Every page of the document, with what it holds and how many tables were read."""
+    document = get_document(session, document_id)
+    names = statement_names(session, document)
+    pages = session.scalars(
+        select(Page).where(Page.document_id == document.id).order_by(Page.number)
+    ).all()
+    return [
+        PageSummary(
+            number=page.number,
+            is_scanned=page.is_scanned,
+            kind=page.statement_type,
+            name=page_name(page, names),
+            table_count=len(page.raw_tables or []),
+        )
+        for page in pages
+    ]
+
+
+@app.get("/documents/{document_id}/pages/{number}")
+def read_page(document_id: int, number: int, session: SessionDependency) -> PageContent:
+    """A page as Docling read it: text and tables, before the pipeline used them."""
+    document = get_document(session, document_id)
+    page = session.scalar(
+        select(Page).where(Page.document_id == document.id, Page.number == number)
+    )
+    if page is None:
+        raise HTTPException(404, f"The document has no page {number}.")
+    return PageContent(
+        number=page.number,
+        is_scanned=page.is_scanned,
+        kind=page.statement_type,
+        name=page_name(page, statement_names(session, document)),
+        table_count=len(page.raw_tables or []),
+        text=page.text or "",
+        tables=[raw_grid(table) for table in page.raw_tables or []],
+    )
+
+
+@app.get("/documents/{document_id}/statements")
+def read_statements(document_id: int, session: SessionDependency) -> list[StatementPage]:
+    """The statement pages of a document with their tables as extracted, for the analyst
+    to compare with the PDF page by page."""
+    document = get_document(session, document_id)
+    names = {
+        statement.id: statement.name
+        for statement in statement_type_of(session, document).statements
+    }
+    pages = session.scalars(
+        select(Page)
+        .where(Page.document_id == document.id, Page.statement_type.not_in([OTHER, NOTES]))
+        .order_by(Page.number)
+    ).all()
+    values: dict[int, dict] = {}
+    for value in session.scalars(
+        select(ExtractedValue).where(ExtractedValue.document_id == document.id)
+    ):
+        if value.position and value.position.get("box"):
+            values.setdefault(value.page_number, {})[tuple(value.position["box"])] = value
+    return [
+        StatementPage(
+            number=page.number,
+            statement=page.statement_type,
+            name=names.get(page.statement_type, page.statement_type),
+            tables=[
+                cell_grid(table, values.get(page.number, {}), page.unmatched_rows or [])
+                for table in page.raw_tables or []
+            ],
+        )
+        for page in pages
+    ]
+
+
+@app.delete("/documents/{document_id}", status_code=204)
+def delete_document(document_id: int, session: SessionDependency) -> None:
+    """Delete a document with everything read from it: pages, values, checks, corrections
+    and jobs, and its stored copy of the PDF. Refused while the worker processes it."""
+    document = get_document(session, document_id)
+    running = session.scalar(
+        select(Job.id).where(Job.document_id == document.id, Job.status == "running")
+    )
+    if running is not None:
+        raise HTTPException(409, "The document is being processed: delete it once it is done.")
+    stored = Path(document.file_path)
+    session.delete(document)
+    session.commit()
+    # Only the application's own copy is removed, never a file elsewhere on the disk.
+    if stored.parent.resolve() == Path(settings.storage_dir).resolve():
+        stored.unlink(missing_ok=True)
 
 
 @app.get("/documents/{document_id}")

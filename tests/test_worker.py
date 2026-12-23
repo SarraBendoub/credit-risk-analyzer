@@ -378,10 +378,15 @@ def test_values_and_unmatched_rows_are_saved(tmp_path, monkeypatch):
         ]
 
 
+def cell_box(row: int, column: int) -> list[float]:
+    """A made-up position for a cell: one line per row, one band per column."""
+    return [100.0 * column, 20.0 * row, 100.0 * column + 80, 20.0 * row + 10]
+
+
 def run_assets_page(tmp_path, monkeypatch, rows: list[list[str]], text: str = ASSETS):
     """Run the pipeline on a cover page and an assets page holding `rows`."""
     cells = [
-        {"row": r, "column": c, "text": text}
+        {"row": r, "column": c, "text": text, "position": cell_box(r, c)}
         for r, row in enumerate(rows)
         for c, text in enumerate(row)
     ]
@@ -426,6 +431,9 @@ def test_a_field_proposed_by_the_llm_is_saved_when_a_check_confirms_it(
         # Total assets = non-current + current assets: the check confirms the proposal.
         confirmed = {(v.value, v.source) for v in values if v.field == "non_current_assets_total"}
         assert confirmed == {(400, "llm"), (350, "llm"), (380, "llm")}
+        # They keep the place of their cell, to be shown on the page.
+        first = next(v for v in values if v.field == "non_current_assets_total" and v.value == 400)
+        assert first.position == {"box": cell_box(1, 1)}
         # No check tests cash: the proposal is only a suggestion for the analyst.
         assert not any(v.field == "cash" for v in values)
         assert assets.unmatched_rows == [

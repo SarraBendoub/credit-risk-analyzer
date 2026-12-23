@@ -10,17 +10,43 @@ from decimal import Decimal
 from pydantic import BaseModel, Field
 
 
+class DocumentSummary(BaseModel):
+    id: int
+    status: str
+    company: str | None
+    period_end: date | None
+    uploaded_at: datetime
+    # digital, scanned (read by OCR), mixed, or None while its pages are not read yet.
+    kind: str | None
+
+
+class Progress(BaseModel):
+    """Where the processing of a document is: waiting in the queue, or at which step."""
+
+    job_status: str
+    # Jobs the worker takes before this one (it takes them in order, one at a time).
+    waiting_before: int
+    # The step running now, with its place among the pipeline's steps.
+    step: str | None
+    step_number: int
+    step_count: int
+
+
 class DocumentOut(BaseModel):
     id: int
     status: str
     company: str | None
     period_end: date | None
+    page_count: int
+    kind: str | None
     fiscal_year: int | None
     unit: str | None
     warnings: list[str]
     uploaded_at: datetime
     # Required fields with no value for the document's period: validation waits for them.
     missing_fields: list[str]
+    # The latest processing job; None when the document was never queued.
+    progress: Progress | None
 
 
 class FailedCheck(BaseModel):
@@ -38,9 +64,50 @@ class ValueOut(BaseModel):
     value: Decimal
     raw_text: str
     page_number: int
+    # Where the amount is on its page: left, top, right, bottom in PDF points from the top
+    # left corner; none when the table gave no position.
+    box: list[float] | None
     source: str
     check_status: str
     failed_checks: list[FailedCheck]
+
+
+class CellOut(BaseModel):
+    text: str
+    box: list[float] | None
+    # The value read from this cell, when the cell gave one.
+    value_id: int | None = None
+    value: Decimal | None = None
+    check_status: str | None = None
+    # Why an amount of the table gave no value ("unknown label"...), from the pipeline.
+    not_read: str | None = None
+
+
+class StatementPage(BaseModel):
+    """A page of a statement with its tables as extracted: every row and column, in the
+    order of the document."""
+
+    number: int
+    statement: str
+    name: str
+    tables: list[list[list[CellOut]]]
+
+
+class PageSummary(BaseModel):
+    number: int
+    is_scanned: bool
+    # What the page holds: a statement, the notes, or something else.
+    kind: str | None
+    name: str
+    table_count: int
+
+
+class PageContent(PageSummary):
+    """A page as Docling read it, before any processing: its text (Markdown) and its
+    tables, cell by cell."""
+
+    text: str
+    tables: list[list[list[CellOut]]]
 
 
 class CorrectionIn(BaseModel):
