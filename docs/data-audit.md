@@ -23,6 +23,7 @@ Scanned documents (`data/scanned/`) are audited separately.
 3. **Each company references its notes differently** (`AC01`, `3.1`, `II.1`, `II-1-2`, `B1`, `1`). Note references sit in the same area as the numbers and can be mistaken for values.
 4. **Labels change and are sometimes missing.** Some net totals have no label at all, so their meaning comes only from their position in the table.
    - The table reader can also lose labels or a whole table. Docling can merge the labels of two printed rows into one cell (Carthage: "Total des actifs courants TOTAL DES ACTIFS", the total assets then without a label), and its table structure model can loop on a table and keep it as a single cell (Servicom's income statement). On digital pages, both are repaired from the positions of the characters in the PDF.
+   - On scans, the table reader can put the amounts of two columns in one cell. When every group has 3 digits (`149 458 965 138 358 240`, Air Liquide), the cell looks like one huge number; no company figure reaches 10^15 dinars, so such a cell is not read as an amount.
 5. **The balance sheet is not always on page 2.** When the auditor's report comes first, it's on page 4. Page detection must search, not assume.
 
 ## Scope questions this raises
