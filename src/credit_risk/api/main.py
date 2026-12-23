@@ -1,6 +1,7 @@
 """The REST API: the single entry point of the application."""
 
 from io import BytesIO
+from pathlib import Path
 from typing import Annotated
 
 import pypdfium2 as pdfium
@@ -362,6 +363,24 @@ def read_statements(document_id: int, session: SessionDependency) -> list[Statem
         )
         for page in pages
     ]
+
+
+@app.delete("/documents/{document_id}", status_code=204)
+def delete_document(document_id: int, session: SessionDependency) -> None:
+    """Delete a document with everything read from it: pages, values, checks, corrections
+    and jobs, and its stored copy of the PDF. Refused while the worker processes it."""
+    document = get_document(session, document_id)
+    running = session.scalar(
+        select(Job.id).where(Job.document_id == document.id, Job.status == "running")
+    )
+    if running is not None:
+        raise HTTPException(409, "The document is being processed: delete it once it is done.")
+    stored = Path(document.file_path)
+    session.delete(document)
+    session.commit()
+    # Only the application's own copy is removed, never a file elsewhere on the disk.
+    if stored.parent.resolve() == Path(settings.storage_dir).resolve():
+        stored.unlink(missing_ok=True)
 
 
 @app.get("/documents/{document_id}")

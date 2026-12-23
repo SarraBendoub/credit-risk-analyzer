@@ -132,6 +132,19 @@ with st.sidebar:
     )
     st.session_state.document_id = document_id
 
+    with st.expander("Delete this document"):
+        st.write(
+            "Removes the document and everything read from it: pages, values, checks and "
+            "corrections. The PDF on your computer is not touched."
+        )
+        if st.button("Delete it", type="primary", key="delete_document"):
+            try:
+                api.delete(document_id)
+                del st.session_state.document_id
+                st.rerun()
+            except ApiError as error:
+                st.error(str(error))
+
 # --- The document ----------------------------------------------------------------------
 document = api.document(document_id)
 st.title(document["company"] or "Company not found")

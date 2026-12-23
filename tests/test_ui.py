@@ -204,3 +204,12 @@ def test_the_first_tab_shows_what_docling_read(screen):
     )
     [table] = read.dataframe
     assert table.value.values.tolist()[1] == ["total_equity_and_liabilities", "874 050 701"]
+
+
+def test_a_document_is_deleted_from_the_screen(screen, reviewed_document):
+    screen.button(key="delete_document").click().run()
+    assert not screen.exception
+    listed = [b for b in screen.sidebar.selectbox if b.label == "Document"]
+    assert not any(
+        option.startswith(f"#{reviewed_document} ") for box in listed for option in box.options
+    )

@@ -71,6 +71,9 @@ class ApiClient:
         }
         return self._call("POST", f"/documents/{document_id}/values", json=body).json()
 
+    def delete(self, document_id: int) -> None:
+        self._call("DELETE", f"/documents/{document_id}")
+
     def validate(self, document_id: int) -> dict:
         return self._call("POST", f"/documents/{document_id}/validate").json()
 

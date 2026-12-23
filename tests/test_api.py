@@ -1,15 +1,16 @@
 import uuid
 from decimal import Decimal
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from credit_risk.api.main import app
 from credit_risk.config import settings
-from credit_risk.db.models import Correction, Document, Job, Page
+from credit_risk.db.models import CheckResult, Correction, Document, ExtractedValue, Job, Page
 from credit_risk.db.session import SessionLocal
 
 client = TestClient(app)
@@ -268,3 +269,50 @@ def test_each_page_is_listed_and_shown_as_docling_read_it(reviewed_document):
     first_amount = page["tables"][0][0][1]
     assert (first_amount["text"], first_amount["value_id"]) == ("874 050 799", None)
     assert client.get(f"/documents/{reviewed_document}/pages/9").status_code == 404
+
+
+def test_a_deleted_document_goes_with_everything_read_from_it(reviewed_document):
+    value_id = values_of(reviewed_document)["net_income"]["id"]
+    client.patch(f"/values/{value_id}", json={"value": "1", "reason": "test"})
+
+    assert client.delete(f"/documents/{reviewed_document}").status_code == 204
+    assert client.get(f"/documents/{reviewed_document}").status_code == 404
+    with SessionLocal() as session:
+        for table in (Page, ExtractedValue, CheckResult):
+            left = session.scalar(
+                select(func.count()).where(table.document_id == reviewed_document)
+            )
+            assert left == 0, table.__name__
+        assert (
+            session.scalar(select(func.count()).where(Correction.extracted_value_id == value_id))
+            == 0
+        )
+
+
+def test_deleting_removes_the_stored_copy_but_no_other_file(tmp_path):
+    document_id = upload(make_pdf()).json()["document_id"]
+    elsewhere = tmp_path / "elsewhere"  # not the storage folder (tmp_path in these tests)
+    elsewhere.mkdir()
+    original = elsewhere / "statement.pdf"
+    original.write_bytes(make_pdf())
+    with SessionLocal() as session:
+        stored = Path(session.get(Document, document_id).file_path)
+        outside = Document(file_path=original.as_posix(), file_hash=uuid.uuid4().hex)
+        session.add(outside)
+        session.commit()
+        outside_id = outside.id
+    assert stored.is_file()
+
+    client.delete(f"/documents/{document_id}")
+    client.delete(f"/documents/{outside_id}")
+    assert not stored.exists()
+    assert original.is_file()  # not the application's copy: left alone
+
+
+def test_a_document_being_processed_cannot_be_deleted():
+    document_id = upload(make_pdf()).json()["document_id"]
+    with SessionLocal() as session:
+        session.scalar(select(Job).where(Job.document_id == document_id)).status = "running"
+        session.commit()
+    assert client.delete(f"/documents/{document_id}").status_code == 409
+    assert client.get(f"/documents/{document_id}").status_code == 200
