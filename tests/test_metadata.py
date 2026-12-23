@@ -24,6 +24,7 @@ from credit_risk.pipeline.metadata import (
     detect_metadata,
     find_unit,
     header_columns,
+    without_spanning_title,
 )
 from credit_risk.pipeline.statements import NOTES, OTHER
 
@@ -116,6 +117,26 @@ def test_dates_with_a_month_name_or_a_split_year():
 def test_an_ocr_table_header_row():
     page = "| | | Notes | 31 décembre 2024 | 31 décembre 2023 |\n|---|---|---|---|---|"
     assert header_columns(page, None) == columns((REAL, DEC_2024), (REAL, DEC_2023))
+
+
+def test_a_page_title_repeated_in_every_header_cell_is_left_out():
+    # Docling put the page title above the columns of a scanned balance sheet: every
+    # header cell repeats its date, which made all the columns 2020.
+    title = "Bilan arrêté au 31 Décembre 2020 (montants exprimés en dinars)"
+    page = (
+        f"| {title} - CAPITAUX PROPRES & PASSIFS | {title} | {title} - 31 Décembre 2020 "
+        f"| {title} - 31 décembre 2019 | {title} - Var. |\n|---|---|---|---|---|\n"
+        "| Capital social | 11 | 10 563 994 | 10 563 994 | |"
+    )
+    assert header_columns(page, None) == columns(
+        (REAL, date(2020, 12, 31)), (REAL, date(2019, 12, 31)), (VARIATION, None)
+    )
+
+
+def test_a_header_row_without_a_shared_title_is_kept_whole():
+    # "31 décembre 2024 - Notes" shares nothing with the other cells: nothing is removed.
+    page = "| Actif | 31 décembre 2024 - Notes | 31 décembre 2024 | 31 décembre 2023 |"
+    assert without_spanning_title(page) == page
 
 
 def test_a_period_line_and_a_row_of_amounts_are_not_headers():

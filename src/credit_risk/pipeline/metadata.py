@@ -67,7 +67,7 @@ DATE = (
 COLUMN_KEYWORD = (
     r"(?P<adjustment>ajustements?|retraitements?)"
     r"|(?P<pro_forma>pro[\s\-]?forma)"
-    r"|(?P<variation>variations?)"
+    r"|(?P<variation>variations?|\bvar\b\.?)"  # "Var." (GIF Filter scan)
 )
 HEADER_TOKEN = re.compile(rf"{DATE}|{COLUMN_KEYWORD}")
 PERIOD_RANGE = re.compile(r"\bdu\b.*\bau\b")  # "Période du 01/01/2025 au 31/12/2025"
@@ -179,6 +179,26 @@ def cover_period_end(cover: str) -> date | None:
     return to_date(match) if match else None
 
 
+def without_spanning_title(line: str) -> str:
+    """A table row whose cells all start with the same title, without that title.
+
+    Docling writes a two-level header as "title - column". When the title above the columns
+    is the page title, every cell repeats its date: "Bilan arrêté au 31 Décembre 2020 -
+    31 décembre 2019" (SFBT-like scan). Only the column part must be read.
+    """
+    if not line.lstrip().startswith("|"):
+        return line
+    cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+    filled = [cell for cell in cells if cell]
+    if len(filled) < 2:
+        return line
+    for title in (min(filled, key=len), filled[0].split(" - ")[0]):
+        if all(cell == title or cell.startswith(f"{title} - ") for cell in filled):
+            kept = [cell.removeprefix(title).removeprefix(" - ") for cell in cells]
+            return "| " + " | ".join(kept) + " |"
+    return line
+
+
 def header_columns(page: str, default_period: date | None) -> list[Column] | None:
     """The columns of a statement page, read from its header line.
 
@@ -186,7 +206,7 @@ def header_columns(page: str, default_period: date | None) -> list[Column] | Non
     line holds column words ("Pro Forma", "Ajustement"), it is part of the header. The column
     right after an adjustment column is the pro forma one: real + adjustment = pro forma.
     """
-    lines = lines_of(page)
+    lines = lines_of("\n".join(without_spanning_title(line) for line in page.splitlines()))
     for index, line in enumerate(lines):
         if PERIOD_RANGE.search(line):
             continue
