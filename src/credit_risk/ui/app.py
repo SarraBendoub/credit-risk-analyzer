@@ -13,6 +13,7 @@ from credit_risk.pipeline.numbers import AmountError, parse_amount
 from credit_risk.ui import client as api_client
 from credit_risk.ui.client import ApiError
 from credit_risk.ui.review import (
+    CHECK_WORDS,
     GROUPS,
     LEGEND,
     SCANNED_DOCUMENTS,
@@ -71,7 +72,8 @@ def show_cell(cell: dict | None, values: dict[int, dict], page_number: int) -> N
     column = "" if value["column_type"] == "real" else f", {value['column_type']} column"
     st.markdown(
         f"**{value['label']}** · {value['period_end']}{column} · read as "
-        f"**{value['raw_text']}** · source: {value['source']} · check: {value['check_status']}"
+        f"**{value['raw_text']}** · source: {value['source']} · "
+        f"checks: {CHECK_WORDS[value['check_status']]}"
     )
     for check in value["failed_checks"]:
         detail = check["detail"]
