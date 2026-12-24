@@ -17,7 +17,6 @@ from credit_risk.ui.client import ApiError
 from credit_risk.ui.review import (
     GROUPS,
     SCANNED_DOCUMENTS,
-    amount_text,
     docling_frames,
     document_details,
     documents_in,
@@ -96,19 +95,8 @@ def show_cell(cell: dict | None, values: dict[int, dict], page_number: int) -> N
             column=column,
             raw=value["raw_text"],
             source=word(language, "source", value["source"]),
-            checks=word(language, "check_status", value["check_status"]),
         )
     )
-    for check in value["failed_checks"]:
-        detail = check["detail"]
-        amounts = (
-            " "
-            + t("compared", left=amount_text(detail["left"]), right=amount_text(detail["right"]))
-            if "left" in detail
-            else ""
-        )
-        name = word(language, "check", check["check"])
-        st.error(f"{name}{amounts}")
     if reviewing:
         with st.form(f"correction_{value['id']}", clear_on_submit=True):
             new_value = amount_input(t("correct_amount"), "correct_amount")
@@ -210,13 +198,11 @@ if document["status"] == "failed":
     st.stop()
 
 values = {value["id"]: value for value in api.values(document_id)}
-flagged = [value for value in values.values() if value["check_status"] == "failed"]
 reviewing = document["status"] == "awaiting_review"
 
-counts = st.columns(3)
+counts = st.columns(2)
 counts[0].metric(t("values"), len(values))
-counts[1].metric(t("flagged"), len(flagged))
-counts[2].metric(t("missing"), len(document["missing_fields"]))
+counts[1].metric(t("missing"), len(document["missing_fields"]))
 
 document_tab, read_tab, processed_tab = st.tabs(
     [t("tab.document"), t("tab.read"), t("tab.processed")]
