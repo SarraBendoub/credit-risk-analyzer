@@ -423,3 +423,50 @@ def test_deductions_only_apply_to_the_statements_that_declare_them():
     mapping = map_statements([(5, "cash_flow_statement", [cash_flow], TWO_YEARS)], NON_FINANCIAL)
     assert values_of(mapping) == {"operating_cash_flow": Decimal("1000")}
     assert [row.reason for row in mapping.unmatched] == [UNKNOWN_LABEL, NO_LABEL]
+
+
+def test_a_field_split_over_rows_takes_their_printed_total():
+    # Poulina: the heading names the group, its rows are parts, the row without label
+    # is their total, to the dinar.
+    mapping = assets(
+        ["Immobilisations financières", "", "", ""],
+        ["Immobilisations financières", "", "724 387 854", "626 361 589"],
+        ["Autres Immobilisations financières", "", "28 563 430", "10 589 403"],
+        ["", "2", "752 951 284", "636 950 993"],  # as printed: rounding, one dinar off
+    )
+    assert values_of(mapping) == {"financial_assets": Decimal("752951284")}
+    assert values_of(mapping, DEC_2023) == {"financial_assets": Decimal("636950993")}
+    assert mapping.values[0].label == "Immobilisations financières"
+    assert mapping.unmatched == []  # the parts are details of the total
+
+
+def test_a_row_without_label_that_is_not_the_sum_is_not_taken():
+    mapping = assets(
+        ["Immobilisations financières", "", "", ""],
+        ["Immobilisations financières", "", "724 387 854", "626 361 589"],
+        ["Autres Immobilisations financières", "", "28 563 430", "10 589 403"],
+        ["", "2", "752 951 284", "636 950 994"],  # two dinars off: more than rounding
+    )
+    assert values_of(mapping) == {"financial_assets": Decimal("724387854")}
+    assert [row.reason for row in mapping.unmatched] == [UNKNOWN_LABEL, NO_LABEL]
+
+
+def test_without_a_heading_naming_the_field_no_total_is_taken():
+    # The row without label may total other things than the field: nothing is guessed.
+    mapping = assets(
+        ["Immobilisations financières", "", "724 387 854", "626 361 589"],
+        ["Autres Immobilisations financières", "", "28 563 430", "10 589 403"],
+        ["", "2", "752 951 284", "636 950 992"],
+    )
+    assert values_of(mapping) == {"financial_assets": Decimal("724387854")}
+    assert [row.reason for row in mapping.unmatched] == [UNKNOWN_LABEL, NO_LABEL]
+
+
+def test_a_total_missing_in_one_column_is_not_taken():
+    mapping = assets(
+        ["Immobilisations financières", "", "", ""],
+        ["Immobilisations financières", "", "724 387 854", "626 361 589"],
+        ["Autres Immobilisations financières", "", "28 563 430", "10 589 403"],
+        ["", "2", "752 951 284", ""],
+    )
+    assert values_of(mapping) == {"financial_assets": Decimal("724387854")}
