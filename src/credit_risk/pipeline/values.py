@@ -230,14 +230,17 @@ def map_table(
     group: MappedRow | None = None
     gross: MappedRow | None = None  # a group followed by deductions: its net row comes next
     deductions: list[UnmatchedRow] = []  # kept back until we know a net row follows
+    # A field split over rows: a heading names it, its rows are parts, and a row without
+    # label prints their total ("Immobilisations financières" then "Autres ...").
+    heading_field: str | None = None  # the field the heading just above names
+    parts: list[list[Decimal | None]] | None = None  # the amounts of a group so headed
     for row in rows:
         cells = [row[index] for index in value_columns]
         if not any(cell.text for cell in cells):
             # A title or a section header: it may tell where we are.
             title = " ".join(cell.text for cell in row if cell.text)
-            if title:
-                finder.find(title)
-            group = None
+            heading_field = finder.find(title)[0] if title else None
+            group, parts = None, None
             continue
         before = [
             cell.text
@@ -261,7 +264,7 @@ def map_table(
         # Gross, "Moins : amortissements", net: the deductions are details of the net
         # amount, and the field takes the net row instead of the gross rows.
         if (gross or group) and finder.is_deduction(label):
-            gross, group = gross or group, None
+            gross, group, parts = gross or group, None, None
             positions = tuple(cell.position for cell in cells)
             deductions.append(
                 UnmatchedRow(page, label, texts, UNKNOWN_LABEL, finder.section, positions)
@@ -286,40 +289,96 @@ def map_table(
             deductions = []
         start = MappedRow(None, label, len(mapping.values), len(mapping.unmatched))
 
+        headed, heading_field = heading_field, None
         if not normalize_label(label):
+            total = row_amounts(texts, columns)
+            if group and group.field and parts and adds_up(parts, total):
+                # The printed total of the field's parts: it is the field's value.
+                del mapping.values[group.values_from :]
+                del mapping.unmatched[group.unmatched_from :]
+                add_values(mapping, group.field, group.label, cells, printed_signs, columns, page)
+                group, parts = None, None
+                continue
             mapping.unmatched.append(UnmatchedRow(page, " ".join(before), texts, NO_LABEL))
-            group = group or start
+            group, parts = group or start, None
             continue
         field_id, reason = (forced_field, None) if forced_field else finder.find(label)
         if took_net:
-            group = None  # the net row closes its group
+            group, parts = None, None  # the net row closes its group
         elif field_id is not None and (group is None or group.field != field_id):
             group = MappedRow(field_id, label, start.values_from, start.unmatched_from)
+            parts = [row_amounts(texts, columns)] if field_id == headed else None
         elif group is None:
-            group = start
+            group, parts = start, None
+        elif parts is not None:
+            parts.append(row_amounts(texts, columns))
         if field_id is None:
             positions = tuple(cell.position for cell in cells)
             mapping.unmatched.append(
                 UnmatchedRow(page, label, texts, reason, finder.section, positions)
             )
             continue
-        # Each cell on its own: one misread amount does not lose the others of the row.
-        unreadable = False
-        unclear_sign = False
-        for sign, cell, column in zip(printed_signs, cells, columns, strict=True):
-            after_stuck_dash, unclear_sign = unclear_sign, bool(STUCK_DASH.search(cell.text))
-            if not cell.text or column.type == VARIATION:
-                continue
-            text = None if after_stuck_dash else signed_text(cell.text, sign)
-            if text is None or not is_amount(text):
-                unreadable = True
-                continue
-            mapping.values.append(
-                Value(field_id, column, parse_amount(text), text, page, label, cell.position)
-            )
-        if unreadable:
-            mapping.unmatched.append(UnmatchedRow(page, label, texts, UNREADABLE_AMOUNT))
+        add_values(mapping, field_id, label, cells, printed_signs, columns, page)
     mapping.unmatched.extend(deductions)  # deductions that ended the table
+
+
+def add_values(
+    mapping: Mapping,
+    field_id: str,
+    label: str,
+    cells: list[Cell],
+    printed_signs: list[str],
+    columns: list[Column],
+    page: int,
+) -> None:
+    """The values of one row for the field. Each cell on its own: one misread amount does
+    not lose the others of the row."""
+    unreadable = False
+    unclear_sign = False
+    for sign, cell, column in zip(printed_signs, cells, columns, strict=True):
+        after_stuck_dash, unclear_sign = unclear_sign, bool(STUCK_DASH.search(cell.text))
+        if not cell.text or column.type == VARIATION:
+            continue
+        text = None if after_stuck_dash else signed_text(cell.text, sign)
+        if text is None or not is_amount(text):
+            unreadable = True
+            continue
+        mapping.values.append(
+            Value(field_id, column, parse_amount(text), text, page, label, cell.position)
+        )
+    if unreadable:
+        texts = [
+            f"{sign} {cell.text}".strip() for sign, cell in zip(printed_signs, cells, strict=True)
+        ]
+        mapping.unmatched.append(UnmatchedRow(page, label, texts, UNREADABLE_AMOUNT))
+
+
+def row_amounts(texts: list[str], columns: list[Column]) -> list[Decimal | None]:
+    """The amounts of a row, one per column; None where there is none or it is unreadable,
+    and for a variation column."""
+    amounts = []
+    for text, column in zip(texts, columns, strict=True):
+        amount = None
+        if text and column.type != VARIATION and is_amount(text):
+            amount = parse_amount(text)
+        amounts.append(amount)
+    return amounts
+
+
+def adds_up(parts: list[list[Decimal | None]], total: list[Decimal | None]) -> bool:
+    """True when the total is printed in every column where a part has an amount, and
+    equals their sum: a total is printed, never calculated. Each printed amount is rounded
+    to the unit, so the sum may be off by one unit per part added (Poulina: 626 361 589 +
+    10 589 403 printed as 636 950 993)."""
+    compared = False
+    for column, printed in enumerate(total):
+        amounts = [part[column] for part in parts if part[column] is not None]
+        if not amounts:
+            continue
+        if printed is None or abs(sum(amounts) - printed) > len(amounts) - 1:
+            return False
+        compared = True
+    return compared
 
 
 def signed_text(amount: str, sign: str) -> str | None:
