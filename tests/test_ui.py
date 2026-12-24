@@ -20,16 +20,21 @@ from credit_risk.ui.review import (
     TO_VERIFY,
     amount_text,
     cell_state,
+    columns_text,
+    day,
     docling_frames,
+    document_details,
     documents_in,
     draw_frames,
     group_of,
     page_frames,
+    pages_table,
     plain_table,
     progress_text,
     selected_cell,
     styled_table,
 )
+from credit_risk.ui.texts import ENGLISH, FRENCH, TEXTS, WORDS, text, word
 
 APP = str(Path(api_client.__file__).with_name("app.py"))
 
@@ -203,7 +208,7 @@ def test_the_statement_table_is_shown_next_to_its_page(screen):
     assert not screen.exception
     page = next(box for box in screen.selectbox if box.label == "Statement page")
     assert page.format_func(page.value) == "Page 2 · Balance sheet - equity and liabilities"
-    [table] = screen.tabs[1].dataframe
+    [table] = screen.tabs[2].dataframe
     assert len(table.value) == 7  # every row of the table, the one not read included
     assert metric(screen, "Required fields missing") == "1"
 
@@ -254,7 +259,7 @@ def test_the_scanned_list_does_not_show_digital_documents(screen, reviewed_docum
 
 
 def test_the_first_tab_shows_what_docling_read(screen):
-    read = screen.tabs[0]
+    read = screen.tabs[1]
     page = next(box for box in read.selectbox if box.label == "Page")
     assert page.format_func(page.value) == (
         "Page 2 · Balance sheet - equity and liabilities · digital · 1 table(s)"
@@ -282,3 +287,84 @@ def test_a_document_being_processed_shows_its_progress(monkeypatch):
     assert not screen.exception
     [bar] = screen.get("progress")
     assert bar.proto.text.startswith("Waiting for the worker")
+
+
+def test_every_text_exists_in_both_languages():
+    assert TEXTS[ENGLISH].keys() == TEXTS[FRENCH].keys()
+    assert WORDS[ENGLISH].keys() == WORDS[FRENCH].keys()
+    assert word(FRENCH, "column_type", "real") == "réel"
+    assert word(FRENCH, "kind", "a_new_kind") == "a new kind"  # unknown: shown as it is
+
+
+def test_dates_and_columns_are_written_as_in_the_statements():
+    assert day("2025-12-31") == "31/12/2025"
+    assert day("2025-12-31T10:15:00") == "31/12/2025"
+    assert day(None) is None
+    columns = [
+        {"type": "real", "period_end": "2025-12-31"},
+        {"type": "variation", "period_end": None},
+    ]
+    assert columns_text(columns) == "31/12/2025 real · variation"
+    assert columns_text(columns, FRENCH) == "31/12/2025 réel · variation"
+
+
+def test_the_document_details_say_what_was_not_found():
+    document = {
+        "company": "Société Exemple",
+        "period_end": "2025-12-31",
+        "fiscal_year": None,
+        "unit": "dinar",
+        "kind": "digital",
+        "page_count": 12,
+        "status": "processed",
+        "uploaded_at": "2026-01-15T09:00:00",
+        "warnings": [],
+    }
+    details = dict(document_details(document, FRENCH))
+    assert details["Entreprise"] == "Société Exemple"
+    assert details["Date de clôture"] == "31/12/2025"
+    assert details["Exercice"] == "non trouvé"
+    assert details["Avertissements"] == "aucun"
+
+
+def test_the_pages_table_can_keep_only_the_statement_pages():
+    pages = [
+        {"number": 1, "kind": "other", "is_scanned": False, "table_count": 0, "columns": []},
+        {
+            "number": 2,
+            "kind": "balance_sheet_assets",
+            "is_scanned": True,
+            "table_count": 1,
+            "columns": [{"type": "real", "period_end": "2025-12-31"}],
+        },
+    ]
+    assert len(pages_table(pages)) == 2
+    [row] = pages_table(pages, statements_only=True).values.tolist()
+    assert row[0] == 2
+    assert row[-1] == "31/12/2025 real"
+
+
+def test_the_document_tab_shows_the_pdf_and_what_was_found(screen):
+    document = screen.tabs[0]
+    assert not screen.exception
+    assert [header.value for header in document.subheader][:2] == [
+        "The whole PDF",
+        "What the pipeline found",
+    ]
+    [pages] = document.dataframe
+    assert pages.value.values.tolist()[0][0] == 2  # statement pages only, by default
+
+
+def test_the_screen_opens_in_french(reviewed_document, monkeypatch):
+    monkeypatch.setattr(api_client, "make_client", lambda: ApiClient(TestClient(app)))
+    screen = AppTest.from_file(APP, default_timeout=30)
+    screen.session_state["document_id"] = reviewed_document
+    screen.session_state["language"] = FRENCH
+    screen.run()
+    assert not screen.exception
+    assert [tab.label for tab in screen.tabs] == [
+        text(FRENCH, "tab.document"),
+        text(FRENCH, "tab.read"),
+        text(FRENCH, "tab.processed"),
+    ]
+    assert metric(screen, "Valeurs") == "10"  # the label is French, the count unchanged

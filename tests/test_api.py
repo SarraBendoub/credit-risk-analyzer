@@ -267,13 +267,33 @@ def test_documents_say_whether_they_are_digital_or_scanned(reviewed_document):
     assert client.get(f"/documents/{scan_id}").json()["kind"] == "scanned"
 
 
+def test_the_whole_pdf_is_given_back_as_uploaded(statement_pdf, tmp_path):
+    with SessionLocal() as session:
+        kept = Document(file_path=statement_pdf, file_hash=uuid.uuid4().hex)
+        gone = Document(file_path=str(tmp_path / "removed.pdf"), file_hash=uuid.uuid4().hex)
+        session.add_all([kept, gone])
+        session.commit()
+        kept_id, gone_id = kept.id, gone.id
+
+    response = client.get(f"/documents/{kept_id}/file")
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content == Path(statement_pdf).read_bytes()
+    assert client.get(f"/documents/{gone_id}/file").status_code == 404
+    assert client.get("/documents/999999/file").status_code == 404
+
+
 def test_each_page_is_listed_and_shown_as_docling_read_it(reviewed_document):
     pages = client.get(f"/documents/{reviewed_document}/pages").json()
     assert [(p["number"], p["name"], p["table_count"]) for p in pages] == [
         (1, "Other page", 0),
         (2, "Balance sheet - equity and liabilities", 1),
     ]
+    assert [p["columns"] for p in pages] == [
+        [],  # not a statement page
+        [{"type": "real", "period_end": "2023-12-31"}],  # the fixture's period
+    ]
     page = client.get(f"/documents/{reviewed_document}/pages/2").json()
+    assert page["columns"] == pages[1]["columns"]
     assert page["text"].startswith("| total_assets | 874 050 799 |")
     first_amount = page["tables"][0][0][1]
     assert (first_amount["text"], first_amount["value_id"]) == ("874 050 799", None)

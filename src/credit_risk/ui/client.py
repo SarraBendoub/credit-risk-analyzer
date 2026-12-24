@@ -51,6 +51,10 @@ class ApiClient:
         files = {"file": (name, content, "application/pdf")}
         return self._call("POST", "/documents", files=files).json()["document_id"]
 
+    def file(self, document_id: int) -> bytes:
+        """The PDF as uploaded."""
+        return self._call("GET", f"/documents/{document_id}/file").content
+
     def page_image(self, document_id: int, number: int, scale: float) -> bytes:
         path = f"/documents/{document_id}/pages/{number}/image"
         return self._call("GET", path, params={"scale": scale}).content
