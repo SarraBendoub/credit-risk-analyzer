@@ -102,6 +102,19 @@ def test_a_number_inside_a_longer_one_is_not_found():
     assert not in_source_text([value("share_capital", "1 000", page_text=page)])[0].passed
 
 
+def test_the_end_of_a_longer_number_is_not_found():
+    # Land'Or page 2: "372 385" is the end of "49 372 385", not an amount of the page.
+    page = "| Total des Stocks | | 49 372 385 | 48 023 218 |"
+    assert not in_source_text([value("inventories", "372 385", page_text=page)])[0].passed
+    assert not in_source_text([value("inventories", "372.385", page_text="49.372.385")])[0].passed
+    assert in_source_text([value("inventories", "49 372 385", page_text=page)])[0].passed
+
+
+def test_a_number_after_a_note_in_its_own_cell_is_found():
+    page = "| Stocks | 3 | 49 372 385 |"  # the bar keeps the note apart
+    assert in_source_text([value("inventories", "49 372 385", page_text=page)])[0].passed
+
+
 def test_a_dash_read_as_zero_is_not_searched():
     assert in_source_text([value("inventories", "-", page_text="Stocks | - | -")]) == []
 
