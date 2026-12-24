@@ -93,6 +93,14 @@ class StatementPage(BaseModel):
     tables: list[list[list[CellOut]]]
 
 
+class ColumnOut(BaseModel):
+    """A column of amounts of a statement page: real, pro forma, adjustment or variation,
+    and the date it describes."""
+
+    type: str
+    period_end: date | None
+
+
 class PageSummary(BaseModel):
     number: int
     is_scanned: bool
@@ -100,6 +108,8 @@ class PageSummary(BaseModel):
     kind: str | None
     name: str
     table_count: int
+    # On statement pages: the columns of amounts found in the header, in order.
+    columns: list[ColumnOut] = []
 
 
 class PageContent(PageSummary):
