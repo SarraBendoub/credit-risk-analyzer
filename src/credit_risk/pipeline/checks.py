@@ -89,11 +89,13 @@ def accounting_checks(statement_type: StatementType, values: list[CheckedValue])
 
 def number_pattern(raw_text: str) -> re.Pattern[str]:
     """The digits of a number, with any separators between its groups, and no digit just
-    before or after it: "1 000" is not found inside "11 000" or "1 000 000". This relies on
-    page texts keeping table cells apart (Docling writes them between bars): two amounts
-    separated by a single space would read as one longer number."""
+    before or after it, separator or not: "1 000" is not found inside "11 000",
+    "1 000 000" or "49 1 000". This relies on page texts keeping table cells apart (Docling
+    writes them between bars): two amounts separated by a single space would read as one
+    longer number."""
     groups = re.findall(r"\d+", raw_text)
-    return re.compile(r"(?<!\d)" + r"[\s.,]*".join(groups) + r"(?![\s.,]?\d)")
+    # Two look-behinds: Python's must each have a fixed width.
+    return re.compile(r"(?<!\d)(?<!\d[\s.,])" + r"[\s.,]*".join(groups) + r"(?![\s.,]?\d)")
 
 
 def in_source_text(values: list[CheckedValue]) -> list[Outcome]:
