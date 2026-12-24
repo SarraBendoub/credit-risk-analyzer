@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from credit_risk.api.schemas import (
     CellOut,
     CorrectionIn,
+    DecisionIn,
     DocumentOut,
     DocumentSummary,
     FailedCheck,
@@ -19,6 +20,7 @@ from credit_risk.api.schemas import (
     PageContent,
     PageSummary,
     Progress,
+    RatioInput,
     RatioOut,
     StatementPage,
     ValueOut,
@@ -37,6 +39,7 @@ from credit_risk.db.models import (
 )
 from credit_risk.db.session import get_session
 from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBLE
+from credit_risk.pipeline.ratios import needed_fields
 from credit_risk.pipeline.statements import NOTES, OTHER
 from credit_risk.pipeline.steps import STEPS, run_checks, save_ratios, statement_type_of
 from credit_risk.statement_types import StatementType
@@ -538,32 +541,85 @@ def validate_document(document_id: int, session: SessionDependency) -> DocumentO
     return document_out(session, document)
 
 
-@app.get("/documents/{document_id}/ratios")
-def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
-    """The ratios of each period, in the order of the statement type, the latest period
-    first; none before validation."""
-    document = get_document(session, document_id)
-    described = {
-        ratio.id: (order, ratio)
-        for order, ratio in enumerate(statement_type_of(session, document).ratios)
+def ratios_out(session: Session, document: Document, saved: list[Ratio]) -> list[RatioOut]:
+    """The ratios with what the statement type says of them and the validated figures they
+    use, each with its source; in the order of the statement type, the latest period first."""
+    statement_type = statement_type_of(session, document)
+    described = {ratio.id: (order, ratio) for order, ratio in enumerate(statement_type.ratios)}
+    figures: dict[tuple, ExtractedValue] = {
+        (value.period_end, value.field): value
+        for value in session.scalars(
+            select(ExtractedValue).where(
+                ExtractedValue.document_id == document.id, ExtractedValue.column_type == "real"
+            )
+        )
     }
-    saved = session.scalars(select(Ratio).where(Ratio.document_id == document.id)).all()
     shown = sorted(
         (ratio for ratio in saved if ratio.name in described),
         key=lambda ratio: (-ratio.period_end.toordinal(), described[ratio.name][0]),
     )
-    return [
-        RatioOut(
-            id=ratio.name,
-            name=described[ratio.name][1].name,
-            family=described[ratio.name][1].family,
-            unit=described[ratio.name][1].unit,
-            meaning=described[ratio.name][1].meaning,
-            formula=described[ratio.name][1].formula,
-            period_end=ratio.period_end,
-            value=ratio.value,
-            missing=ratio.missing,
-            formula_version=ratio.formula_version,
+    result = []
+    for ratio in shown:
+        about = described[ratio.name][1]
+        fields = sorted(needed_fields(statement_type, about.formula))
+        if (ratio.period_end, "net_income") not in figures and "net_income" in fields:
+            fields += ["profit_after_tax", "extraordinary_items"]  # the fallback used
+        inputs = [
+            RatioInput(
+                field=field,
+                value=value.value,
+                raw_text=value.raw_text,
+                page_number=value.page_number,
+                label=statement_type.fields[field].label
+                if field in statement_type.fields
+                else field,
+            )
+            for field in fields
+            if (value := figures.get((ratio.period_end, field)))
+        ]
+        result.append(
+            RatioOut(
+                id=ratio.id,
+                ratio=ratio.name,
+                name=about.name,
+                family=about.family,
+                unit=about.unit,
+                meaning=about.meaning,
+                formula=about.formula,
+                period_end=ratio.period_end,
+                value=ratio.value,
+                missing=ratio.missing,
+                inputs=inputs,
+                warnings=ratio.warnings,
+                decision=ratio.decision,
+                decision_reason=ratio.decision_reason,
+                formula_version=ratio.formula_version,
+            )
         )
-        for ratio in shown
-    ]
+    return result
+
+
+@app.get("/documents/{document_id}/ratios")
+def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
+    """The ratios of each period, with their figures and sources; none before validation."""
+    document = get_document(session, document_id)
+    saved = session.scalars(select(Ratio).where(Ratio.document_id == document.id)).all()
+    return ratios_out(session, document, list(saved))
+
+
+@app.post("/ratios/{ratio_id}/decision")
+def decide_ratio(ratio_id: int, decision: DecisionIn, session: SessionDependency) -> RatioOut:
+    """The analyst accepts a ratio for the report or refuses it, with a reason; a decision
+    can be changed."""
+    ratio = session.get(Ratio, ratio_id)
+    if ratio is None:
+        raise HTTPException(404, f"Ratio {ratio_id} not found.")
+    document = get_document(session, ratio.document_id)
+    if document.status != VALIDATED:
+        raise HTTPException(409, f"The document is {document.status}, not validated.")
+    reason = (decision.reason or "").strip() or None
+    if decision.decision == "refused" and reason is None:
+        raise HTTPException(422, "Give the reason the ratio is refused.")
+    ratio.decision, ratio.decision_reason = decision.decision, reason
+    session.commit()
+    return ratios_out(session, document, [ratio])[0]

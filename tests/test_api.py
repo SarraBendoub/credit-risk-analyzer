@@ -199,7 +199,7 @@ def test_ratios_are_calculated_at_validation_from_the_real_figures(reviewed_docu
     ratios = client.get(url).json()
     # 13 ratios for each real period, the latest first; the pro forma column gives none.
     assert [r["period_end"] for r in ratios] == ["2023-12-31"] * 13 + ["2022-12-31"] * 13
-    found = {r["id"]: r for r in ratios if r["period_end"] == "2023-12-31"}
+    found = {r["ratio"]: r for r in ratios if r["period_end"] == "2023-12-31"}
     assert Decimal(found["return_on_equity"]["value"]) == round(Decimal(12500000 / 512300000), 6)
     assert found["return_on_equity"]["name"] == "Rentabilité des capitaux propres (ROE)"
     assert found["return_on_equity"]["unit"] == "percent"
@@ -209,6 +209,42 @@ def test_ratios_are_calculated_at_validation_from_the_real_figures(reviewed_docu
     # Operating profit was not extracted: the ratios that need it say so.
     assert found["operating_margin"]["value"] is None
     assert found["operating_margin"]["missing"] == ["operating_profit"]
+    # Each figure with where it was read, to check it on the PDF.
+    assert found["return_on_equity"]["inputs"] == [
+        {
+            "field": "net_income",
+            "value": "12500000.000",
+            "raw_text": "12 500 000",
+            "page_number": 2,
+            "label": "Résultat net de l'exercice",
+        },
+        {
+            "field": "total_equity",
+            "value": "512300000.000",
+            "raw_text": "512 300 000",
+            "page_number": 2,
+            "label": "Total des capitaux propres avant affectation",
+        },
+    ]
+    assert found["return_on_equity"]["warnings"] == []
+    assert found["return_on_equity"]["decision"] is None
+
+
+def test_the_analyst_accepts_or_refuses_a_ratio_with_a_reason(reviewed_document):
+    client.post(f"/documents/{reviewed_document}/values", json=REVENUE)
+    ratios = client.get(f"/documents/{reviewed_document}/ratios").json()
+    assert ratios == []
+    client.post(f"/documents/{reviewed_document}/validate")
+    ratio_id = client.get(f"/documents/{reviewed_document}/ratios").json()[0]["id"]
+    url = f"/ratios/{ratio_id}/decision"
+
+    assert client.post(url, json={"decision": "refused"}).status_code == 422  # no reason
+    refused = client.post(url, json={"decision": "refused", "reason": "Interim figures"})
+    assert refused.json()["decision"] == "refused"
+    assert refused.json()["decision_reason"] == "Interim figures"
+    accepted = client.post(url, json={"decision": "accepted"}).json()  # changed later
+    assert (accepted["decision"], accepted["decision_reason"]) == ("accepted", None)
+    assert client.post("/ratios/0/decision", json={"decision": "accepted"}).status_code == 404
 
 
 def test_validated_values_cannot_change(reviewed_document):

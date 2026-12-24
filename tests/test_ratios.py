@@ -7,6 +7,7 @@ import pytest
 from credit_risk.pipeline.metadata import DINAR, THOUSAND_DINARS
 from credit_risk.pipeline.ratios import (
     DIVISION_BY_ZERO,
+    NEGATIVE_DIVISOR,
     UNIT_UNKNOWN,
     calculate_ratios,
     formula_version,
@@ -137,3 +138,13 @@ def test_with_an_unknown_unit_only_the_amount_ratios_have_no_value():
     assert found["working_capital"].value is None
     assert found["working_capital"].reason == UNIT_UNKNOWN
     assert found["current_ratio"].value == pytest.approx(400 / 300)
+
+
+def test_a_negative_divisor_is_flagged():
+    # Alkimia: negative equity and a loss give a positive return on equity.
+    found = ratios({**COMPANY, "total_equity": Decimal(-200), "net_income": Decimal(-50)})
+    assert found["return_on_equity"].value == pytest.approx(0.25)
+    assert found["return_on_equity"].warnings == (NEGATIVE_DIVISOR,)
+    assert found["gearing"].warnings == (NEGATIVE_DIVISOR,)
+    assert found["return_on_assets"].warnings == ()  # total assets stay positive
+    assert ratios()["return_on_equity"].warnings == ()

@@ -127,6 +127,11 @@ class Ratio(Base):
     # is zero.
     missing: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     formula_version: Mapped[str] = mapped_column(String(20))
+    warnings: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # The analyst's decision: accepted, refused (with a reason), or none yet. Only accepted
+    # ratios go to the report.
+    decision: Mapped[str | None] = mapped_column(String(10))
+    decision_reason: Mapped[str | None]
 
 
 class NoteChunk(Base):
