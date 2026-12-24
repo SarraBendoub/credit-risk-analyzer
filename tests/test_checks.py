@@ -142,3 +142,30 @@ def test_a_value_is_failed_passed_or_unchecked():
     assert value_status(lonely_period, outcomes) == PASSED  # only its source was checked
     no_check = CheckedValue("cash", DEC_2022, "real", Decimal(0), "-", "")
     assert value_status(no_check, run_checks(NON_FINANCIAL, [no_check], DINAR)) == UNCHECKED
+
+
+def test_a_gross_amount_taken_for_a_net_one_fails_the_subtotal_check():
+    # Alkimia 2025: the lines of "Total des actifs immobilisés" are net amounts.
+    net = [
+        value("fixed_assets_total", "68 707 136"),
+        value("intangible_assets", "2 572"),
+        value("tangible_assets", "31 392 082"),
+        value("financial_assets", "37 312 483"),
+    ]
+    assert outcome_of("fixed_assets_add_up", accounting_checks(NON_FINANCIAL, net)).passed
+    gross = [net[0], value("intangible_assets", "1 805 009"), *net[2:]]
+    result = outcome_of("fixed_assets_add_up", accounting_checks(NON_FINANCIAL, gross))
+    assert not result.passed
+    assert "intangible_assets" in result.fields
+
+
+def test_current_assets_add_up_with_optional_lines_left_out():
+    # Alkimia 2025 prints no short-term investments: an optional line counts as zero.
+    values = [
+        value("current_assets_total", "59 436 240"),
+        value("inventories", "17 327 006"),
+        value("trade_receivables", "17 015 539"),
+        value("other_current_assets", "17 249 308"),
+        value("cash", "7 844 387"),
+    ]
+    assert outcome_of("current_assets_add_up", accounting_checks(NON_FINANCIAL, values)).passed
