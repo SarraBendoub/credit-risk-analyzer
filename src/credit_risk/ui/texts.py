@@ -136,6 +136,34 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "validate": "Validate the document",
         "validated": "Validated: these values are used for the ratios and the report.",
+        # Ratios tab
+        "tab.ratios": "3 · Ratios",
+        "ratios_before_validation": (
+            "The ratios are calculated from the validated figures: validate the document first."
+        ),
+        "ratios_explained": (
+            "Calculated by code from the validated real figures. Check each ratio's figures "
+            "on their page, then accept it or refuse it: only accepted ratios go to the report."
+        ),
+        "period": "Period",
+        "not_calculable": "not calculable",
+        "formula": "Formula",
+        "missing_figures": "Not calculable, figures missing: {fields}",
+        "division_by_zero": "Not calculable: its divisor is zero.",
+        "negative_divisor": (
+            "Its divisor is negative: the sign of this ratio says the opposite of what it seems "
+            "(a loss over negative equity gives a positive return)."
+        ),
+        "column.figure": "Figure",
+        "column.amount": "Amount as printed",
+        "column.on_page": "Page",
+        "accept": "Accept",
+        "refuse": "Refuse",
+        "refusal_reason": "Reason for refusing",
+        "give_refusal_reason": "Give the reason the ratio is refused.",
+        "decision.accepted": "Accepted for the report.",
+        "decision.refused": "Refused: {reason}",
+        "decided": "{accepted} accepted, {refused} refused, {open} to decide",
     },
     FRENCH: {
         # Sidebar
@@ -272,6 +300,35 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "validate": "Valider le document",
         "validated": "Validé : ces valeurs servent aux ratios et au rapport.",
+        # Ratios tab
+        "tab.ratios": "3 · Ratios",
+        "ratios_before_validation": (
+            "Les ratios sont calculés à partir des chiffres validés : validez d'abord le document."
+        ),
+        "ratios_explained": (
+            "Calculés par le programme à partir des chiffres réels validés. Vérifiez les chiffres "
+            "de chaque ratio sur leur page, puis acceptez-le ou refusez-le : seuls les ratios "
+            "acceptés vont dans le rapport."
+        ),
+        "period": "Période",
+        "not_calculable": "non calculable",
+        "formula": "Formule",
+        "missing_figures": "Non calculable, chiffres manquants : {fields}",
+        "division_by_zero": "Non calculable : son diviseur est nul.",
+        "negative_divisor": (
+            "Son diviseur est négatif : le signe de ce ratio dit l'inverse de ce qu'il semble "
+            "(une perte sur des capitaux propres négatifs donne une rentabilité positive)."
+        ),
+        "column.figure": "Chiffre",
+        "column.amount": "Montant tel qu'imprimé",
+        "column.on_page": "Page",
+        "accept": "Accepter",
+        "refuse": "Refuser",
+        "refusal_reason": "Raison du refus",
+        "give_refusal_reason": "Indiquez la raison du refus.",
+        "decision.accepted": "Accepté pour le rapport.",
+        "decision.refused": "Refusé : {reason}",
+        "decided": "{accepted} acceptés, {refused} refusés, {open} à décider",
     },
 }
 
@@ -344,6 +401,44 @@ WORDS: dict[str, dict[str, str]] = {
         "field.current_liabilities_total": "Total current liabilities",
         "field.revenue": "Revenue",
         "field.net_income": "Net income",
+        # Ratios
+        "family.liquidity": "Liquidity",
+        "family.solvency": "Solvency and debt",
+        "family.profitability": "Profitability",
+        "ratio.current_ratio": "Current ratio",
+        "meaning.current_ratio": "Can short-term assets cover the debts due within a year?",
+        "ratio.quick_ratio": "Quick ratio",
+        "meaning.quick_ratio": "Same question without counting stock, which may be slow to sell.",
+        "ratio.cash_ratio": "Cash ratio",
+        "meaning.cash_ratio": "Share of short-term debts that available cash could pay today.",
+        "ratio.working_capital": "Working capital",
+        "meaning.working_capital": (
+            "Long-term money left after financing fixed assets, available for daily operations."
+        ),
+        "ratio.equity_ratio": "Equity ratio",
+        "meaning.equity_ratio": (
+            "Share of the company financed by its owners rather than by creditors."
+        ),
+        "ratio.gearing": "Gearing",
+        "meaning.gearing": "Financial debt for each dinar of equity.",
+        "ratio.net_debt_to_ebitda": "Net debt / EBITDA",
+        "meaning.net_debt_to_ebitda": (
+            "Years of operating cash earnings needed to repay net financial debt."
+        ),
+        "ratio.interest_coverage": "Interest coverage",
+        "meaning.interest_coverage": "How many times operating profit covers the cost of debt.",
+        "ratio.repayment_capacity": "Repayment capacity",
+        "meaning.repayment_capacity": "Years of cash earnings needed to repay financial debt.",
+        "ratio.ebitda_margin": "EBITDA margin",
+        "meaning.ebitda_margin": "Cash earned by operations for each dinar of revenue.",
+        "ratio.operating_margin": "Operating margin",
+        "meaning.operating_margin": (
+            "Operating profit for each dinar of revenue, after depreciation."
+        ),
+        "ratio.return_on_equity": "Return on equity (ROE)",
+        "meaning.return_on_equity": "Profit earned for the owners on the money they invested.",
+        "ratio.return_on_assets": "Return on assets (ROA)",
+        "meaning.return_on_assets": "Profit earned on everything the company uses.",
     },
     FRENCH: {
         "step.check_file": "Vérification du fichier",
@@ -404,6 +499,59 @@ WORDS: dict[str, dict[str, str]] = {
         "field.current_liabilities_total": "Total des passifs courants",
         "field.revenue": "Revenus (chiffre d'affaires)",
         "field.net_income": "Résultat net",
+        # Ratios
+        "family.liquidity": "Liquidité",
+        "family.solvency": "Solvabilité et endettement",
+        "family.profitability": "Rentabilité",
+        "ratio.current_ratio": "Liquidité générale",
+        "meaning.current_ratio": (
+            "Les actifs à court terme couvrent-ils les dettes à payer dans l'année ?"
+        ),
+        "ratio.quick_ratio": "Liquidité réduite",
+        "meaning.quick_ratio": "Même question sans compter les stocks, parfois lents à vendre.",
+        "ratio.cash_ratio": "Liquidité immédiate",
+        "meaning.cash_ratio": (
+            "Part des dettes à court terme que la trésorerie disponible pourrait payer aujourd'hui."
+        ),
+        "ratio.working_capital": "Fonds de roulement",
+        "meaning.working_capital": (
+            "Ressources à long terme restantes après le financement des immobilisations, "
+            "disponibles pour l'activité courante."
+        ),
+        "ratio.equity_ratio": "Autonomie financière",
+        "meaning.equity_ratio": (
+            "Part de l'entreprise financée par ses propriétaires plutôt que par ses créanciers."
+        ),
+        "ratio.gearing": "Endettement (gearing)",
+        "meaning.gearing": "Dettes financières pour chaque dinar de capitaux propres.",
+        "ratio.net_debt_to_ebitda": "Dette nette / EBE",
+        "meaning.net_debt_to_ebitda": (
+            "Années d'excédent brut d'exploitation nécessaires pour rembourser la dette "
+            "financière nette."
+        ),
+        "ratio.interest_coverage": "Couverture des frais financiers",
+        "meaning.interest_coverage": (
+            "Combien de fois le résultat d'exploitation couvre le coût de la dette."
+        ),
+        "ratio.repayment_capacity": "Capacité de remboursement",
+        "meaning.repayment_capacity": (
+            "Années de capacité d'autofinancement nécessaires pour rembourser les dettes "
+            "financières."
+        ),
+        "ratio.ebitda_margin": "Marge d'EBE",
+        "meaning.ebitda_margin": (
+            "Excédent dégagé par l'exploitation pour chaque dinar de chiffre d'affaires."
+        ),
+        "ratio.operating_margin": "Marge opérationnelle",
+        "meaning.operating_margin": (
+            "Résultat d'exploitation pour chaque dinar de chiffre d'affaires, après amortissements."
+        ),
+        "ratio.return_on_equity": "Rentabilité des capitaux propres (ROE)",
+        "meaning.return_on_equity": (
+            "Bénéfice gagné pour les propriétaires sur l'argent qu'ils ont investi."
+        ),
+        "ratio.return_on_assets": "Rentabilité des actifs (ROA)",
+        "meaning.return_on_assets": "Bénéfice gagné sur l'ensemble de ce que l'entreprise utilise.",
     },
 }
 

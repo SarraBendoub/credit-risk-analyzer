@@ -17,6 +17,7 @@ from credit_risk.ui.client import ApiError
 from credit_risk.ui.review import (
     GROUPS,
     SCANNED_DOCUMENTS,
+    day,
     docling_frames,
     document_details,
     documents_in,
@@ -26,6 +27,8 @@ from credit_risk.ui.review import (
     pages_table,
     plain_table,
     progress_text,
+    ratio_figures,
+    ratio_text,
     selected_cell,
     styled_table,
 )
@@ -106,6 +109,41 @@ def show_cell(cell: dict | None, values: dict[int, dict], page_number: int) -> N
                     st.error(t("give_amount_and_reason"))
                 else:
                     api.correct(value["id"], new_value, reason)
+                    st.rerun()
+
+
+def show_ratio(ratio: dict) -> None:
+    """One ratio: its value, meaning and formula, the figures it uses with their page, its
+    warnings, and the analyst's decision."""
+    badge = {"accepted": "✅ ", "refused": "❌ "}.get(ratio["decision"], "")
+    name = word(language, "ratio", ratio["ratio"])
+    with st.expander(f"{badge}{name} · {ratio_text(ratio['value'], ratio['unit'], language)}"):
+        st.write(word(language, "meaning", ratio["ratio"]))
+        st.caption(f"{t('formula')} : `{ratio['formula']}`")
+        if ratio["missing"]:
+            missing = ", ".join(word(language, "field", field) for field in ratio["missing"])
+            st.warning(t("missing_figures", fields=missing))
+        elif ratio["value"] is None:
+            st.warning(t("division_by_zero"))
+        if "negative_divisor" in ratio["warnings"]:
+            st.warning(t("negative_divisor"))
+        if ratio["inputs"]:
+            st.dataframe(ratio_figures(ratio["inputs"], language), hide_index=True)
+        if ratio["decision"] == "accepted":
+            st.success(t("decision.accepted"))
+        elif ratio["decision"] == "refused":
+            st.error(t("decision.refused", reason=ratio["decision_reason"]))
+        accept, refuse = st.columns([1, 3])
+        if accept.button(t("accept"), key=f"accept_{ratio['id']}"):
+            api.decide(ratio["id"], "accepted")
+            st.rerun()
+        with refuse.form(f"refuse_{ratio['id']}", clear_on_submit=True):
+            reason = st.text_input(t("refusal_reason"), key=f"refusal_{ratio['id']}")
+            if st.form_submit_button(t("refuse")):
+                if not reason.strip():
+                    st.error(t("give_refusal_reason"))
+                else:
+                    api.decide(ratio["id"], "refused", reason)
                     st.rerun()
 
 
@@ -204,8 +242,8 @@ counts = st.columns(2)
 counts[0].metric(t("values"), len(values))
 counts[1].metric(t("missing"), len(document["missing_fields"]))
 
-document_tab, read_tab, processed_tab = st.tabs(
-    [t("tab.document"), t("tab.read"), t("tab.processed")]
+document_tab, read_tab, processed_tab, ratios_tab = st.tabs(
+    [t("tab.document"), t("tab.read"), t("tab.processed"), t("tab.ratios")]
 )
 pages = api.pages(document_id)
 
@@ -359,3 +397,29 @@ with processed_tab:
                 st.error(str(error))
     elif document["status"] == "validated":
         st.success(t("validated"))
+
+# --- Step 3: the ratios, calculated from the validated figures -------------------------------
+with ratios_tab:
+    if document["status"] != "validated":
+        st.info(t("ratios_before_validation"))
+    else:
+        st.caption(t("ratios_explained"))
+        ratios = api.ratios(document_id)
+        periods = sorted({ratio["period_end"] for ratio in ratios}, reverse=True)
+        period = st.selectbox(t("period"), periods, format_func=day, key="ratio_period")
+        shown = [ratio for ratio in ratios if ratio["period_end"] == period]
+        decisions = [ratio["decision"] for ratio in shown]
+        st.caption(
+            t(
+                "decided",
+                accepted=decisions.count("accepted"),
+                refused=decisions.count("refused"),
+                open=decisions.count(None),
+            )
+        )
+        for family in ("liquidity", "solvency", "profitability"):
+            in_family = [ratio for ratio in shown if ratio["family"] == family]
+            if in_family:
+                st.subheader(word(language, "family", family))
+                for ratio in in_family:
+                    show_ratio(ratio)

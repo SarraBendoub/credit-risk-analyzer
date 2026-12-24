@@ -213,6 +213,7 @@ def save_ratios(session: Session, document: Document) -> None:
                     value=None if result.value is None else round(Decimal(result.value), 6),
                     missing=list(result.missing),
                     formula_version=result.formula_version,
+                    warnings=list(result.warnings),
                 )
             )
 

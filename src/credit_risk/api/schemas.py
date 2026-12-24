@@ -6,6 +6,7 @@ the document's unit, as printed in the PDF.
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -136,12 +137,23 @@ class NewValueIn(BaseModel):
     reason: str = Field(min_length=1)
 
 
+class RatioInput(BaseModel):
+    """A validated figure a ratio uses, with where it was read: to check it on the PDF."""
+
+    field: str
+    value: Decimal  # as printed, in the document's unit
+    raw_text: str
+    page_number: int | None
+    label: str  # the field's name in the statement type
+
+
 class RatioOut(BaseModel):
     """A ratio of one period, calculated at validation from the validated real figures.
     No value when a field it needs is missing (listed) or its divisor is zero. A percent
     is given as a share (0.125 for 12.5 %); an amount is in dinars."""
 
-    id: str
+    id: int
+    ratio: str
     name: str
     family: str
     unit: str
@@ -150,4 +162,15 @@ class RatioOut(BaseModel):
     period_end: date
     value: Decimal | None
     missing: list[str]
+    inputs: list[RatioInput]
+    warnings: list[str]
+    decision: str | None
+    decision_reason: str | None
     formula_version: str
+
+
+class DecisionIn(BaseModel):
+    """The analyst accepts a ratio for the report, or refuses it with a reason."""
+
+    decision: Literal["accepted", "refused"]
+    reason: str | None = None

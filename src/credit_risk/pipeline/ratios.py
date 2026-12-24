@@ -6,6 +6,7 @@ by one function, so that an amount ratio (working capital) is in dinars whatever
 A ratio whose values are missing, or whose divisor is zero, has no value and says why.
 """
 
+import ast
 import hashlib
 from dataclasses import dataclass
 from decimal import Decimal
@@ -15,6 +16,9 @@ from credit_risk.statement_types import StatementType, evaluate, formula_names
 
 DIVISION_BY_ZERO = "division by zero"
 UNIT_UNKNOWN = "unit of the document unknown"
+# Warning: the divisor is negative, so the sign of the ratio says the opposite of what it
+# seems (a loss over negative equity gives a positive return on equity).
+NEGATIVE_DIVISOR = "negative_divisor"
 
 
 @dataclass(frozen=True)
@@ -24,6 +28,7 @@ class RatioResult:
     missing: tuple[str, ...]  # the fields it needs that have no value
     reason: str | None  # why there is no value: None when it has one
     formula_version: str
+    warnings: tuple[str, ...] = ()
 
 
 def to_dinars(value: Decimal, unit: str) -> Decimal:
@@ -51,6 +56,14 @@ def needed_fields(statement_type: StatementType, formula: str) -> set[str]:
         else:
             needed.add(name)
     return needed
+
+
+def divisor(formula: str) -> str | None:
+    """The divisor of a formula that is a division, as a formula: "a / (b + c)" -> "b + c"."""
+    tree = ast.parse(formula, mode="eval").body
+    if isinstance(tree, ast.BinOp) and isinstance(tree.op, ast.Div):
+        return ast.unparse(tree.right)
+    return None
 
 
 def formula_version(statement_type: StatementType, formula: str) -> str:
@@ -89,9 +102,16 @@ def calculate_ratios(
             value, reason = None, UNIT_UNKNOWN
         elif value is None:
             reason = f"missing: {', '.join(missing)}" if missing else DIVISION_BY_ZERO
+        below = divisor(ratio.formula)
+        negative = value is not None and below and (evaluate(below, known) or 0) < 0
         results.append(
             RatioResult(
-                ratio.id, value, missing, reason, formula_version(statement_type, ratio.formula)
+                ratio.id,
+                value,
+                missing,
+                reason,
+                formula_version(statement_type, ratio.formula),
+                (NEGATIVE_DIVISOR,) if negative else (),
             )
         )
     return results

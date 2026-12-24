@@ -81,6 +81,13 @@ class ApiClient:
     def validate(self, document_id: int) -> dict:
         return self._call("POST", f"/documents/{document_id}/validate").json()
 
+    def ratios(self, document_id: int) -> list[dict]:
+        return self._call("GET", f"/documents/{document_id}/ratios").json()
+
+    def decide(self, ratio_id: int, decision: str, reason: str | None = None) -> dict:
+        body = {"decision": decision, "reason": reason}
+        return self._call("POST", f"/ratios/{ratio_id}/decision", json=body).json()
+
 
 def make_client() -> ApiClient:
     return ApiClient(httpx.Client(base_url=settings.api_url, timeout=60))

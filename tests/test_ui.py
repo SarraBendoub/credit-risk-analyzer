@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from io import BytesIO
 from pathlib import Path
 
@@ -30,6 +31,8 @@ from credit_risk.ui.review import (
     pages_table,
     plain_table,
     progress_text,
+    ratio_figures,
+    ratio_text,
     selected_cell,
     styled_table,
 )
@@ -360,5 +363,52 @@ def test_the_screen_opens_in_french(reviewed_document, monkeypatch):
         text(FRENCH, "tab.document"),
         text(FRENCH, "tab.read"),
         text(FRENCH, "tab.processed"),
+        text(FRENCH, "tab.ratios"),
     ]
     assert metric(screen, "Valeurs") == "10"  # the label is French, the count unchanged
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "language", "shown"),
+    [
+        ("1.333333", "ratio", ENGLISH, "1.33x"),
+        ("1.333333", "ratio", FRENCH, "1,33x"),
+        ("0.125", "percent", ENGLISH, "12.5 %"),
+        ("-0.0234", "percent", FRENCH, "-2,3 %"),
+        ("100000.4", "amount", ENGLISH, "100 000 TND"),
+        (None, "ratio", FRENCH, "non calculable"),
+    ],
+)
+def test_a_ratio_is_written_as_an_analyst_reads_it(value, unit, language, shown):
+    assert ratio_text(value, unit, language) == shown
+
+
+def test_the_figures_of_a_ratio_are_shown_with_their_page():
+    figures = [{"label": "Résultat net", "raw_text": "12 500 000", "page_number": 4}]
+    assert ratio_figures(figures, FRENCH).values.tolist() == [["Résultat net", "12 500 000", 4]]
+    assert list(ratio_figures(figures).columns) == ["Figure", "Amount as printed", "Page"]
+
+
+def test_the_ratios_wait_for_validation(screen):
+    assert screen.tabs[3].info[0].value.startswith("The ratios are calculated")
+
+
+def test_the_analyst_accepts_and_refuses_ratios(screen, reviewed_document):
+    client = ApiClient(TestClient(app))
+    client.add_value(reviewed_document, "revenue", date(2023, 12, 31), "293152000", 2, "Not read")
+    client.validate(reviewed_document)
+    screen.run()
+    ratios = screen.tabs[3]
+    assert [header.value for header in ratios.subheader] == [
+        "Liquidity",
+        "Solvency and debt",
+        "Profitability",
+    ]
+    first = client.ratios(reviewed_document)[0]  # the current ratio of 2023
+    screen.button(key=f"accept_{first['id']}").click().run()
+    assert client.ratios(reviewed_document)[0]["decision"] == "accepted"
+    screen.text_input(key=f"refusal_{first['id']}").input("Interim figures")
+    next(b for b in screen.tabs[3].button if b.label == "Refuse").click().run()
+    assert not screen.exception
+    assert client.ratios(reviewed_document)[0]["decision"] == "refused"
+    assert "0 accepted, 1 refused, 12 to decide" in [c.value for c in screen.tabs[3].caption]

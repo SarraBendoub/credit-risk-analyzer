@@ -12,7 +12,7 @@ import pandas as pd
 from pandas.io.formats.style import Styler
 from PIL import Image, ImageDraw
 
-from credit_risk.ui.texts import ENGLISH, text, word
+from credit_risk.ui.texts import ENGLISH, FRENCH, text, word
 
 NOT_READ = "not_read"
 # Only the amounts not read are coloured, in the table and on the page image. The checks
@@ -131,6 +131,25 @@ def amount_text(value: str) -> str:
     amount = Decimal(value)
     text = f"{abs(amount):,.3f}".replace(",", " ").replace(".", ",").removesuffix(",000")
     return f"-{text}" if amount < 0 else text
+
+
+def ratio_text(value: str | None, unit: str, language: str = ENGLISH) -> str:
+    """A ratio as an analyst reads it: "1.33x", "12.5 %", or dinars like the amounts."""
+    if value is None:
+        return text(language, "not_calculable")
+    number = Decimal(value)
+    if unit == "amount":
+        return f"{amount_text(str(round(number)))} TND"
+    shown = f"{number:.2f}x" if unit == "ratio" else f"{number * 100:.1f} %"
+    return shown.replace(".", ",") if language == FRENCH else shown
+
+
+def ratio_figures(inputs: list[dict], language: str = ENGLISH) -> pd.DataFrame:
+    """The figures a ratio uses, as printed, with the page to check them on."""
+    return pd.DataFrame(
+        [[figure["label"], figure["raw_text"], figure["page_number"]] for figure in inputs],
+        columns=[text(language, f"column.{key}") for key in ("figure", "amount", "on_page")],
+    )
 
 
 def shown_text(cell: dict) -> str:
