@@ -134,3 +134,20 @@ class NewValueIn(BaseModel):
     value: Decimal
     page_number: int
     reason: str = Field(min_length=1)
+
+
+class RatioOut(BaseModel):
+    """A ratio of one period, calculated at validation from the validated real figures.
+    No value when a field it needs is missing (listed) or its divisor is zero. A percent
+    is given as a share (0.125 for 12.5 %); an amount is in dinars."""
+
+    id: str
+    name: str
+    family: str
+    unit: str
+    meaning: str
+    formula: str
+    period_end: date
+    value: Decimal | None
+    missing: list[str]
+    formula_version: str

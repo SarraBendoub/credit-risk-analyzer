@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Callable
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import ollama
@@ -10,12 +11,13 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from credit_risk.config import settings
-from credit_risk.db.models import CheckResult, Company, Document, ExtractedValue, Page
+from credit_risk.db.models import CheckResult, Company, Document, ExtractedValue, Page, Ratio
 from credit_risk.pipeline import checks, digital, scanned
 from credit_risk.pipeline.checks import CheckedValue
 from credit_risk.pipeline.llm_labels import CONFIRMED, LabelMapper, map_unknown_rows
-from credit_risk.pipeline.metadata import Column, detect_metadata
+from credit_risk.pipeline.metadata import REAL, Column, detect_metadata
 from credit_risk.pipeline.pages import detect_page_types
+from credit_risk.pipeline.ratios import calculate_ratios
 from credit_risk.pipeline.statements import NOTES, OTHER, classify_pages
 from credit_risk.pipeline.values import map_statements
 from credit_risk.statement_types import StatementType, get_statement_type
@@ -186,6 +188,33 @@ def map_values(session: Session, document: Document) -> None:
             for row in mapping.unmatched
             if row.page == page.number
         ]
+
+
+def save_ratios(session: Session, document: Document) -> None:
+    """Calculate the ratios of every period of the real columns from the document's values
+    and save them; called at validation, so only validated values are used. Pro forma
+    columns are left out: ratios use real figures."""
+    session.execute(delete(Ratio).where(Ratio.document_id == document.id))
+    statement_type = statement_type_of(session, document)
+    periods: dict[date, dict] = {}
+    for value in session.scalars(
+        select(ExtractedValue).where(
+            ExtractedValue.document_id == document.id, ExtractedValue.column_type == REAL
+        )
+    ):
+        periods.setdefault(value.period_end, {})[value.field] = value.value
+    for period_end, values in periods.items():
+        for result in calculate_ratios(statement_type, values, document.unit):
+            session.add(
+                Ratio(
+                    document_id=document.id,
+                    name=result.id,
+                    period_end=period_end,
+                    value=None if result.value is None else round(Decimal(result.value), 6),
+                    missing=list(result.missing),
+                    formula_version=result.formula_version,
+                )
+            )
 
 
 def run_checks(session: Session, document: Document) -> None:

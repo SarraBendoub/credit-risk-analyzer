@@ -188,6 +188,29 @@ def test_validation_waits_for_the_required_fields(reviewed_document):
     assert response.json()["status"] == "validated"
 
 
+def test_ratios_are_calculated_at_validation_from_the_real_figures(reviewed_document):
+    url = f"/documents/{reviewed_document}/ratios"
+    assert client.get(url).json() == []  # none before validation
+    client.post(f"/documents/{reviewed_document}/values", json=REVENUE)
+    pro_forma = {**REVENUE, "field": "net_income", "column_type": "pro_forma", "value": "1"}
+    assert client.post(f"/documents/{reviewed_document}/values", json=pro_forma).is_success
+    client.post(f"/documents/{reviewed_document}/validate")
+
+    ratios = client.get(url).json()
+    # 13 ratios for each real period, the latest first; the pro forma column gives none.
+    assert [r["period_end"] for r in ratios] == ["2023-12-31"] * 13 + ["2022-12-31"] * 13
+    found = {r["id"]: r for r in ratios if r["period_end"] == "2023-12-31"}
+    assert Decimal(found["return_on_equity"]["value"]) == round(Decimal(12500000 / 512300000), 6)
+    assert found["return_on_equity"]["name"] == "Rentabilité des capitaux propres (ROE)"
+    assert found["return_on_equity"]["unit"] == "percent"
+    assert found["return_on_equity"]["formula"] == "net_income / total_equity"
+    assert found["return_on_equity"]["missing"] == []
+    assert len(found["return_on_equity"]["formula_version"]) == 8
+    # Operating profit was not extracted: the ratios that need it say so.
+    assert found["operating_margin"]["value"] is None
+    assert found["operating_margin"]["missing"] == ["operating_profit"]
+
+
 def test_validated_values_cannot_change(reviewed_document):
     client.post(f"/documents/{reviewed_document}/values", json=REVENUE)
     client.post(f"/documents/{reviewed_document}/validate")
