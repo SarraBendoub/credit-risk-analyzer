@@ -21,6 +21,7 @@ NOT_READ = "not_read"
 FRAMES = {NOT_READ: (234, 88, 12)}
 BACKGROUNDS = {NOT_READ: "#fed7aa"}
 SELECTED = (37, 99, 235)
+PROPOSED = "#bfdbfe"  # the line proposed for a figure, in the ratios tab
 # Docling's own reading: one frame colour per table column, to see how it split them.
 COLUMN_COLOURS = [(31, 119, 180), (214, 39, 40), (44, 160, 44), (148, 103, 189), (255, 127, 14)]
 
@@ -145,11 +146,44 @@ def ratio_text(value: str | None, unit: str, language: str = ENGLISH) -> str:
 
 
 def ratio_figures(inputs: list[dict], language: str = ENGLISH) -> pd.DataFrame:
-    """The figures a ratio uses, as printed, with the page to check them on."""
+    """The figures a ratio uses, as printed, with the page to check them on and whether
+    the analyst accepted them."""
     return pd.DataFrame(
-        [[figure["label"], figure["raw_text"], figure["page_number"]] for figure in inputs],
-        columns=[text(language, f"column.{key}") for key in ("figure", "amount", "on_page")],
+        [
+            [figure["label"], figure["raw_text"], figure["page_number"], figure["accepted"]]
+            for figure in inputs
+        ],
+        columns=[
+            text(language, f"column.{key}") for key in ("figure", "amount", "on_page", "accepted")
+        ],
     )
+
+
+def figures_of(ratios: list[dict]) -> list[tuple[str, dict | None]]:
+    """Every figure the ratios of a period use, in the order the ratios first need them:
+    (field, the figure with its source) or (field, None) when it has no value."""
+    figures: dict[str, dict | None] = {}
+    for ratio in ratios:
+        found = {figure["field"]: figure for figure in ratio["inputs"]}
+        for field in ratio["needs"]:
+            figures.setdefault(field, found.get(field))
+    return list(figures.items())
+
+
+def figure_table(rows: list[list[dict]], value_id: int | None) -> Styler:
+    """A statement table with the cell of the proposed figure in blue, and the amounts the
+    pipeline did not read in orange."""
+    names = column_names(len(rows[0]) if rows else 0)
+    texts = pd.DataFrame([[shown_text(cell) for cell in row] for row in rows], columns=names)
+
+    def css(cell: dict) -> str:
+        if value_id is not None and cell["value_id"] == value_id:
+            return f"background-color: {PROPOSED}; color: #111827; font-weight: bold"
+        state = cell_state(cell)
+        return f"background-color: {BACKGROUNDS[state]}; color: #111827" if state else ""
+
+    styles = pd.DataFrame([[css(cell) for cell in row] for row in rows], columns=names)
+    return texts.style.apply(lambda _: styles, axis=None)
 
 
 def shown_text(cell: dict) -> str:

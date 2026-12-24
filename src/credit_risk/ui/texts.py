@@ -113,38 +113,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "not_an_amount": '"{text}" is not an amount read by the pipeline.',
         "value_details": ("**{label}** · {period}{column} · read as **{raw}** · source: {source}"),
         "other_column": ", {type} column",
-        "correct_amount": "Correct amount, as printed",
-        "reason": "Reason",
-        "save_correction": "Save the correction",
-        "give_amount_and_reason": "Give the amount and the reason.",
-        "unreadable_amount": "This amount cannot be read: {error}",
-        # Missing values and validation
-        "missing_explained": (
-            "Validation waits for these fields. Find each one in the PDF and add it with its page."
-        ),
-        "no_period": "The period of the document was not found, so values cannot be added.",
-        "field": "Field",
-        "amount_as_printed": "Amount, as printed",
-        "default_reason": "Not found by the pipeline",
-        "add_value": "Add the value",
-        "browse_pages": "Browse the pages",
-        "page_to_show": "Page to show",
-        "validation": "Validation",
-        "validation_explained": (
-            "Validate once the values are compared with the PDF. Validated values are used for the "
-            "ratios and the report, and can no longer change."
-        ),
-        "validate": "Validate the document",
-        "validated": "Validated: these values are used for the ratios and the report.",
         # Ratios tab
         "tab.ratios": "3 · Ratios",
-        "ratios_before_validation": (
-            "The ratios are calculated from the validated figures: validate the document first."
-        ),
-        "ratios_explained": (
-            "Calculated by code from the validated real figures. Check each ratio's figures "
-            "on their page, then accept it or refuse it: only accepted ratios go to the report."
-        ),
         "period": "Period",
         "not_calculable": "not calculable",
         "formula": "Formula",
@@ -157,13 +127,26 @@ TEXTS: dict[str, dict[str, str]] = {
         "column.figure": "Figure",
         "column.amount": "Amount as printed",
         "column.on_page": "Page",
-        "accept": "Accept",
-        "refuse": "Refuse",
-        "refusal_reason": "Reason for refusing",
-        "give_refusal_reason": "Give the reason the ratio is refused.",
-        "decision.accepted": "Accepted for the report.",
-        "decision.refused": "Refused: {reason}",
-        "decided": "{accepted} accepted, {refused} refused, {open} to decide",
+        "no_ratio": "No real figure was found in this document: no ratio can be calculated.",
+        "ratios_explained": (
+            "The ratios are calculated by code from the figures below. For each figure, check the"
+            " proposed line (in blue) on the PDF page: accept it, or click the right cell in the "
+            "table and take it instead."
+        ),
+        "figures": "Figures",
+        "figures_accepted": "{accepted} of {total} figures accepted",
+        "figure": "Figure",
+        "figure_explained": (
+            "In blue, the line proposed for this figure. Click another cell to take it instead."
+        ),
+        "cell_clicked": "Cell selected: {text}",
+        "use_cell": "Take this cell as {label}",
+        "accept_line": "Accept this line",
+        "line_accepted": "Line accepted.",
+        "refuse_line": "Refuse: no line fits",
+        "figure_not_found": "Not found by the pipeline: click its cell in the table.",
+        "ratios": "Ratios",
+        "column.accepted": "Accepted",
     },
     FRENCH: {
         # Sidebar
@@ -274,42 +257,8 @@ TEXTS: dict[str, dict[str, str]] = {
             "**{label}** · {period}{column} · lu comme **{raw}** · source : {source}"
         ),
         "other_column": ", colonne {type}",
-        "correct_amount": "Montant correct, tel qu'imprimé",
-        "reason": "Raison",
-        "save_correction": "Enregistrer la correction",
-        "give_amount_and_reason": "Indiquez le montant et la raison.",
-        "unreadable_amount": "Ce montant ne peut pas être lu : {error}",
-        # Missing values and validation
-        "missing_explained": (
-            "La validation attend ces champs. Trouvez chacun dans le PDF et ajoutez-le avec sa "
-            "page."
-        ),
-        "no_period": (
-            "La période du document n'a pas été trouvée : aucune valeur ne peut être ajoutée."
-        ),
-        "field": "Champ",
-        "amount_as_printed": "Montant, tel qu'imprimé",
-        "default_reason": "Non trouvé par le pipeline",
-        "add_value": "Ajouter la valeur",
-        "browse_pages": "Parcourir les pages",
-        "page_to_show": "Page à afficher",
-        "validation": "Validation",
-        "validation_explained": (
-            "Validez une fois les valeurs comparées avec le PDF. Les valeurs validées servent aux "
-            "ratios et au rapport, et ne peuvent plus changer."
-        ),
-        "validate": "Valider le document",
-        "validated": "Validé : ces valeurs servent aux ratios et au rapport.",
         # Ratios tab
         "tab.ratios": "3 · Ratios",
-        "ratios_before_validation": (
-            "Les ratios sont calculés à partir des chiffres validés : validez d'abord le document."
-        ),
-        "ratios_explained": (
-            "Calculés par le programme à partir des chiffres réels validés. Vérifiez les chiffres "
-            "de chaque ratio sur leur page, puis acceptez-le ou refusez-le : seuls les ratios "
-            "acceptés vont dans le rapport."
-        ),
         "period": "Période",
         "not_calculable": "non calculable",
         "formula": "Formule",
@@ -322,13 +271,29 @@ TEXTS: dict[str, dict[str, str]] = {
         "column.figure": "Chiffre",
         "column.amount": "Montant tel qu'imprimé",
         "column.on_page": "Page",
-        "accept": "Accepter",
-        "refuse": "Refuser",
-        "refusal_reason": "Raison du refus",
-        "give_refusal_reason": "Indiquez la raison du refus.",
-        "decision.accepted": "Accepté pour le rapport.",
-        "decision.refused": "Refusé : {reason}",
-        "decided": "{accepted} acceptés, {refused} refusés, {open} à décider",
+        "no_ratio": (
+            "Aucun chiffre réel n'a été trouvé dans ce document : aucun ratio ne peut être calculé."
+        ),
+        "ratios_explained": (
+            "Les ratios sont calculés par le programme à partir des chiffres ci-dessous. Pour "
+            "chaque chiffre, vérifiez la ligne proposée (en bleu) sur la page du PDF : acceptez-"
+            "la, ou cliquez sur la bonne cellule du tableau pour la prendre à sa place."
+        ),
+        "figures": "Chiffres",
+        "figures_accepted": "{accepted} chiffres acceptés sur {total}",
+        "figure": "Chiffre",
+        "figure_explained": (
+            "En bleu, la ligne proposée pour ce chiffre. Cliquez sur une autre cellule pour la "
+            "prendre à sa place."
+        ),
+        "cell_clicked": "Cellule sélectionnée : {text}",
+        "use_cell": "Prendre cette cellule comme {label}",
+        "accept_line": "Accepter cette ligne",
+        "line_accepted": "Ligne acceptée.",
+        "refuse_line": "Refuser : aucune ligne ne convient",
+        "figure_not_found": "Non trouvé par le pipeline : cliquez sur sa cellule dans le tableau.",
+        "ratios": "Ratios",
+        "column.accepted": "Accepté",
     },
 }
 

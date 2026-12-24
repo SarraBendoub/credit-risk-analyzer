@@ -1,7 +1,5 @@
 """The API as the review screen sees it: the screen never reads the database itself."""
 
-from datetime import date
-
 import httpx
 
 from credit_risk.config import settings
@@ -59,34 +57,38 @@ class ApiClient:
         path = f"/documents/{document_id}/pages/{number}/image"
         return self._call("GET", path, params={"scale": scale}).content
 
-    def correct(self, value_id: int, value: str, reason: str) -> dict:
-        body = {"value": value, "reason": reason}
-        return self._call("PATCH", f"/values/{value_id}", json=body).json()
-
-    def add_value(
-        self, document_id: int, field: str, period_end: date, value: str, page: int, reason: str
-    ) -> dict:
-        body = {
-            "field": field,
-            "period_end": period_end.isoformat(),
-            "value": value,
-            "page_number": page,
-            "reason": reason,
-        }
-        return self._call("POST", f"/documents/{document_id}/values", json=body).json()
-
     def delete(self, document_id: int) -> None:
         self._call("DELETE", f"/documents/{document_id}")
-
-    def validate(self, document_id: int) -> dict:
-        return self._call("POST", f"/documents/{document_id}/validate").json()
 
     def ratios(self, document_id: int) -> list[dict]:
         return self._call("GET", f"/documents/{document_id}/ratios").json()
 
-    def decide(self, ratio_id: int, decision: str, reason: str | None = None) -> dict:
-        body = {"decision": decision, "reason": reason}
-        return self._call("POST", f"/ratios/{ratio_id}/decision", json=body).json()
+    def accept(self, value_id: int) -> dict:
+        return self._call("POST", f"/values/{value_id}/accept").json()
+
+    def refuse(self, value_id: int) -> None:
+        self._call("DELETE", f"/values/{value_id}")
+
+    def choose(
+        self,
+        document_id: int,
+        field: str,
+        period_end: str,
+        page: int,
+        table: int,
+        row: int,
+        column: int,
+    ) -> dict:
+        """Take a table cell as the figure of a field for a period."""
+        body = {
+            "field": field,
+            "period_end": period_end,
+            "page_number": page,
+            "table": table,
+            "row": row,
+            "column": column,
+        }
+        return self._call("PUT", f"/documents/{document_id}/figures", json=body).json()
 
 
 def make_client() -> ApiClient:

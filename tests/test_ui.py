@@ -1,5 +1,4 @@
 import uuid
-from datetime import date
 from io import BytesIO
 from pathlib import Path
 
@@ -16,6 +15,7 @@ from credit_risk.ui.review import (
     DIGITAL_DOCUMENTS,
     FRAMES,
     NOT_READ,
+    PROPOSED,
     SCANNED_DOCUMENTS,
     SELECTED,
     amount_text,
@@ -26,6 +26,8 @@ from credit_risk.ui.review import (
     document_details,
     documents_in,
     draw_frames,
+    figure_table,
+    figures_of,
     group_of,
     page_frames,
     pages_table,
@@ -220,22 +222,14 @@ def test_a_value_shows_how_it_was_read_and_no_check(screen, reviewed_document):
 
 def test_an_amount_not_read_shows_the_reason(screen, reviewed_document):
     click(screen, reviewed_document, row=6, column=2)
-    assert "was not read by the pipeline (unknown label)" in screen.warning[-1].value
+    warnings = [warning.value for warning in screen.tabs[2].warning]
+    assert any("was not read by the pipeline (unknown label)" in w for w in warnings)
 
 
-def test_an_analyst_corrects_adds_and_validates(screen, reviewed_document):
-    click(screen, reviewed_document, row=1, column=2)
-    screen.text_input(key="correct_amount").input("874 050 799")
-    screen.text_input(key="correct_reason").input("Misread digit")
-    next(b for b in screen.button if b.label == "Save the correction").click().run()
-    assert not screen.exception
-
-    screen.text_input(key="add_amount").input("293 152 000")
-    next(b for b in screen.button if b.label == "Add the value").click().run()
-    assert metric(screen, "Required fields missing") == "0"
-
-    next(b for b in screen.button if b.label == "Validate the document").click().run()
-    assert screen.success[-1].value.startswith("Validated")
+def test_the_processing_tab_has_no_correction_and_no_validation(screen):
+    labels = [button.label for button in screen.tabs[2].button]
+    assert not {"Save the correction", "Add the value", "Validate the document"} & set(labels)
+    assert not screen.tabs[2].text_input
 
 
 def test_a_file_uploaded_twice_names_the_document_already_there():
@@ -384,31 +378,74 @@ def test_a_ratio_is_written_as_an_analyst_reads_it(value, unit, language, shown)
 
 
 def test_the_figures_of_a_ratio_are_shown_with_their_page():
-    figures = [{"label": "Résultat net", "raw_text": "12 500 000", "page_number": 4}]
-    assert ratio_figures(figures, FRENCH).values.tolist() == [["Résultat net", "12 500 000", 4]]
-    assert list(ratio_figures(figures).columns) == ["Figure", "Amount as printed", "Page"]
-
-
-def test_the_ratios_wait_for_validation(screen):
-    assert screen.tabs[3].info[0].value.startswith("The ratios are calculated")
-
-
-def test_the_analyst_accepts_and_refuses_ratios(screen, reviewed_document):
-    client = ApiClient(TestClient(app))
-    client.add_value(reviewed_document, "revenue", date(2023, 12, 31), "293152000", 2, "Not read")
-    client.validate(reviewed_document)
-    screen.run()
-    ratios = screen.tabs[3]
-    assert [header.value for header in ratios.subheader] == [
-        "Liquidity",
-        "Solvency and debt",
-        "Profitability",
+    figures = [
+        {"label": "Résultat net", "raw_text": "12 500 000", "page_number": 4, "accepted": True}
     ]
-    first = client.ratios(reviewed_document)[0]  # the current ratio of 2023
-    screen.button(key=f"accept_{first['id']}").click().run()
-    assert client.ratios(reviewed_document)[0]["decision"] == "accepted"
-    screen.text_input(key=f"refusal_{first['id']}").input("Interim figures")
-    next(b for b in screen.tabs[3].button if b.label == "Refuse").click().run()
+    assert ratio_figures(figures, FRENCH).values.tolist() == [
+        ["Résultat net", "12 500 000", 4, True]
+    ]
+    assert list(ratio_figures(figures).columns) == [
+        "Figure",
+        "Amount as printed",
+        "Page",
+        "Accepted",
+    ]
+
+
+def test_each_figure_is_listed_once_in_the_order_the_ratios_need_it():
+    def figure(field):
+        return {"field": field}
+
+    ratios = [
+        {"needs": ["a", "b"], "inputs": [figure("a"), figure("b")]},
+        {"needs": ["b", "c"], "inputs": [figure("b")]},  # c not found
+        {"needs": ["c", "a"], "inputs": [figure("a")]},
+    ]
+    assert figures_of(ratios) == [("a", figure("a")), ("b", figure("b")), ("c", None)]
+
+
+def test_the_proposed_line_is_shown_in_blue():
+    html = figure_table(ROWS, value_id=2).to_html()
+    assert html.count(PROPOSED) == 1
+    assert html.count(BACKGROUNDS[NOT_READ]) == 1  # the amount not read stays orange
+
+
+FIGURE_PERIOD = "2023-12-31"
+
+
+def figure_page_key(field: str) -> str:
+    return f"figure_table_{field}_{FIGURE_PERIOD}_2_0"
+
+
+def test_the_analyst_accepts_a_line_or_takes_another_cell(screen, reviewed_document):
+    client = ApiClient(TestClient(app))
+    ratios = screen.tabs[3]
+    assert [header.value for header in ratios.subheader] == ["Figures", "Ratios"]
+    figure = next(box for box in ratios.selectbox if box.label == "Figure")
+    field, proposed = figure.value
+    assert field == "current_assets_total"  # the first figure the ratios need
+    assert ratios.caption[1].value == "0 of 18 figures accepted"
+
+    screen.button(key=f"accept_{proposed['value_id']}").click().run()
     assert not screen.exception
-    assert client.ratios(reviewed_document)[0]["decision"] == "refused"
-    assert "0 accepted, 1 refused, 12 to decide" in [c.value for c in screen.tabs[3].caption]
+    accepted = {
+        f["field"]: f["accepted"] for r in client.ratios(reviewed_document) for f in r["inputs"]
+    }
+    assert accepted["current_assets_total"] is True
+
+    # Total equity and liabilities is misread: the analyst takes the right cell instead.
+    period = [r for r in client.ratios(reviewed_document) if r["period_end"] == FIGURE_PERIOD]
+    misread = next(item for item in figures_of(period) if item[0] == "total_equity_and_liabilities")
+    screen.selectbox(key=f"figure_{FIGURE_PERIOD}").set_value(misread).run()
+    selection = {"rows": [], "columns": [], "cells": [[0, "2"]]}  # the cell "874 050 799"
+    screen.session_state[figure_page_key("total_equity_and_liabilities")] = {"selection": selection}
+    screen.run()
+    next(b for b in screen.tabs[3].button if b.label.startswith("Take this cell")).click().run()
+    assert not screen.exception
+    values = {v["field"]: v for v in client.values(reviewed_document)}
+    taken = values["total_equity_and_liabilities"]
+    assert (taken["raw_text"], taken["source"], taken["accepted"]) == (
+        "874 050 799",
+        "analyst",
+        True,
+    )

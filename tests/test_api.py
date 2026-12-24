@@ -82,15 +82,6 @@ def values_of(document_id: int) -> dict[str, dict]:
     }
 
 
-REVENUE = {
-    "field": "revenue",
-    "period_end": "2023-12-31",
-    "value": "293152000",
-    "page_number": 2,
-    "reason": "Revenue row not read",
-}
-
-
 def test_a_document_shows_its_status_and_missing_fields(reviewed_document):
     document = client.get(f"/documents/{reviewed_document}").json()
     assert document["status"] == "awaiting_review"
@@ -124,15 +115,42 @@ def test_values_show_why_they_are_flagged(reviewed_document):
     assert values["net_income"]["failed_checks"] == []
 
 
-def test_a_correction_is_kept_and_the_checks_run_again(reviewed_document):
-    wrong = values_of(reviewed_document)["total_equity_and_liabilities"]
-    response = client.patch(
-        f"/values/{wrong['id']}", json={"value": "874050799", "reason": "Misread digit"}
-    )
+def choose(document_id, row, column, field="total_equity_and_liabilities", **changes):
+    """Choose a cell of page 2's table as a figure of 2023."""
+    choice = {
+        "field": field,
+        "period_end": "2023-12-31",
+        "page_number": 2,
+        "table": 0,
+        "row": row,
+        "column": column,
+        **changes,
+    }
+    return client.put(f"/documents/{document_id}/figures", json=choice)
+
+
+def test_the_analyst_accepts_the_proposed_line(reviewed_document):
+    value_id = values_of(reviewed_document)["net_income"]["id"]
+    assert values_of(reviewed_document)["net_income"]["accepted"] is False
+    response = client.post(f"/values/{value_id}/accept")
     assert response.status_code == 200
-    corrected = response.json()
-    assert (corrected["value"], corrected["source"]) == ("874050799.000", "analyst")
-    assert (corrected["check_status"], corrected["failed_checks"]) == ("passed", [])
+    assert response.json()["accepted"] is True
+    assert client.post("/values/0/accept").status_code == 404
+
+
+def test_another_line_is_read_from_the_table_and_the_checks_run_again(reviewed_document):
+    wrong = values_of(reviewed_document)["total_equity_and_liabilities"]
+    response = choose(reviewed_document, row=0, column=1)  # the cell "874 050 799"
+    assert response.status_code == 200
+    chosen = response.json()
+    assert chosen["id"] == wrong["id"]  # the figure now comes from the chosen line
+    assert (chosen["value"], chosen["raw_text"], chosen["source"]) == (
+        "874050799.000",
+        "874 050 799",
+        "analyst",
+    )
+    assert chosen["accepted"] is True
+    assert chosen["box"] == [400.0, 100.0, 480.0, 110.0]  # where the cell is on the page
     assert values_of(reviewed_document)["total_assets"]["check_status"] == "passed"
     with SessionLocal() as session:
         correction = session.scalar(
@@ -141,125 +159,61 @@ def test_a_correction_is_kept_and_the_checks_run_again(reviewed_document):
     assert (correction.old_value, correction.new_value, correction.reason) == (
         Decimal("874050701"),
         Decimal("874050799"),
-        "Misread digit",
+        "line chosen by the analyst",
     )
 
 
-def test_a_correction_needs_a_reason(reviewed_document):
-    value_id = values_of(reviewed_document)["net_income"]["id"]
-    response = client.patch(f"/values/{value_id}", json={"value": "1", "reason": ""})
-    assert response.status_code == 422
-
-
-def test_a_missing_value_can_be_added_from_its_page(reviewed_document):
-    response = client.post(f"/documents/{reviewed_document}/values", json=REVENUE)
-    assert response.status_code == 201
-    added = response.json()
-    assert (added["source"], added["raw_text"], added["check_status"]) == (
-        "analyst",
-        "293152000",
-        "unchecked",  # no check tests revenue, and the analyst is its source
-    )
-    assert client.get(f"/documents/{reviewed_document}").json()["missing_fields"] == []
-    with SessionLocal() as session:
-        correction = session.scalar(
-            select(Correction).where(Correction.extracted_value_id == added["id"])
-        )
-    assert (correction.old_value, correction.reason) == (None, "Revenue row not read")
-
-
-def test_an_added_value_must_be_new_known_and_on_a_page(reviewed_document):
-    url = f"/documents/{reviewed_document}/values"
-    assert client.post(url, json={**REVENUE, "field": "net_income"}).status_code == 409
-    assert client.post(url, json={**REVENUE, "field": "turnover"}).status_code == 422
-    assert client.post(url, json={**REVENUE, "page_number": 9}).status_code == 422
-
-
-def test_validation_waits_for_the_required_fields(reviewed_document):
-    url = f"/documents/{reviewed_document}/validate"
-    refused = client.post(url)
-    assert refused.status_code == 422
-    assert "revenue" in refused.json()["detail"]
-
-    client.post(f"/documents/{reviewed_document}/values", json=REVENUE)
-    # The failed balance check does not block validation: the analyst has reviewed it.
-    response = client.post(url)
+def test_a_missing_figure_is_taken_from_a_line_of_the_table(reviewed_document):
+    # Revenue was not found: the analyst picks its line (here the row not read).
+    response = choose(reviewed_document, row=6, column=1, field="revenue")
     assert response.status_code == 200
-    assert response.json()["status"] == "validated"
+    assert response.json()["value"] == "2118195.000"
+    assert client.get(f"/documents/{reviewed_document}").json()["missing_fields"] == []
 
 
-def test_ratios_are_calculated_at_validation_from_the_real_figures(reviewed_document):
+def test_only_a_cell_holding_an_amount_can_be_chosen(reviewed_document):
+    assert choose(reviewed_document, row=0, column=0).status_code == 422  # a label
+    assert choose(reviewed_document, row=0, column=1, field="turnover").status_code == 422
+    assert choose(reviewed_document, row=0, column=1, table=3).status_code == 422
+    assert choose(reviewed_document, row=0, column=1, page_number=9).status_code == 422
+
+
+def test_a_refused_line_leaves_the_figure_without_value(reviewed_document):
+    value_id = values_of(reviewed_document)["total_equity_and_liabilities"]["id"]
+    assert client.delete(f"/values/{value_id}").status_code == 204
+    assert "total_equity_and_liabilities" not in values_of(reviewed_document)
+    missing = client.get(f"/documents/{reviewed_document}").json()["missing_fields"]
+    assert "total_equity_and_liabilities" in missing
+
+
+def test_ratios_are_calculated_from_the_current_real_figures(reviewed_document):
     url = f"/documents/{reviewed_document}/ratios"
-    assert client.get(url).json() == []  # none before validation
-    client.post(f"/documents/{reviewed_document}/values", json=REVENUE)
-    pro_forma = {**REVENUE, "field": "net_income", "column_type": "pro_forma", "value": "1"}
-    assert client.post(f"/documents/{reviewed_document}/values", json=pro_forma).is_success
-    client.post(f"/documents/{reviewed_document}/validate")
-
+    choose(reviewed_document, row=6, column=1, field="revenue")
+    client.post(f"/values/{values_of(reviewed_document)['net_income']['id']}/accept")
     ratios = client.get(url).json()
     # 13 ratios for each real period, the latest first; the pro forma column gives none.
     assert [r["period_end"] for r in ratios] == ["2023-12-31"] * 13 + ["2022-12-31"] * 13
     found = {r["ratio"]: r for r in ratios if r["period_end"] == "2023-12-31"}
-    assert Decimal(found["return_on_equity"]["value"]) == round(Decimal(12500000 / 512300000), 6)
-    assert found["return_on_equity"]["name"] == "Rentabilité des capitaux propres (ROE)"
-    assert found["return_on_equity"]["unit"] == "percent"
-    assert found["return_on_equity"]["formula"] == "net_income / total_equity"
-    assert found["return_on_equity"]["missing"] == []
-    assert len(found["return_on_equity"]["formula_version"]) == 8
+    roe = found["return_on_equity"]
+    assert Decimal(roe["value"]) == round(Decimal(12500000 / 512300000), 6)
+    assert roe["name"] == "Rentabilité des capitaux propres (ROE)"
+    assert (roe["unit"], roe["formula"]) == ("percent", "net_income / total_equity")
+    assert (roe["missing"], roe["warnings"]) == ([], [])
+    assert len(roe["formula_version"]) == 8
+    # Each figure with where it was read, and whether the analyst accepted it.
+    assert [
+        (f["field"], f["raw_text"], f["page_number"], f["accepted"]) for f in roe["inputs"]
+    ] == [("net_income", "12 500 000", 2, True), ("total_equity", "512 300 000", 2, False)]
+    assert roe["inputs"][1]["label"] == "Total des capitaux propres avant affectation"
+    assert roe["accepted"] is False  # one figure still to accept
     # Operating profit was not extracted: the ratios that need it say so.
     assert found["operating_margin"]["value"] is None
     assert found["operating_margin"]["missing"] == ["operating_profit"]
-    # Each figure with where it was read, to check it on the PDF.
-    assert found["return_on_equity"]["inputs"] == [
-        {
-            "field": "net_income",
-            "value": "12500000.000",
-            "raw_text": "12 500 000",
-            "page_number": 2,
-            "label": "Résultat net de l'exercice",
-        },
-        {
-            "field": "total_equity",
-            "value": "512300000.000",
-            "raw_text": "512 300 000",
-            "page_number": 2,
-            "label": "Total des capitaux propres avant affectation",
-        },
-    ]
-    assert found["return_on_equity"]["warnings"] == []
-    assert found["return_on_equity"]["decision"] is None
-
-
-def test_the_analyst_accepts_or_refuses_a_ratio_with_a_reason(reviewed_document):
-    client.post(f"/documents/{reviewed_document}/values", json=REVENUE)
-    ratios = client.get(f"/documents/{reviewed_document}/ratios").json()
-    assert ratios == []
-    client.post(f"/documents/{reviewed_document}/validate")
-    ratio_id = client.get(f"/documents/{reviewed_document}/ratios").json()[0]["id"]
-    url = f"/ratios/{ratio_id}/decision"
-
-    assert client.post(url, json={"decision": "refused"}).status_code == 422  # no reason
-    refused = client.post(url, json={"decision": "refused", "reason": "Interim figures"})
-    assert refused.json()["decision"] == "refused"
-    assert refused.json()["decision_reason"] == "Interim figures"
-    accepted = client.post(url, json={"decision": "accepted"}).json()  # changed later
-    assert (accepted["decision"], accepted["decision_reason"]) == ("accepted", None)
-    assert client.post("/ratios/0/decision", json={"decision": "accepted"}).status_code == 404
-
-
-def test_validated_values_cannot_change(reviewed_document):
-    client.post(f"/documents/{reviewed_document}/values", json=REVENUE)
-    client.post(f"/documents/{reviewed_document}/validate")
-    value_id = values_of(reviewed_document)["net_income"]["id"]
-    response = client.patch(f"/values/{value_id}", json={"value": "1", "reason": "late"})
-    assert response.status_code == 409
-    assert client.post(f"/documents/{reviewed_document}/validate").status_code == 409
 
 
 def test_a_document_still_processing_cannot_be_reviewed():
     document_id = upload(make_pdf()).json()["document_id"]
-    assert client.post(f"/documents/{document_id}/validate").status_code == 409
-    assert client.post(f"/documents/{document_id}/values", json=REVENUE).status_code == 409
+    assert choose(document_id, row=0, column=1).status_code == 409
 
 
 def test_documents_are_listed_most_recent_first(reviewed_document):
@@ -360,8 +314,7 @@ def test_each_page_is_listed_and_shown_as_docling_read_it(reviewed_document):
 
 
 def test_a_deleted_document_goes_with_everything_read_from_it(reviewed_document):
-    value_id = values_of(reviewed_document)["net_income"]["id"]
-    client.patch(f"/values/{value_id}", json={"value": "1", "reason": "test"})
+    value_id = choose(reviewed_document, row=0, column=1).json()["id"]  # a correction
 
     assert client.delete(f"/documents/{reviewed_document}").status_code == 204
     assert client.get(f"/documents/{reviewed_document}").status_code == 404

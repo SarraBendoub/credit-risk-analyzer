@@ -1,5 +1,7 @@
 """The REST API: the single entry point of the application."""
 
+from datetime import date
+from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 from typing import Annotated
@@ -10,13 +12,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from credit_risk.api.schemas import (
+    CellChoiceIn,
     CellOut,
-    CorrectionIn,
-    DecisionIn,
     DocumentOut,
     DocumentSummary,
     FailedCheck,
-    NewValueIn,
     PageContent,
     PageSummary,
     Progress,
@@ -34,14 +34,15 @@ from credit_risk.db.models import (
     ExtractedValue,
     Job,
     Page,
-    Ratio,
     StepRun,
 )
 from credit_risk.db.session import get_session
 from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBLE
-from credit_risk.pipeline.ratios import needed_fields
+from credit_risk.pipeline.metadata import REAL
+from credit_risk.pipeline.numbers import AmountError, parse_amount
+from credit_risk.pipeline.ratios import calculate_ratios, needed_fields
 from credit_risk.pipeline.statements import NOTES, OTHER
-from credit_risk.pipeline.steps import STEPS, run_checks, save_ratios, statement_type_of
+from credit_risk.pipeline.steps import STEPS, run_checks, statement_type_of
 from credit_risk.statement_types import StatementType
 from credit_risk.storage import compute_hash, save_file
 
@@ -49,7 +50,6 @@ app = FastAPI(title="Credit Risk Analyzer")
 
 AWAITING_REVIEW = "awaiting_review"
 DIGITAL, SCANNED, MIXED = "digital", "scanned", "mixed"
-VALIDATED = "validated"
 CHECK_DESCRIPTIONS = {
     NUMBER_IN_SOURCE: "The number is not found in the text of its page",
     UNIT_PLAUSIBLE: "Total assets in dinars is outside the plausible range: check the unit",
@@ -94,8 +94,8 @@ def get_document(session: Session, document_id: int) -> Document:
 
 
 def require_review(document: Document) -> None:
-    """Values can change only while the analyst reviews them: before, the pipeline may
-    still replace them; after validation, ratios are calculated from them."""
+    """Figures change only once the pipeline is done with the document: before, it may
+    still replace them."""
     if document.status != AWAITING_REVIEW:
         raise HTTPException(409, f"The document is {document.status}, not awaiting review.")
 
@@ -209,6 +209,7 @@ def value_out(
         source=value.source,
         check_status=value.check_status,
         failed_checks=failed,
+        accepted=value.accepted,
     )
 
 
@@ -455,171 +456,154 @@ def read_values(document_id: int, session: SessionDependency) -> list[ValueOut]:
     return values_out(session, document, list(values))
 
 
-@app.patch("/values/{value_id}")
-def correct_value(value_id: int, correction: CorrectionIn, session: SessionDependency) -> ValueOut:
-    """Correct a value. The old value, the new one and the reason are kept, and the checks
-    run again, so the analyst sees at once whether the statement now adds up."""
+def review_value(session: Session, value_id: int) -> tuple[ExtractedValue, Document]:
     value = session.get(ExtractedValue, value_id)
     if value is None:
         raise HTTPException(404, f"Value {value_id} not found.")
     document = get_document(session, value.document_id)
     require_review(document)
-    session.add(
-        Correction(
-            extracted_value_id=value.id,
-            old_value=value.value,
-            new_value=correction.value,
-            reason=correction.reason,
-        )
-    )
-    value.value = correction.value
-    value.source = ANALYST
-    run_checks(session, document)
+    return value, document
+
+
+@app.post("/values/{value_id}/accept")
+def accept_value(value_id: int, session: SessionDependency) -> ValueOut:
+    """The analyst accepts the line the pipeline proposed for this figure."""
+    value, document = review_value(session, value_id)
+    value.accepted = True
     session.commit()
     return values_out(session, document, [value])[0]
 
 
-@app.post("/documents/{document_id}/values", status_code=201)
-def add_value(document_id: int, new: NewValueIn, session: SessionDependency) -> ValueOut:
-    """Add a value the pipeline did not find, read by the analyst on the given page."""
+@app.delete("/values/{value_id}", status_code=204)
+def refuse_value(value_id: int, session: SessionDependency) -> None:
+    """The analyst refuses the proposed line and no other line fits: the figure is left
+    without a value, and the ratios that need it are not calculated."""
+    value, document = review_value(session, value_id)
+    session.delete(value)
+    session.flush()
+    run_checks(session, document)
+    session.commit()
+
+
+@app.put("/documents/{document_id}/figures")
+def choose_cell(document_id: int, choice: CellChoiceIn, session: SessionDependency) -> ValueOut:
+    """The analyst chooses the table cell that gives a figure for a period. Its amount is
+    read from the table by the number parser, never typed; the line it replaces is kept
+    as a correction, and the checks run again."""
     document = get_document(session, document_id)
     require_review(document)
-    if new.field not in statement_type_of(session, document).fields:
-        raise HTTPException(422, f"Unknown field {new.field!r}.")
+    if choice.field not in statement_type_of(session, document).fields:
+        raise HTTPException(422, f"Unknown field {choice.field!r}.")
     page = session.scalar(
-        select(Page).where(Page.document_id == document.id, Page.number == new.page_number)
+        select(Page).where(Page.document_id == document.id, Page.number == choice.page_number)
     )
-    if page is None:
-        raise HTTPException(422, f"The document has no page {new.page_number}.")
-    existing = session.scalar(
+    tables = (page.raw_tables or []) if page else []
+    if choice.table >= len(tables):
+        raise HTTPException(422, f"Page {choice.page_number} has no table {choice.table}.")
+    cell = next(
+        (
+            cell
+            for cell in tables[choice.table]["cells"]
+            if (cell["row"], cell["column"]) == (choice.row, choice.column)
+        ),
+        None,
+    )
+    try:
+        amount = parse_amount(cell["text"]) if cell else None
+    except AmountError:
+        amount = None
+    if amount is None:
+        raise HTTPException(422, "This cell holds no amount.")
+    value = session.scalar(
         select(ExtractedValue).where(
             ExtractedValue.document_id == document.id,
-            ExtractedValue.field == new.field,
-            ExtractedValue.period_end == new.period_end,
-            ExtractedValue.column_type == new.column_type,
+            ExtractedValue.field == choice.field,
+            ExtractedValue.period_end == choice.period_end,
+            ExtractedValue.column_type == REAL,
         )
     )
-    if existing is not None:
-        raise HTTPException(409, f"This value exists as value {existing.id}: correct it.")
-    value = ExtractedValue(
-        document_id=document.id,
-        field=new.field,
-        period_end=new.period_end,
-        column_type=new.column_type,
-        value=new.value,
-        raw_text=str(new.value),
-        page_number=new.page_number,
-        source=ANALYST,
-    )
-    session.add(value)
+    old = value.value if value else None
+    if value is None:
+        value = ExtractedValue(
+            document_id=document.id,
+            field=choice.field,
+            period_end=choice.period_end,
+            column_type=REAL,
+        )
+        session.add(value)
+    value.value = amount
+    value.raw_text = cell["text"]
+    value.page_number = choice.page_number
+    value.position = {"box": cell.get("position")} if cell.get("position") else None
+    value.source = ANALYST
+    value.accepted = True
     session.flush()
     session.add(
         Correction(
-            extracted_value_id=value.id, old_value=None, new_value=new.value, reason=new.reason
+            extracted_value_id=value.id,
+            old_value=old,
+            new_value=amount,
+            reason="line chosen by the analyst",
         )
     )
     run_checks(session, document)
     session.commit()
     return values_out(session, document, [value])[0]
-
-
-@app.post("/documents/{document_id}/validate")
-def validate_document(document_id: int, session: SessionDependency) -> DocumentOut:
-    """Validate the reviewed values and calculate the ratios from them: from now on they
-    are used for ratios and the report. Failed checks do not block validation; missing
-    required fields do."""
-    document = get_document(session, document_id)
-    require_review(document)
-    if document.period_end is None:
-        raise HTTPException(422, "The period end of the document is not known.")
-    missing = missing_fields(session, document)
-    if missing:
-        raise HTTPException(422, f"Required fields are missing: {', '.join(missing)}.")
-    document.status = VALIDATED
-    save_ratios(session, document)
-    session.commit()
-    return document_out(session, document)
-
-
-def ratios_out(session: Session, document: Document, saved: list[Ratio]) -> list[RatioOut]:
-    """The ratios with what the statement type says of them and the validated figures they
-    use, each with its source; in the order of the statement type, the latest period first."""
-    statement_type = statement_type_of(session, document)
-    described = {ratio.id: (order, ratio) for order, ratio in enumerate(statement_type.ratios)}
-    figures: dict[tuple, ExtractedValue] = {
-        (value.period_end, value.field): value
-        for value in session.scalars(
-            select(ExtractedValue).where(
-                ExtractedValue.document_id == document.id, ExtractedValue.column_type == "real"
-            )
-        )
-    }
-    shown = sorted(
-        (ratio for ratio in saved if ratio.name in described),
-        key=lambda ratio: (-ratio.period_end.toordinal(), described[ratio.name][0]),
-    )
-    result = []
-    for ratio in shown:
-        about = described[ratio.name][1]
-        fields = sorted(needed_fields(statement_type, about.formula))
-        if (ratio.period_end, "net_income") not in figures and "net_income" in fields:
-            fields += ["profit_after_tax", "extraordinary_items"]  # the fallback used
-        inputs = [
-            RatioInput(
-                field=field,
-                value=value.value,
-                raw_text=value.raw_text,
-                page_number=value.page_number,
-                label=statement_type.fields[field].label
-                if field in statement_type.fields
-                else field,
-            )
-            for field in fields
-            if (value := figures.get((ratio.period_end, field)))
-        ]
-        result.append(
-            RatioOut(
-                id=ratio.id,
-                ratio=ratio.name,
-                name=about.name,
-                family=about.family,
-                unit=about.unit,
-                meaning=about.meaning,
-                formula=about.formula,
-                period_end=ratio.period_end,
-                value=ratio.value,
-                missing=ratio.missing,
-                inputs=inputs,
-                warnings=ratio.warnings,
-                decision=ratio.decision,
-                decision_reason=ratio.decision_reason,
-                formula_version=ratio.formula_version,
-            )
-        )
-    return result
 
 
 @app.get("/documents/{document_id}/ratios")
 def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
-    """The ratios of each period, with their figures and sources; none before validation."""
+    """The ratios of each real period, calculated now from the current figures, each
+    figure with its source and whether the analyst accepted it; the latest period first,
+    in the order of the statement type."""
     document = get_document(session, document_id)
-    saved = session.scalars(select(Ratio).where(Ratio.document_id == document.id)).all()
-    return ratios_out(session, document, list(saved))
-
-
-@app.post("/ratios/{ratio_id}/decision")
-def decide_ratio(ratio_id: int, decision: DecisionIn, session: SessionDependency) -> RatioOut:
-    """The analyst accepts a ratio for the report or refuses it, with a reason; a decision
-    can be changed."""
-    ratio = session.get(Ratio, ratio_id)
-    if ratio is None:
-        raise HTTPException(404, f"Ratio {ratio_id} not found.")
-    document = get_document(session, ratio.document_id)
-    if document.status != VALIDATED:
-        raise HTTPException(409, f"The document is {document.status}, not validated.")
-    reason = (decision.reason or "").strip() or None
-    if decision.decision == "refused" and reason is None:
-        raise HTTPException(422, "Give the reason the ratio is refused.")
-    ratio.decision, ratio.decision_reason = decision.decision, reason
-    session.commit()
-    return ratios_out(session, document, [ratio])[0]
+    statement_type = statement_type_of(session, document)
+    figures: dict[date, dict[str, ExtractedValue]] = {}
+    for value in session.scalars(
+        select(ExtractedValue).where(
+            ExtractedValue.document_id == document.id, ExtractedValue.column_type == REAL
+        )
+    ):
+        figures.setdefault(value.period_end, {})[value.field] = value
+    described = {ratio.id: ratio for ratio in statement_type.ratios}
+    result = []
+    for period_end in sorted(figures, reverse=True):
+        found = figures[period_end]
+        values = {field: value.value for field, value in found.items()}
+        for calculated in calculate_ratios(statement_type, values, document.unit):
+            about = described[calculated.id]
+            fields = sorted(needed_fields(statement_type, about.formula))
+            if "net_income" in fields and "net_income" not in found:
+                fields += ["profit_after_tax", "extraordinary_items"]  # the fallback used
+            inputs = [
+                RatioInput(
+                    value_id=value.id,
+                    field=field,
+                    label=statement_type.fields[field].label,
+                    value=value.value,
+                    raw_text=value.raw_text,
+                    page_number=value.page_number,
+                    accepted=value.accepted,
+                )
+                for field in fields
+                if (value := found.get(field))
+            ]
+            result.append(
+                RatioOut(
+                    ratio=calculated.id,
+                    name=about.name,
+                    family=about.family,
+                    unit=about.unit,
+                    meaning=about.meaning,
+                    formula=about.formula,
+                    period_end=period_end,
+                    value=None if calculated.value is None else round(Decimal(calculated.value), 6),
+                    needs=fields,
+                    missing=list(calculated.missing),
+                    warnings=list(calculated.warnings),
+                    inputs=inputs,
+                    accepted=bool(inputs) and all(figure.accepted for figure in inputs),
+                    formula_version=calculated.formula_version,
+                )
+            )
+    return result
