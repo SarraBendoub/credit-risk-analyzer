@@ -308,3 +308,118 @@ def test_two_signs_for_one_amount_are_not_guessed():
     mapping = map_statements([(3, LIABILITIES, [rows], TWO_YEARS)], NON_FINANCIAL)
     assert "share_capital" not in values_of(mapping)
     assert values_of(mapping)["total_equity"] == Decimal("-2000")
+
+
+# Gross, deductions, net: the fields hold net amounts (Tunisian balance sheets print assets
+# gross, then "Moins : amortissements / provisions", then net).
+
+
+def assets(*rows: list[str]):
+    header = ["Actifs", "Notes", "31/12/2024", "31/12/2023"]
+    return map_statements([(2, ASSETS, [table(header, *rows)], TWO_YEARS)], NON_FINANCIAL)
+
+
+def test_the_net_row_without_label_gives_the_value():
+    # SFBT: two deductions, then the net amounts alone on their row.
+    mapping = assets(
+        ["Immobilisations corporelles", "3", "623 576 361", "596 820 530"],
+        ["Moins : Amortissements", "4", "-369 319 899", "-345 360 921"],
+        ["Moins : Provisions", "5", "-1 352 711", "-782 787"],
+        ["", "", "252 903 751", "250 676 822"],
+    )
+    assert values_of(mapping) == {"tangible_assets": Decimal("252903751")}
+    assert values_of(mapping, DEC_2023) == {"tangible_assets": Decimal("250676822")}
+    [value, _] = mapping.values
+    assert value.label == "Immobilisations corporelles"  # the net row has none of its own
+    assert mapping.unmatched == []  # the gross and deduction rows are details of the net
+
+
+def test_the_net_row_with_an_unknown_wording_gives_the_value():
+    mapping = assets(  # Alkimia
+        ["Immobilisations incorporelles", "A1", "1 805 009", "1 805 009"],
+        ["Moins : Amortissements des immobilisations incorporelles", "A2", "-1 802 437", "-1"],
+        ["Immobilisations incorporelles nettes", "", "2 572", "4 316"],
+    )
+    assert values_of(mapping) == {"intangible_assets": Decimal("2572")}
+    assert mapping.values[0].label == "Immobilisations incorporelles nettes"
+    assert mapping.unmatched == []
+
+
+def test_the_net_row_with_a_wording_of_the_same_field_is_not_a_duplicate():
+    mapping = assets(  # TGH: "Valeurs d'exploitation nettes" is a wording of inventories
+        ["Stocks", "II-5", "39 147 499", "40 774 895"],
+        ["Provision sur stocks", "II-5-1", "-945 918", "-845 918"],
+        ["Valeurs d'exploitation nettes", "", "38 201 581", "39 928 977"],
+    )
+    assert values_of(mapping) == {"inventories": Decimal("38201581")}
+    assert mapping.unmatched == []
+
+
+def test_an_unknown_gross_row_takes_the_field_of_its_net_row():
+    mapping = assets(  # Alkimia: "AV" stuck to the gross label
+        ["Clients et comptes rattachés AV", "A9", "26 209 247", "22 302 198"],
+        ["Moins : Provisions pour dépréciation des comptes clients", "A10", "-9 193 708", "-1"],
+        ["Clients et comptes rattachés nets", "", "17 015 539", "13 098 505"],
+    )
+    assert values_of(mapping) == {"trade_receivables": Decimal("17015539")}
+    assert mapping.unmatched == []
+
+
+def test_the_extra_rows_of_a_group_are_part_of_its_net_amount():
+    mapping = assets(  # TGH: the net covers both gross rows
+        ["Immobilisations financières", "II-3", "14 974 736", "11 238 693"],
+        ["Titres mis en équivalence", "II-3-3", "1 342 806", "1 348 703"],
+        ["Provisions sur immobilisations financières", "II-3-4", "-173 823", "-203 823"],
+        ["Immobilisations financières nettes", "", "16 143 718", "12 383 573"],
+    )
+    assert values_of(mapping) == {"financial_assets": Decimal("16143718")}
+    assert mapping.unmatched == []
+
+
+def test_each_group_has_its_own_net_row():
+    mapping = assets(
+        ["Immobilisations incorporelles", "1", "5 577 515", "5 239 053"],
+        ["Moins : Amortissements", "2", "-5 077 943", "-4 976 481"],
+        ["", "", "499 572", "262 572"],
+        ["Immobilisations corporelles", "3", "623 576 361", "596 820 530"],
+        ["Moins : Amortissements", "4", "-369 319 899", "-345 360 921"],
+        ["", "", "254 256 462", "251 459 609"],
+        ["Total des actifs immobilisés", "", "254 756 034", "251 722 181"],
+    )
+    assert values_of(mapping) == {
+        "intangible_assets": Decimal("499572"),
+        "tangible_assets": Decimal("254256462"),
+        "fixed_assets_total": Decimal("254756034"),
+    }
+
+
+def test_without_a_net_row_the_gross_amount_stays_and_the_deduction_is_listed():
+    # Office Plast prints no net row: the gross amount is kept, and the subtotal check
+    # flags it for the analyst. No amount is calculated: every value is printed.
+    mapping = assets(
+        ["Immobilisations incorporelles", "AC01", "710 983", "676 278"],
+        ["Moins : Amortissements", "AC02", "-460 477", "-329 145"],
+        ["Immobilisations corporelles", "AC03", "30 531 335", "29 106 574"],
+        ["Moins : Amortissements,", "AC04", "-13 725 146", "-12 319 179"],
+    )
+    assert values_of(mapping) == {
+        "intangible_assets": Decimal("710983"),
+        "tangible_assets": Decimal("30531335"),
+    }
+    assert [(row.label, row.reason) for row in mapping.unmatched] == [
+        ("Moins : Amortissements", UNKNOWN_LABEL),
+        ("Moins : Amortissements,", UNKNOWN_LABEL),  # the last one, at the end of the table
+    ]
+
+
+def test_deductions_only_apply_to_the_statements_that_declare_them():
+    # In the cash flow statement, "Amortissements et provisions" is a line of its own.
+    cash_flow = table(
+        ["", "Notes", "31/12/2024", "31/12/2023"],
+        ["Flux de trésorerie provenant de l'exploitation", "", "1 000", "900"],
+        ["Amortissements et provisions", "", "200", "150"],
+        ["", "", "1 200", "1 050"],
+    )
+    mapping = map_statements([(5, "cash_flow_statement", [cash_flow], TWO_YEARS)], NON_FINANCIAL)
+    assert values_of(mapping) == {"operating_cash_flow": Decimal("1000")}
+    assert [row.reason for row in mapping.unmatched] == [UNKNOWN_LABEL, NO_LABEL]
