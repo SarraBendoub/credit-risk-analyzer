@@ -19,6 +19,7 @@ from credit_risk.api.schemas import (
     PageContent,
     PageSummary,
     Progress,
+    RatioOut,
     StatementPage,
     ValueOut,
 )
@@ -31,12 +32,13 @@ from credit_risk.db.models import (
     ExtractedValue,
     Job,
     Page,
+    Ratio,
     StepRun,
 )
 from credit_risk.db.session import get_session
 from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBLE
 from credit_risk.pipeline.statements import NOTES, OTHER
-from credit_risk.pipeline.steps import STEPS, run_checks, statement_type_of
+from credit_risk.pipeline.steps import STEPS, run_checks, save_ratios, statement_type_of
 from credit_risk.statement_types import StatementType
 from credit_risk.storage import compute_hash, save_file
 
@@ -520,9 +522,9 @@ def add_value(document_id: int, new: NewValueIn, session: SessionDependency) -> 
 
 @app.post("/documents/{document_id}/validate")
 def validate_document(document_id: int, session: SessionDependency) -> DocumentOut:
-    """Validate the reviewed values: from now on they can be used for ratios and the report.
-    Failed checks do not block validation (the analyst has reviewed them); missing required
-    fields do."""
+    """Validate the reviewed values and calculate the ratios from them: from now on they
+    are used for ratios and the report. Failed checks do not block validation; missing
+    required fields do."""
     document = get_document(session, document_id)
     require_review(document)
     if document.period_end is None:
@@ -531,5 +533,37 @@ def validate_document(document_id: int, session: SessionDependency) -> DocumentO
     if missing:
         raise HTTPException(422, f"Required fields are missing: {', '.join(missing)}.")
     document.status = VALIDATED
+    save_ratios(session, document)
     session.commit()
     return document_out(session, document)
+
+
+@app.get("/documents/{document_id}/ratios")
+def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
+    """The ratios of each period, in the order of the statement type, the latest period
+    first; none before validation."""
+    document = get_document(session, document_id)
+    described = {
+        ratio.id: (order, ratio)
+        for order, ratio in enumerate(statement_type_of(session, document).ratios)
+    }
+    saved = session.scalars(select(Ratio).where(Ratio.document_id == document.id)).all()
+    shown = sorted(
+        (ratio for ratio in saved if ratio.name in described),
+        key=lambda ratio: (-ratio.period_end.toordinal(), described[ratio.name][0]),
+    )
+    return [
+        RatioOut(
+            id=ratio.name,
+            name=described[ratio.name][1].name,
+            family=described[ratio.name][1].family,
+            unit=described[ratio.name][1].unit,
+            meaning=described[ratio.name][1].meaning,
+            formula=described[ratio.name][1].formula,
+            period_end=ratio.period_end,
+            value=ratio.value,
+            missing=ratio.missing,
+            formula_version=ratio.formula_version,
+        )
+        for ratio in shown
+    ]

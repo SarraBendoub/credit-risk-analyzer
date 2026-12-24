@@ -123,6 +123,9 @@ class Ratio(Base):
     name: Mapped[str] = mapped_column(String(50))
     period_end: Mapped[date]
     value: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
+    # The fields it needs that have no value; empty when it has one, or when its divisor
+    # is zero.
+    missing: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     formula_version: Mapped[str] = mapped_column(String(20))
 
 

@@ -1,0 +1,97 @@
+"""Ratios from the validated values of one period, calculated by code with the formulas of
+the statement type (decision 003: the LLM never gives a number used in a calculation).
+
+Values are stored as printed, in the document's unit; they are converted to dinars here,
+by one function, so that an amount ratio (working capital) is in dinars whatever the unit.
+A ratio whose values are missing, or whose divisor is zero, has no value and says why.
+"""
+
+import hashlib
+from dataclasses import dataclass
+from decimal import Decimal
+
+from credit_risk.pipeline.metadata import UNIT_FACTORS
+from credit_risk.statement_types import StatementType, evaluate, formula_names
+
+DIVISION_BY_ZERO = "division by zero"
+UNIT_UNKNOWN = "unit of the document unknown"
+
+
+@dataclass(frozen=True)
+class RatioResult:
+    id: str
+    value: float | None
+    missing: tuple[str, ...]  # the fields it needs that have no value
+    reason: str | None  # why there is no value: None when it has one
+    formula_version: str
+
+
+def to_dinars(value: Decimal, unit: str) -> Decimal:
+    """An amount as printed, in the document's unit, converted to dinars."""
+    return value * UNIT_FACTORS[unit]
+
+
+def with_net_income(values: dict[str, Decimal]) -> dict[str, Decimal]:
+    """Some income statements print no net income line (interim statements): it is then
+    profit after tax plus extraordinary items, as the check net_income_adds_up states."""
+    if "net_income" in values or "profit_after_tax" not in values:
+        return values
+    extraordinary = values.get("extraordinary_items", Decimal(0))
+    return {**values, "net_income": values["profit_after_tax"] + extraordinary}
+
+
+def needed_fields(statement_type: StatementType, formula: str) -> set[str]:
+    """The fields a formula needs, with the fields of the derived values it uses."""
+    derived = {item.id: item.formula for item in statement_type.derived}
+    needed, to_open = set(), list(formula_names(formula))
+    while to_open:
+        name = to_open.pop()
+        if name in derived:
+            to_open.extend(formula_names(derived[name]))
+        else:
+            needed.add(name)
+    return needed
+
+
+def formula_version(statement_type: StatementType, formula: str) -> str:
+    """A short fingerprint of the formula and of the derived values it uses: it changes
+    when one of them changes, so a stored ratio says which formula gave it."""
+    derived = {item.id: item.formula for item in statement_type.derived}
+    used = sorted(name for name in derived if name in formula_names(formula))
+    text = " | ".join([formula, *(f"{name} = {derived[name]}" for name in used)])
+    return hashlib.sha256(text.encode()).hexdigest()[:8]
+
+
+def calculate_ratios(
+    statement_type: StatementType, values: dict[str, Decimal], unit: str | None
+) -> list[RatioResult]:
+    """Every ratio of the statement type for one period, from its values as printed. When
+    the unit is unknown, the ratios without a unit are still right; an amount is not."""
+    in_dinars = {
+        field: value if unit is None else to_dinars(value, unit)
+        for field, value in with_net_income(values).items()
+    }
+    known = statement_type.values_for_formulas(
+        {field: float(value) for field, value in in_dinars.items()}
+    )
+    results = []
+    for ratio in statement_type.ratios:
+        missing = tuple(
+            sorted(
+                name
+                for name in needed_fields(statement_type, ratio.formula)
+                if known.get(name) is None
+            )
+        )
+        value = evaluate(ratio.formula, known)
+        reason = None
+        if unit is None and ratio.unit == "amount":
+            value, reason = None, UNIT_UNKNOWN
+        elif value is None:
+            reason = f"missing: {', '.join(missing)}" if missing else DIVISION_BY_ZERO
+        results.append(
+            RatioResult(
+                ratio.id, value, missing, reason, formula_version(statement_type, ratio.formula)
+            )
+        )
+    return results
