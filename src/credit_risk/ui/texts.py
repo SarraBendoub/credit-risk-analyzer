@@ -29,7 +29,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "period_not_found": "period not found",
         "delete_title": "Delete this document",
         "delete_explained": (
-            "Removes the document and everything read from it: pages, values, checks and "
+            "Removes the document and everything read from it: pages, values and "
             "corrections. The PDF on your computer is not touched."
         ),
         "delete": "Delete it",
@@ -50,7 +50,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "step": "Step {number} of {count}: {label}",
         "processing_failed": "Processing failed. The error is recorded in the job's steps.",
         "values": "Values",
-        "flagged": "Flagged by the checks",
         "missing": "Required fields missing",
         # Tabs
         "tab.document": "Document",
@@ -102,8 +101,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "statement_page": "Statement page",
         "statement_option": "Page {number} · {name}",
         "legend": (
-            "Red: to verify, flagged by a check · Orange: amount the pipeline did not read · "
-            "Other amounts: read, no problem found"
+            "Orange: amount the pipeline did not read · Other amounts: read as printed. "
+            "Compare them with the PDF page."
         ),
         "no_table": "No table was found on this page.",
         "click_amount": "Click an amount in the table: it is framed in blue on the page.",
@@ -112,12 +111,8 @@ TEXTS: dict[str, dict[str, str]] = {
             "If a required field needs it, add it below with page {page}."
         ),
         "not_an_amount": '"{text}" is not an amount read by the pipeline.',
-        "value_details": (
-            "**{label}** · {period}{column} · read as **{raw}** · source: {source} · "
-            "checks: {checks}"
-        ),
+        "value_details": ("**{label}** · {period}{column} · read as **{raw}** · source: {source}"),
         "other_column": ", {type} column",
-        "compared": "({left} vs {right})",
         "correct_amount": "Correct amount, as printed",
         "reason": "Reason",
         "save_correction": "Save the correction",
@@ -136,7 +131,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "page_to_show": "Page to show",
         "validation": "Validation",
         "validation_explained": (
-            "Validate once the flagged values are reviewed. Validated values are used for the "
+            "Validate once the values are compared with the PDF. Validated values are used for the "
             "ratios and the report, and can no longer change."
         ),
         "validate": "Validate the document",
@@ -184,7 +179,6 @@ TEXTS: dict[str, dict[str, str]] = {
             "Le traitement a échoué. L'erreur est enregistrée dans les étapes du traitement."
         ),
         "values": "Valeurs",
-        "flagged": "Signalées par les contrôles",
         "missing": "Champs obligatoires manquants",
         # Tabs
         "tab.document": "Document",
@@ -238,8 +232,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "statement_page": "Page d'état financier",
         "statement_option": "Page {number} · {name}",
         "legend": (
-            "Rouge : à vérifier, signalé par un contrôle · Orange : montant non utilisé par le "
-            "pipeline · Autres montants : lus, aucun problème trouvé"
+            "Orange : montant non utilisé par le pipeline · Autres montants : lus tels "
+            "qu'imprimés. Comparez-les avec la page du PDF."
         ),
         "no_table": "Aucun tableau n'a été trouvé sur cette page.",
         "click_amount": "Cliquez sur un montant du tableau : il est encadré en bleu sur la page.",
@@ -249,11 +243,9 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "not_an_amount": "« {text} » n'est pas un montant lu par le pipeline.",
         "value_details": (
-            "**{label}** · {period}{column} · lu comme **{raw}** · source : {source} · "
-            "contrôles : {checks}"
+            "**{label}** · {period}{column} · lu comme **{raw}** · source : {source}"
         ),
         "other_column": ", colonne {type}",
-        "compared": "({left} contre {right})",
         "correct_amount": "Montant correct, tel qu'imprimé",
         "reason": "Raison",
         "save_correction": "Enregistrer la correction",
@@ -275,7 +267,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "page_to_show": "Page à afficher",
         "validation": "Validation",
         "validation_explained": (
-            "Validez une fois les valeurs signalées vérifiées. Les valeurs validées servent aux "
+            "Validez une fois les valeurs comparées avec le PDF. Les valeurs validées servent aux "
             "ratios et au rapport, et ne peuvent plus changer."
         ),
         "validate": "Valider le document",
@@ -309,14 +301,9 @@ WORDS: dict[str, dict[str, str]] = {
         "reason.amount not readable": "amount not readable",
         "reason.field already found with another value": "field already found with another value",
         "reason.amount columns not found": "amount columns not found",
-        # What the checks found about a value
-        "check_status.failed": "to verify, flagged by a check",
-        "check_status.passed": "no problem found by the checks",
-        "check_status.unchecked": "no check could test it",
-        "check_status.pending": "not checked yet",
         # Where a value comes from
         "source.rule": "dictionary",
-        "source.llm": "LLM, confirmed by a check",
+        "source.llm": "LLM",
         "source.analyst": "analyst",
         # Document status
         "status.queued": "queued",
@@ -349,40 +336,6 @@ WORDS: dict[str, dict[str, str]] = {
         "warning.unit_unclear": "pages disagree on the unit",
         "warning.columns_not_found": "columns of amounts not found",
         "warning.column_dates_repeated": "a column date is repeated",
-        # Checks
-        "check.number_in_source_text": "The amount is printed on its page",
-        "check.unit_plausible": "Total assets are plausible in this unit",
-        "check.balance_sheet_balances": "Total assets equal total equity and liabilities",
-        "check.assets_add_up": "Total assets equal non-current plus current assets",
-        "check.fixed_assets_add_up": (
-            "Total fixed assets equal net intangible, tangible and financial assets"
-        ),
-        "check.current_assets_add_up": (
-            "Total current assets equal the sum of the net current asset lines"
-        ),
-        "check.liabilities_add_up": (
-            "Total liabilities equal non-current plus current liabilities"
-        ),
-        "check.equity_and_liabilities_add_up": (
-            "Total equity and liabilities equal equity, minority interests and liabilities"
-        ),
-        "check.equity_includes_net_income": (
-            "Equity equals equity before net income plus the net income of the year"
-        ),
-        "check.operating_profit_adds_up": (
-            "Operating profit equals operating income minus operating expenses"
-        ),
-        "check.profit_after_tax_adds_up": (
-            "Profit after tax equals profit before tax minus the tax and contributions"
-        ),
-        "check.net_income_adds_up": "Net income equals profit after tax plus extraordinary items",
-        "check.net_income_matches_balance_sheet": (
-            "Net income in the income statement equals the one in the balance sheet"
-        ),
-        "check.cash_change_adds_up": "Change in cash equals the sum of the three cash flows",
-        "check.cash_change_matches_balances": (
-            "Change in cash equals cash at the end minus cash at the beginning"
-        ),
         # Required fields
         "field.total_assets": "Total assets",
         "field.total_equity_and_liabilities": "Total equity and liabilities",
@@ -415,12 +368,8 @@ WORDS: dict[str, dict[str, str]] = {
             "champ déjà trouvé avec une autre valeur"
         ),
         "reason.amount columns not found": "colonnes de montants non trouvées",
-        "check_status.failed": "à vérifier, signalé par un contrôle",
-        "check_status.passed": "aucun problème trouvé par les contrôles",
-        "check_status.unchecked": "aucun contrôle n'a pu le tester",
-        "check_status.pending": "pas encore contrôlé",
         "source.rule": "dictionnaire",
-        "source.llm": "LLM, confirmé par un contrôle",
+        "source.llm": "LLM",
         "source.analyst": "analyste",
         "status.queued": "en attente",
         "status.processing": "en cours de traitement",
@@ -448,41 +397,6 @@ WORDS: dict[str, dict[str, str]] = {
         "warning.unit_unclear": "les pages ne donnent pas la même unité",
         "warning.columns_not_found": "colonnes de montants non trouvées",
         "warning.column_dates_repeated": "une date de colonne est répétée",
-        "check.number_in_source_text": "Le montant est imprimé sur sa page",
-        "check.unit_plausible": "Le total des actifs est plausible dans cette unité",
-        "check.balance_sheet_balances": (
-            "Total des actifs = total des capitaux propres et passifs"
-        ),
-        "check.assets_add_up": "Total des actifs = actifs non courants + actifs courants",
-        "check.fixed_assets_add_up": (
-            "Total des immobilisations = incorporelles + corporelles + financières (nettes)"
-        ),
-        "check.current_assets_add_up": (
-            "Total des actifs courants = somme des lignes nettes des actifs courants"
-        ),
-        "check.liabilities_add_up": "Total des passifs = passifs non courants + passifs courants",
-        "check.equity_and_liabilities_add_up": (
-            "Total capitaux propres et passifs = capitaux propres + minoritaires + passifs"
-        ),
-        "check.equity_includes_net_income": (
-            "Capitaux propres = capitaux propres avant résultat + résultat net de l'exercice"
-        ),
-        "check.operating_profit_adds_up": (
-            "Résultat d'exploitation = produits d'exploitation - charges d'exploitation"
-        ),
-        "check.profit_after_tax_adds_up": (
-            "Résultat après impôt = résultat avant impôt - impôt et contributions"
-        ),
-        "check.net_income_adds_up": (
-            "Résultat net = résultat après impôt + éléments extraordinaires"
-        ),
-        "check.net_income_matches_balance_sheet": (
-            "Le résultat net de l'état de résultat = celui du bilan"
-        ),
-        "check.cash_change_adds_up": "Variation de trésorerie = somme des trois flux",
-        "check.cash_change_matches_balances": (
-            "Variation de trésorerie = trésorerie de fin - trésorerie de début"
-        ),
         "field.total_assets": "Total des actifs",
         "field.total_equity_and_liabilities": "Total des capitaux propres et passifs",
         "field.total_equity": "Total des capitaux propres",

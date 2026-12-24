@@ -17,7 +17,6 @@ from credit_risk.ui.review import (
     NOT_READ,
     SCANNED_DOCUMENTS,
     SELECTED,
-    TO_VERIFY,
     amount_text,
     cell_state,
     columns_text,
@@ -99,18 +98,16 @@ def test_progress_says_what_happens_now():
     )
 
 
-def test_only_the_cells_that_need_the_analyst_are_coloured():
-    # The value that passed its checks is shown plainly, like a label.
+def test_only_the_amounts_not_read_are_coloured():
+    # A value is shown as read, whatever its checks found: the screen shows no check.
     assert [cell_state(c) for row in ROWS for c in row] == [
         None,
         None,
         None,
-        TO_VERIFY,
+        None,
         None,
         NOT_READ,
     ]
-    unchecked = cell("756", 3, "unchecked", box=[10, 50, 20, 55], value="756.000")
-    assert cell_state(unchecked) is None
 
 
 def test_the_table_keeps_every_row_and_column_as_extracted():
@@ -122,9 +119,8 @@ def test_the_table_keeps_every_row_and_column_as_extracted():
         ["Part des minoritaires", "2 118 195"],
     ]
     html = styler.to_html()
-    assert BACKGROUNDS[TO_VERIFY] in html
     assert BACKGROUNDS[NOT_READ] in html
-    assert html.count("background-color") == 2  # the passed value is not coloured
+    assert html.count("background-color") == 1  # only the amount not read
 
 
 @pytest.mark.parametrize(
@@ -157,17 +153,15 @@ def test_docling_cells_are_shown_as_read_and_framed_by_column():
     ]
 
 
-def test_the_amounts_to_verify_are_framed_and_the_selected_one_stands_out():
-    # The passed value has no frame; the one not read has no position to frame.
-    assert page_frames([ROWS], ROWS[1][1]) == [
-        ([10, 30, 20, 35], FRAMES[TO_VERIFY], 2),
+def test_the_amounts_not_read_are_framed_and_the_selected_one_stands_out():
+    not_read = cell("2 118 195", not_read="unknown label", box=[10, 50, 20, 55])
+    rows = [*ROWS, [cell("Autres"), not_read]]
+    # A value gets a frame only while it is selected, a flagged one too.
+    assert page_frames([rows], ROWS[1][1]) == [
+        ([10, 50, 20, 55], FRAMES[NOT_READ], 2),
         ([10, 30, 20, 35], SELECTED, 5),
     ]
-    # A value with no problem gets a frame only while it is selected.
-    assert page_frames([ROWS], ROWS[0][1]) == [
-        ([10, 30, 20, 35], FRAMES[TO_VERIFY], 2),
-        ([10, 10, 20, 15], SELECTED, 5),
-    ]
+    assert page_frames([rows], None) == [([10, 50, 20, 55], FRAMES[NOT_READ], 2)]
 
 
 def png(width: int, height: int) -> bytes:
@@ -213,11 +207,12 @@ def test_the_statement_table_is_shown_next_to_its_page(screen):
     assert metric(screen, "Required fields missing") == "1"
 
 
-def test_a_flagged_amount_shows_why(screen, reviewed_document):
-    click(screen, reviewed_document, row=1, column=2)
-    assert [error.value for error in screen.error] == [
-        "Total assets equal total equity and liabilities (874 050 799 vs 874 050 701)"
-    ]
+def test_a_value_shows_how_it_was_read_and_no_check(screen, reviewed_document):
+    click(screen, reviewed_document, row=1, column=2)  # a value whose check failed
+    assert not screen.error
+    [details] = [m.value for m in screen.markdown if "read as" in m.value]
+    assert "**874 050 701**" in details
+    assert "check" not in details.lower()
 
 
 def test_an_amount_not_read_shows_the_reason(screen, reviewed_document):
@@ -231,7 +226,6 @@ def test_an_analyst_corrects_adds_and_validates(screen, reviewed_document):
     screen.text_input(key="correct_reason").input("Misread digit")
     next(b for b in screen.button if b.label == "Save the correction").click().run()
     assert not screen.exception
-    assert [error.value for error in screen.error] == []  # it balances now
 
     screen.text_input(key="add_amount").input("293 152 000")
     next(b for b in screen.button if b.label == "Add the value").click().run()

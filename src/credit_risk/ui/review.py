@@ -1,8 +1,8 @@
 """What the review screen shows, as plain functions testable without Streamlit.
 
 A statement page is shown twice, side by side: the PDF page with a frame around every
-amount, and the table as extracted. Both use the same colour for a cell: the check
-status of the value read from it, or "not read" when the pipeline could not use it.
+amount, and the table as extracted, as printed. Only the amounts the pipeline could not
+use are coloured, in both; the analyst compares every other amount with the page.
 """
 
 from decimal import Decimal
@@ -14,18 +14,12 @@ from PIL import Image, ImageDraw
 
 from credit_risk.ui.texts import ENGLISH, text, word
 
-TO_VERIFY = "failed"  # the check status of a value flagged by a check
 NOT_READ = "not_read"
-# Only the cells that need the analyst are coloured, in the table and on the page image;
-# every other value is shown plainly. The checks keep running: they flag the red cells.
-FRAMES = {
-    TO_VERIFY: (220, 38, 38),
-    NOT_READ: (234, 88, 12),
-}
-BACKGROUNDS = {
-    TO_VERIFY: "#fecaca",
-    NOT_READ: "#fed7aa",
-}
+# Only the amounts not read are coloured, in the table and on the page image. The checks
+# run in the pipeline (they confirm the LLM's proposals) but are not shown: a value is
+# shown as read, and the analyst compares it with the PDF.
+FRAMES = {NOT_READ: (234, 88, 12)}
+BACKGROUNDS = {NOT_READ: "#fed7aa"}
 SELECTED = (37, 99, 235)
 # Docling's own reading: one frame colour per table column, to see how it split them.
 COLUMN_COLOURS = [(31, 119, 180), (214, 39, 40), (44, 160, 44), (148, 103, 189), (255, 127, 14)]
@@ -126,10 +120,8 @@ def pages_table(
 
 
 def cell_state(cell: dict) -> str | None:
-    """The colour key of a cell that needs the analyst; None for every other cell."""
-    if cell["value_id"] is not None:
-        return TO_VERIFY if cell["check_status"] == TO_VERIFY else None
-    return NOT_READ if cell["not_read"] else None
+    """NOT_READ for an amount the pipeline could not use; None for every other cell."""
+    return NOT_READ if cell["value_id"] is None and cell["not_read"] else None
 
 
 def amount_text(value: str) -> str:
