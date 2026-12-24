@@ -12,26 +12,30 @@ import pandas as pd
 from pandas.io.formats.style import Styler
 from PIL import Image, ImageDraw
 
+TO_VERIFY = "failed"  # the check status of a value flagged by a check
 NOT_READ = "not_read"
-# Frame colours on the page image, and cell colours in the table.
+# Only the cells that need the analyst are coloured, in the table and on the page image;
+# every other value is shown plainly. The checks keep running: they flag the red cells.
 FRAMES = {
-    "failed": (220, 38, 38),
-    "passed": (22, 163, 74),
-    "unchecked": (107, 114, 128),
+    TO_VERIFY: (220, 38, 38),
     NOT_READ: (234, 88, 12),
 }
 BACKGROUNDS = {
-    "failed": "#fecaca",
-    "passed": "#dcfce7",
-    "unchecked": "#e5e7eb",
+    TO_VERIFY: "#fecaca",
     NOT_READ: "#fed7aa",
+}
+# What the checks found, in the details of a selected value.
+CHECK_WORDS = {
+    "failed": "to verify, flagged by a check",
+    "passed": "no problem found by the checks",
+    "unchecked": "no check could test it",
 }
 SELECTED = (37, 99, 235)
 # Docling's own reading: one frame colour per table column, to see how it split them.
 COLUMN_COLOURS = [(31, 119, 180), (214, 39, 40), (44, 160, 44), (148, 103, 189), (255, 127, 14)]
 LEGEND = (
-    "Green: checks passed · Red: flagged by a check · Grey: no check could test it · "
-    "Orange: amount the pipeline did not read"
+    "Red: to verify, flagged by a check · Orange: amount the pipeline did not read · "
+    "Other amounts: read, no problem found"
 )
 
 
@@ -78,9 +82,9 @@ def progress_text(progress: dict | None) -> tuple[float, str]:
 
 
 def cell_state(cell: dict) -> str | None:
-    """The colour key of a table cell; None for labels, notes and empty cells."""
+    """The colour key of a cell that needs the analyst; None for every other cell."""
     if cell["value_id"] is not None:
-        return cell["check_status"]
+        return TO_VERIFY if cell["check_status"] == TO_VERIFY else None
     return NOT_READ if cell["not_read"] else None
 
 
@@ -149,7 +153,8 @@ def docling_frames(tables: list[list[list[dict]]]) -> list[tuple[list[float], tu
 def page_frames(
     tables: list[list[list[dict]]], selected: dict | None
 ) -> list[tuple[list[float], tuple, int]]:
-    """A frame per amount of the page (box, colour, width); the selected cell stands out."""
+    """A frame per amount that needs the analyst (box, colour, width); the selected cell
+    stands out."""
     frames = [
         (cell["box"], FRAMES[state], 2)
         for rows in tables

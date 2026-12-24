@@ -17,6 +17,7 @@ from credit_risk.ui.review import (
     NOT_READ,
     SCANNED_DOCUMENTS,
     SELECTED,
+    TO_VERIFY,
     amount_text,
     cell_state,
     docling_frames,
@@ -93,15 +94,18 @@ def test_progress_says_what_happens_now():
     )
 
 
-def test_a_cell_is_coloured_by_its_value_or_as_not_read():
+def test_only_the_cells_that_need_the_analyst_are_coloured():
+    # The value that passed its checks is shown plainly, like a label.
     assert [cell_state(c) for row in ROWS for c in row] == [
         None,
-        "passed",
         None,
-        "failed",
+        None,
+        TO_VERIFY,
         None,
         NOT_READ,
     ]
+    unchecked = cell("756", 3, "unchecked", box=[10, 50, 20, 55], value="756.000")
+    assert cell_state(unchecked) is None
 
 
 def test_the_table_keeps_every_row_and_column_as_extracted():
@@ -113,8 +117,9 @@ def test_the_table_keeps_every_row_and_column_as_extracted():
         ["Part des minoritaires", "2 118 195"],
     ]
     html = styler.to_html()
-    assert BACKGROUNDS["failed"] in html
+    assert BACKGROUNDS[TO_VERIFY] in html
     assert BACKGROUNDS[NOT_READ] in html
+    assert html.count("background-color") == 2  # the passed value is not coloured
 
 
 @pytest.mark.parametrize(
@@ -147,12 +152,16 @@ def test_docling_cells_are_shown_as_read_and_framed_by_column():
     ]
 
 
-def test_every_amount_is_framed_and_the_selected_one_stands_out():
-    frames = page_frames([ROWS], ROWS[1][1])
-    assert frames == [
-        ([10, 10, 20, 15], FRAMES["passed"], 2),
-        ([10, 30, 20, 35], FRAMES["failed"], 2),
+def test_the_amounts_to_verify_are_framed_and_the_selected_one_stands_out():
+    # The passed value has no frame; the one not read has no position to frame.
+    assert page_frames([ROWS], ROWS[1][1]) == [
+        ([10, 30, 20, 35], FRAMES[TO_VERIFY], 2),
         ([10, 30, 20, 35], SELECTED, 5),
+    ]
+    # A value with no problem gets a frame only while it is selected.
+    assert page_frames([ROWS], ROWS[0][1]) == [
+        ([10, 30, 20, 35], FRAMES[TO_VERIFY], 2),
+        ([10, 10, 20, 15], SELECTED, 5),
     ]
 
 
