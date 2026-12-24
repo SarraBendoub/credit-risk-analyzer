@@ -1,8 +1,8 @@
 """What the review screen shows, as plain functions testable without Streamlit.
 
 A statement page is shown twice, side by side: the PDF page with a frame around every
-amount, and the table as extracted. Both use the same colour for a cell: the check
-status of the value read from it, or "not read" when the pipeline could not use it.
+amount, and the table as extracted, as printed. Only the amounts the pipeline could not
+use are coloured, in both; the analyst compares every other amount with the page.
 """
 
 from decimal import Decimal
@@ -12,33 +12,23 @@ import pandas as pd
 from pandas.io.formats.style import Styler
 from PIL import Image, ImageDraw
 
+from credit_risk.ui.texts import ENGLISH, text, word
+
 NOT_READ = "not_read"
-# Frame colours on the page image, and cell colours in the table.
-FRAMES = {
-    "failed": (220, 38, 38),
-    "passed": (22, 163, 74),
-    "unchecked": (107, 114, 128),
-    NOT_READ: (234, 88, 12),
-}
-BACKGROUNDS = {
-    "failed": "#fecaca",
-    "passed": "#dcfce7",
-    "unchecked": "#e5e7eb",
-    NOT_READ: "#fed7aa",
-}
+# Only the amounts not read are coloured, in the table and on the page image. The checks
+# run in the pipeline (they confirm the LLM's proposals) but are not shown: a value is
+# shown as read, and the analyst compares it with the PDF.
+FRAMES = {NOT_READ: (234, 88, 12)}
+BACKGROUNDS = {NOT_READ: "#fed7aa"}
 SELECTED = (37, 99, 235)
 # Docling's own reading: one frame colour per table column, to see how it split them.
 COLUMN_COLOURS = [(31, 119, 180), (214, 39, 40), (44, 160, 44), (148, 103, 189), (255, 127, 14)]
-LEGEND = (
-    "Green: checks passed · Red: flagged by a check · Grey: no check could test it · "
-    "Orange: amount the pipeline did not read"
-)
 
 
 # The document lists of the sidebar: scanned pages are read by OCR, so they are reviewed
 # apart. A document whose pages are not read yet (kind None) is in both lists.
-DIGITAL_DOCUMENTS = "Digital PDFs"
-SCANNED_DOCUMENTS = "Scanned documents"
+DIGITAL_DOCUMENTS = "digital"
+SCANNED_DOCUMENTS = "scanned"
 GROUPS = {DIGITAL_DOCUMENTS: {"digital"}, SCANNED_DOCUMENTS: {"scanned", "mixed"}}
 
 
@@ -51,37 +41,87 @@ def documents_in(documents: list[dict], group: str) -> list[dict]:
     return [d for d in documents if d["kind"] is None or d["kind"] in GROUPS[group]]
 
 
-# What each pipeline step does, in the analyst's words.
-STEP_LABELS = {
-    "check_file": "Checking the file",
-    "detect_pages": "Finding the scanned pages",
-    "read_digital_pages": "Reading the digital pages (Docling)",
-    "read_scanned_pages": "Reading the scanned pages (Docling and OCR)",
-    "detect_statements": "Finding the statements",
-    "detect_metadata": "Reading the company, period and unit",
-    "map_values": "Matching rows to fields (LLM for unknown labels)",
-    "run_checks": "Running the checks",
-}
-
-
-def progress_text(progress: dict | None) -> tuple[float, str]:
+def progress_text(progress: dict | None, language: str = ENGLISH) -> tuple[float, str]:
     """The share of the work done and what is happening now, for a progress bar."""
     if progress is None or progress["job_status"] == "queued":
         before = progress["waiting_before"] if progress else 0
-        waiting = f"{before} document(s) before it" if before else "next in line"
-        return 0.0, f"Waiting for the worker: {waiting}"
+        waiting = (
+            text(language, "documents_before", count=before)
+            if before
+            else text(language, "next_in_line")
+        )
+        return 0.0, text(language, "waiting", waiting=waiting)
     if progress["step"] is None:
-        return 0.0, "Starting"
+        return 0.0, text(language, "starting")
     number, count = progress["step_number"], progress["step_count"]
-    label = STEP_LABELS.get(progress["step"], progress["step"])
-    return (number - 1) / count, f"Step {number} of {count}: {label}"
+    label = word(language, "step", progress["step"])
+    return (number - 1) / count, text(language, "step", number=number, count=count, label=label)
+
+
+def day(iso_date: str | None) -> str | None:
+    """A date as written in the statements: "2025-12-31" -> "31/12/2025"."""
+    if not iso_date:
+        return None
+    year, month, number = iso_date[:10].split("-")
+    return f"{number}/{month}/{year}"
+
+
+def columns_text(columns: list[dict], language: str = ENGLISH) -> str:
+    """The columns of amounts of a page, in order: "31/12/2025 real · 31/12/2024 real"."""
+    return " · ".join(
+        " ".join(
+            part
+            for part in (day(column["period_end"]), word(language, "column_type", column["type"]))
+            if part
+        )
+        for column in columns
+    )
+
+
+def document_details(document: dict, language: str = ENGLISH) -> list[tuple[str, str]]:
+    """What the pipeline found about the document, as (what, value) lines."""
+    missing = text(language, "not_found")
+    warnings = [word(language, "warning", warning) for warning in document["warnings"]]
+    found = [
+        ("company", document["company"]),
+        ("period_end", day(document["period_end"])),
+        ("fiscal_year", document["fiscal_year"] and str(document["fiscal_year"])),
+        ("unit", document["unit"] and word(language, "unit", document["unit"])),
+        ("kind", document["kind"] and word(language, "doc_kind", document["kind"])),
+        ("pages", str(document["page_count"])),
+        ("status", word(language, "status", document["status"])),
+        ("uploaded", day(document["uploaded_at"])),
+        ("warnings", ", ".join(warnings) or text(language, "none")),
+    ]
+    return [(text(language, f"detail.{key}"), value or missing) for key, value in found]
+
+
+def pages_table(
+    pages: list[dict], language: str = ENGLISH, statements_only: bool = False
+) -> pd.DataFrame:
+    """What each page holds, how it was read, and the columns of the statement pages."""
+    shown = [page for page in pages if not statements_only or page["columns"]]
+    return pd.DataFrame(
+        [
+            [
+                page["number"],
+                word(language, "kind", page["kind"]),
+                text(language, "read.scanned" if page["is_scanned"] else "read.digital"),
+                page["table_count"],
+                columns_text(page["columns"], language),
+            ]
+            for page in shown
+        ],
+        columns=[
+            text(language, f"column.{key}")
+            for key in ("page", "holds", "read", "tables", "columns")
+        ],
+    )
 
 
 def cell_state(cell: dict) -> str | None:
-    """The colour key of a table cell; None for labels, notes and empty cells."""
-    if cell["value_id"] is not None:
-        return cell["check_status"]
-    return NOT_READ if cell["not_read"] else None
+    """NOT_READ for an amount the pipeline could not use; None for every other cell."""
+    return NOT_READ if cell["value_id"] is None and cell["not_read"] else None
 
 
 def amount_text(value: str) -> str:
@@ -149,7 +189,8 @@ def docling_frames(tables: list[list[list[dict]]]) -> list[tuple[list[float], tu
 def page_frames(
     tables: list[list[list[dict]]], selected: dict | None
 ) -> list[tuple[list[float], tuple, int]]:
-    """A frame per amount of the page (box, colour, width); the selected cell stands out."""
+    """A frame per amount that needs the analyst (box, colour, width); the selected cell
+    stands out."""
     frames = [
         (cell["box"], FRAMES[state], 2)
         for rows in tables

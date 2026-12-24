@@ -243,6 +243,16 @@ def list_documents(session: SessionDependency) -> list[DocumentSummary]:
     ]
 
 
+@app.get("/documents/{document_id}/file")
+def document_file(document_id: int, session: SessionDependency) -> Response:
+    """The PDF as uploaded, for the analyst to read the whole document."""
+    document = get_document(session, document_id)
+    stored = Path(document.file_path)
+    if not stored.is_file():
+        raise HTTPException(404, "The PDF of this document is no longer stored.")
+    return Response(stored.read_bytes(), media_type="application/pdf")
+
+
 @app.get("/documents/{document_id}/pages/{number}/image")
 def page_image(
     document_id: int,
@@ -342,6 +352,7 @@ def list_pages(document_id: int, session: SessionDependency) -> list[PageSummary
             kind=page.statement_type,
             name=page_name(page, names),
             table_count=len(page.raw_tables or []),
+            columns=page.columns or [],
         )
         for page in pages
     ]
@@ -362,6 +373,7 @@ def read_page(document_id: int, number: int, session: SessionDependency) -> Page
         kind=page.statement_type,
         name=page_name(page, statement_names(session, document)),
         table_count=len(page.raw_tables or []),
+        columns=page.columns or [],
         text=page.text or "",
         tables=[raw_grid(table) for table in page.raw_tables or []],
     )

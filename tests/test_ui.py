@@ -19,16 +19,21 @@ from credit_risk.ui.review import (
     SELECTED,
     amount_text,
     cell_state,
+    columns_text,
+    day,
     docling_frames,
+    document_details,
     documents_in,
     draw_frames,
     group_of,
     page_frames,
+    pages_table,
     plain_table,
     progress_text,
     selected_cell,
     styled_table,
 )
+from credit_risk.ui.texts import ENGLISH, FRENCH, TEXTS, WORDS, text, word
 
 APP = str(Path(api_client.__file__).with_name("app.py"))
 
@@ -93,12 +98,13 @@ def test_progress_says_what_happens_now():
     )
 
 
-def test_a_cell_is_coloured_by_its_value_or_as_not_read():
+def test_only_the_amounts_not_read_are_coloured():
+    # A value is shown as read, whatever its checks found: the screen shows no check.
     assert [cell_state(c) for row in ROWS for c in row] == [
         None,
-        "passed",
         None,
-        "failed",
+        None,
+        None,
         None,
         NOT_READ,
     ]
@@ -113,8 +119,8 @@ def test_the_table_keeps_every_row_and_column_as_extracted():
         ["Part des minoritaires", "2 118 195"],
     ]
     html = styler.to_html()
-    assert BACKGROUNDS["failed"] in html
     assert BACKGROUNDS[NOT_READ] in html
+    assert html.count("background-color") == 1  # only the amount not read
 
 
 @pytest.mark.parametrize(
@@ -147,13 +153,15 @@ def test_docling_cells_are_shown_as_read_and_framed_by_column():
     ]
 
 
-def test_every_amount_is_framed_and_the_selected_one_stands_out():
-    frames = page_frames([ROWS], ROWS[1][1])
-    assert frames == [
-        ([10, 10, 20, 15], FRAMES["passed"], 2),
-        ([10, 30, 20, 35], FRAMES["failed"], 2),
+def test_the_amounts_not_read_are_framed_and_the_selected_one_stands_out():
+    not_read = cell("2 118 195", not_read="unknown label", box=[10, 50, 20, 55])
+    rows = [*ROWS, [cell("Autres"), not_read]]
+    # A value gets a frame only while it is selected, a flagged one too.
+    assert page_frames([rows], ROWS[1][1]) == [
+        ([10, 50, 20, 55], FRAMES[NOT_READ], 2),
         ([10, 30, 20, 35], SELECTED, 5),
     ]
+    assert page_frames([rows], None) == [([10, 50, 20, 55], FRAMES[NOT_READ], 2)]
 
 
 def png(width: int, height: int) -> bytes:
@@ -194,16 +202,17 @@ def test_the_statement_table_is_shown_next_to_its_page(screen):
     assert not screen.exception
     page = next(box for box in screen.selectbox if box.label == "Statement page")
     assert page.format_func(page.value) == "Page 2 · Balance sheet - equity and liabilities"
-    [table] = screen.tabs[1].dataframe
+    [table] = screen.tabs[2].dataframe
     assert len(table.value) == 7  # every row of the table, the one not read included
     assert metric(screen, "Required fields missing") == "1"
 
 
-def test_a_flagged_amount_shows_why(screen, reviewed_document):
-    click(screen, reviewed_document, row=1, column=2)
-    assert [error.value for error in screen.error] == [
-        "Total assets equal total equity and liabilities (874 050 799 vs 874 050 701)"
-    ]
+def test_a_value_shows_how_it_was_read_and_no_check(screen, reviewed_document):
+    click(screen, reviewed_document, row=1, column=2)  # a value whose check failed
+    assert not screen.error
+    [details] = [m.value for m in screen.markdown if "read as" in m.value]
+    assert "**874 050 701**" in details
+    assert "check" not in details.lower()
 
 
 def test_an_amount_not_read_shows_the_reason(screen, reviewed_document):
@@ -217,7 +226,6 @@ def test_an_analyst_corrects_adds_and_validates(screen, reviewed_document):
     screen.text_input(key="correct_reason").input("Misread digit")
     next(b for b in screen.button if b.label == "Save the correction").click().run()
     assert not screen.exception
-    assert [error.value for error in screen.error] == []  # it balances now
 
     screen.text_input(key="add_amount").input("293 152 000")
     next(b for b in screen.button if b.label == "Add the value").click().run()
@@ -245,7 +253,7 @@ def test_the_scanned_list_does_not_show_digital_documents(screen, reviewed_docum
 
 
 def test_the_first_tab_shows_what_docling_read(screen):
-    read = screen.tabs[0]
+    read = screen.tabs[1]
     page = next(box for box in read.selectbox if box.label == "Page")
     assert page.format_func(page.value) == (
         "Page 2 · Balance sheet - equity and liabilities · digital · 1 table(s)"
@@ -273,3 +281,84 @@ def test_a_document_being_processed_shows_its_progress(monkeypatch):
     assert not screen.exception
     [bar] = screen.get("progress")
     assert bar.proto.text.startswith("Waiting for the worker")
+
+
+def test_every_text_exists_in_both_languages():
+    assert TEXTS[ENGLISH].keys() == TEXTS[FRENCH].keys()
+    assert WORDS[ENGLISH].keys() == WORDS[FRENCH].keys()
+    assert word(FRENCH, "column_type", "real") == "réel"
+    assert word(FRENCH, "kind", "a_new_kind") == "a new kind"  # unknown: shown as it is
+
+
+def test_dates_and_columns_are_written_as_in_the_statements():
+    assert day("2025-12-31") == "31/12/2025"
+    assert day("2025-12-31T10:15:00") == "31/12/2025"
+    assert day(None) is None
+    columns = [
+        {"type": "real", "period_end": "2025-12-31"},
+        {"type": "variation", "period_end": None},
+    ]
+    assert columns_text(columns) == "31/12/2025 real · variation"
+    assert columns_text(columns, FRENCH) == "31/12/2025 réel · variation"
+
+
+def test_the_document_details_say_what_was_not_found():
+    document = {
+        "company": "Société Exemple",
+        "period_end": "2025-12-31",
+        "fiscal_year": None,
+        "unit": "dinar",
+        "kind": "digital",
+        "page_count": 12,
+        "status": "processed",
+        "uploaded_at": "2026-01-15T09:00:00",
+        "warnings": [],
+    }
+    details = dict(document_details(document, FRENCH))
+    assert details["Entreprise"] == "Société Exemple"
+    assert details["Date de clôture"] == "31/12/2025"
+    assert details["Exercice"] == "non trouvé"
+    assert details["Avertissements"] == "aucun"
+
+
+def test_the_pages_table_can_keep_only_the_statement_pages():
+    pages = [
+        {"number": 1, "kind": "other", "is_scanned": False, "table_count": 0, "columns": []},
+        {
+            "number": 2,
+            "kind": "balance_sheet_assets",
+            "is_scanned": True,
+            "table_count": 1,
+            "columns": [{"type": "real", "period_end": "2025-12-31"}],
+        },
+    ]
+    assert len(pages_table(pages)) == 2
+    [row] = pages_table(pages, statements_only=True).values.tolist()
+    assert row[0] == 2
+    assert row[-1] == "31/12/2025 real"
+
+
+def test_the_document_tab_shows_the_pdf_and_what_was_found(screen):
+    document = screen.tabs[0]
+    assert not screen.exception
+    assert [header.value for header in document.subheader][:2] == [
+        "The whole PDF",
+        "What the pipeline found",
+    ]
+    [pages] = document.dataframe
+    assert pages.value.values.tolist()[0][0] == 2  # statement pages only, by default
+
+
+def test_the_screen_opens_in_french(reviewed_document, monkeypatch):
+    monkeypatch.setattr(api_client, "make_client", lambda: ApiClient(TestClient(app)))
+    screen = AppTest.from_file(APP, default_timeout=30)
+    screen.session_state["document_id"] = reviewed_document
+    screen.session_state["language"] = FRENCH
+    screen.run()
+    assert not screen.exception
+    assert [tab.label for tab in screen.tabs] == [
+        text(FRENCH, "tab.document"),
+        text(FRENCH, "tab.read"),
+        text(FRENCH, "tab.processed"),
+    ]
+    assert metric(screen, "Valeurs") == "10"  # the label is French, the count unchanged
