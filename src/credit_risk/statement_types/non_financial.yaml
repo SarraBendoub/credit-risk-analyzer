@@ -28,6 +28,18 @@ statements:
   - id: balance_sheet_assets
     name: Balance sheet - assets
     titles: [Bilan, Actifs, Bilan - actifs]
+    # Assets are printed gross, then "Moins : amortissements / provisions", then net,
+    # often without a label. The fields hold the net amounts.
+    deductions:
+      - Moins
+      - Amortissement
+      - Amortissements
+      - Amt  # "Amt/dép. immobilisations incorporelles" (Land'Or)
+      - Provision
+      - Provisions
+      - Dépréciation
+      - Dépréciations
+      - Dép  # "Dép. sur créances clients" (Land'Or)
     sections:
       - id: non_current_assets
         name: Non-current assets
@@ -42,6 +54,7 @@ statements:
             synonyms: [Immobilisation financières]
           - id: fixed_assets_total
             label: Total des actifs immobilisés
+            synonyms: [Total actifs immobilisés]
           - id: other_non_current_assets
             label: Autres actifs non courants
             optional: true
@@ -404,6 +417,19 @@ checks:
     left: total_assets
     right: non_current_assets_total + current_assets_total
     tolerance: 1
+  # The lines of a subtotal are its net amounts: a gross amount taken instead (the line
+  # before "Moins : amortissements") makes these fail. Each printed line is rounded on
+  # its own, hence a tolerance that grows with the number of lines.
+  - id: fixed_assets_add_up
+    description: Total fixed assets equal net intangible, tangible and financial assets
+    left: fixed_assets_total
+    right: intangible_assets + tangible_assets + financial_assets
+    tolerance: 2
+  - id: current_assets_add_up
+    description: Total current assets equal the sum of the net current asset lines
+    left: current_assets_total
+    right: inventories + trade_receivables + other_current_assets + short_term_investments + cash
+    tolerance: 3
   - id: liabilities_add_up
     description: Total liabilities equal non-current plus current liabilities
     left: total_liabilities

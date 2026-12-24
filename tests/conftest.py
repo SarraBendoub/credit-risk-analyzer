@@ -104,6 +104,7 @@ def reviewed_document(statement_pdf) -> int:
                     is_scanned=False,
                     text=text,
                     statement_type="balance_sheet_equity_liabilities",
+                    columns=[{"type": "real", "period_end": PERIOD.isoformat()}],
                     raw_tables=[statement_table()],
                     unmatched_rows=[
                         {"label": NOT_READ[0], "amounts": [NOT_READ[1]], "reason": "unknown label"}

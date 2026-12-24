@@ -144,6 +144,9 @@ class Statement(Strict):
     id: str
     name: str
     titles: list[str] = []
+    # First words of the rows that deduct from the row above ("Moins : amortissements"):
+    # the row above is then a gross amount, and the field takes the net row after them.
+    deductions: list[str] = []
     sections: list[Section]
 
 

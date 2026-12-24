@@ -60,6 +60,17 @@ class UnmatchedRow:
         return row
 
 
+@dataclass(frozen=True)
+class MappedRow:
+    """The start of a group of rows, where its results begin in the mapping lists: they
+    are taken back when the group turns out to be gross amounts."""
+
+    field: str | None
+    label: str
+    values_from: int
+    unmatched_from: int
+
+
 @dataclass
 class Mapping:
     values: list[Value] = field(default_factory=list)
@@ -154,9 +165,11 @@ class FieldFinder:
     def __init__(self, statement_type: StatementType, statement_id: str) -> None:
         self.fields: dict[str, list[tuple[str, str]]] = defaultdict(list)
         self.section_titles: dict[str, str] = {}
+        self.deductions: list[str] = []
         for statement in statement_type.statements:
             if statement.id != statement_id:
                 continue
+            self.deductions = [normalize_label(word) for word in statement.deductions]
             for section in statement.sections:
                 for title in section.titles:
                     self.section_titles[normalize_label(title)] = section.id
@@ -167,6 +180,13 @@ class FieldFinder:
 
     def knows(self, label: str) -> bool:
         return normalize_label(label) in self.fields
+
+    def is_deduction(self, label: str) -> bool:
+        """A row that deducts from the row above: "Moins : Amortissements"."""
+        key = normalize_label(label)
+        return not self.knows(label) and any(
+            re.match(rf"{re.escape(word)}\b", key) for word in self.deductions
+        )
 
     def find(self, label: str) -> tuple[str | None, str | None]:
         """(field id, None) when found, else (None, the reason)."""
@@ -205,6 +225,11 @@ def map_table(
         mapping.unmatched.append(UnmatchedRow(page, "", [], NO_COLUMNS))
         return
 
+    # A group starts at a row with a field; the unknown rows after it belong to it
+    # ("Titres mis en équivalence" under "Immobilisations financières").
+    group: MappedRow | None = None
+    gross: MappedRow | None = None  # a group followed by deductions: its net row comes next
+    deductions: list[UnmatchedRow] = []  # kept back until we know a net row follows
     for row in rows:
         cells = [row[index] for index in value_columns]
         if not any(cell.text for cell in cells):
@@ -212,6 +237,7 @@ def map_table(
             title = " ".join(cell.text for cell in row if cell.text)
             if title:
                 finder.find(title)
+            group = None
             continue
         before = [
             cell.text
@@ -231,10 +257,46 @@ def map_table(
         ]
         if all(is_header_text(text) for text in texts if text) and not finder.knows(label):
             continue  # the header row: dates, years and column names
+
+        # Gross, "Moins : amortissements", net: the deductions are details of the net
+        # amount, and the field takes the net row instead of the gross rows.
+        if (gross or group) and finder.is_deduction(label):
+            gross, group = gross or group, None
+            positions = tuple(cell.position for cell in cells)
+            deductions.append(
+                UnmatchedRow(page, label, texts, UNKNOWN_LABEL, finder.section, positions)
+            )
+            continue
+        net_of, gross = gross, None
+        forced_field = None
+        took_net = False
+        if net_of:
+            own_field = finder.find(label)[0] if normalize_label(label) else None
+            # The net row has no field of its own, or the gross row's, or the gross row had
+            # none ("Clients et comptes rattachés AV" then "... nets").
+            if own_field is None or net_of.field in (None, own_field):
+                del mapping.values[net_of.values_from :]
+                del mapping.unmatched[net_of.unmatched_from :]
+                forced_field = net_of.field or own_field
+                took_net = True
+                if not normalize_label(label):  # the net row often has no label
+                    label = net_of.label
+            else:  # no net row after the deductions: they stay rows without a value
+                mapping.unmatched.extend(deductions)
+            deductions = []
+        start = MappedRow(None, label, len(mapping.values), len(mapping.unmatched))
+
         if not normalize_label(label):
             mapping.unmatched.append(UnmatchedRow(page, " ".join(before), texts, NO_LABEL))
+            group = group or start
             continue
-        field_id, reason = finder.find(label)
+        field_id, reason = (forced_field, None) if forced_field else finder.find(label)
+        if took_net:
+            group = None  # the net row closes its group
+        elif field_id is not None and (group is None or group.field != field_id):
+            group = MappedRow(field_id, label, start.values_from, start.unmatched_from)
+        elif group is None:
+            group = start
         if field_id is None:
             positions = tuple(cell.position for cell in cells)
             mapping.unmatched.append(
@@ -257,6 +319,7 @@ def map_table(
             )
         if unreadable:
             mapping.unmatched.append(UnmatchedRow(page, label, texts, UNREADABLE_AMOUNT))
+    mapping.unmatched.extend(deductions)  # deductions that ended the table
 
 
 def signed_text(amount: str, sign: str) -> str | None:

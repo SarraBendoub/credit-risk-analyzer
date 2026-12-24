@@ -1,6 +1,7 @@
-"""Review screen: upload a statement, follow its processing, then check the work in two
-steps: what Docling read on each page, then each statement table after processing, next to
-its PDF page, where the values are corrected and the document validated.
+"""Review screen: upload a statement, follow its processing, then check the work: the whole
+PDF with what was found about it, what Docling read on each page, then each statement table
+after processing, next to its PDF page, where the values are corrected and the document
+validated. In English or French.
 
 Run with: streamlit run src/credit_risk/ui/app.py (the API must be running).
 """
@@ -9,23 +10,26 @@ from datetime import date
 
 import streamlit as st
 
+from credit_risk.config import settings
 from credit_risk.pipeline.numbers import AmountError, parse_amount
 from credit_risk.ui import client as api_client
 from credit_risk.ui.client import ApiError
 from credit_risk.ui.review import (
     GROUPS,
-    LEGEND,
     SCANNED_DOCUMENTS,
     docling_frames,
+    document_details,
     documents_in,
     draw_frames,
     group_of,
     page_frames,
+    pages_table,
     plain_table,
     progress_text,
     selected_cell,
     styled_table,
 )
+from credit_risk.ui.texts import LANGUAGES, text, word
 
 SCALE = 2  # pixels per PDF point in the page images
 WAITING = {"queued", "processing"}
@@ -33,6 +37,17 @@ REFRESH_SECONDS = 3
 
 st.set_page_config(page_title="Credit Risk Analyzer", layout="wide")
 api = api_client.make_client()
+
+# The language is chosen first, in the sidebar: every text below uses it.
+st.session_state.setdefault("language", settings.ui_language)
+with st.sidebar:
+    language = st.selectbox(
+        "Language · Langue", list(LANGUAGES), format_func=LANGUAGES.get, key="language"
+    )
+
+
+def t(key: str, **values) -> str:
+    return text(language, key, **values)
 
 
 def amount_input(label: str, key: str) -> str | None:
@@ -44,50 +59,51 @@ def amount_input(label: str, key: str) -> str | None:
     try:
         return str(parse_amount(text))
     except AmountError as error:
-        st.error(f"This amount cannot be read: {error}")
+        st.error(t("unreadable_amount", error=error))
         return None
 
 
 def show_page(document_id: int, number: int, frames: list | None = None) -> None:
     png = api.page_image(document_id, number, SCALE)
-    st.image(draw_frames(png, frames or [], SCALE), caption=f"Page {number}", width="stretch")
+    image = draw_frames(png, frames or [], SCALE)
+    st.image(image, caption=t("page_caption", number=number), width="stretch")
 
 
 def show_cell(cell: dict | None, values: dict[int, dict], page_number: int) -> None:
     """What the analyst needs about the cell picked in the table."""
     if cell is None:
-        st.info("Click an amount in the table: it is framed in blue on the page.")
+        st.info(t("click_amount"))
         return
     if cell["value_id"] is None:
         if cell["not_read"]:
-            st.warning(
-                f"**{cell['text']}** was not read by the pipeline ({cell['not_read']}). "
-                f"If a required field needs it, add it below with page {page_number}."
-            )
+            reason = word(language, "reason", cell["not_read"])
+            st.warning(t("not_read_cell", text=cell["text"], reason=reason, page=page_number))
         else:
-            st.caption(f'"{cell["text"]}" is not an amount read by the pipeline.')
+            st.caption(t("not_an_amount", text=cell["text"]))
         return
     value = values[cell["value_id"]]
-    column = "" if value["column_type"] == "real" else f", {value['column_type']} column"
-    st.markdown(
-        f"**{value['label']}** · {value['period_end']}{column} · read as "
-        f"**{value['raw_text']}** · source: {value['source']} · check: {value['check_status']}"
+    column = (
+        ""
+        if value["column_type"] == "real"
+        else t("other_column", type=word(language, "column_type", value["column_type"]))
     )
-    for check in value["failed_checks"]:
-        detail = check["detail"]
-        amounts = (
-            f" ({detail['left']:,.0f} vs {detail['right']:,.0f})".replace(",", " ")
-            if "left" in detail
-            else ""
+    st.markdown(
+        t(
+            "value_details",
+            label=value["label"],
+            period=value["period_end"],
+            column=column,
+            raw=value["raw_text"],
+            source=word(language, "source", value["source"]),
         )
-        st.error(f"{check['description']}{amounts}")
+    )
     if reviewing:
         with st.form(f"correction_{value['id']}", clear_on_submit=True):
-            new_value = amount_input("Correct amount, as printed", "correct_amount")
-            reason = st.text_input("Reason", key="correct_reason")
-            if st.form_submit_button("Save the correction"):
+            new_value = amount_input(t("correct_amount"), "correct_amount")
+            reason = st.text_input(t("reason"), key="correct_reason")
+            if st.form_submit_button(t("save_correction")):
                 if new_value is None or not reason:
-                    st.error("Give the correct amount and the reason.")
+                    st.error(t("give_amount_and_reason"))
                 else:
                     api.correct(value["id"], new_value, reason)
                     st.rerun()
@@ -95,51 +111,57 @@ def show_cell(cell: dict | None, values: dict[int, dict], page_number: int) -> N
 
 # --- Choose or upload a document ---------------------------------------------------------
 with st.sidebar:
-    st.header("Documents")
-    uploaded = st.file_uploader("Upload a financial statement (PDF)", type="pdf")
-    if uploaded is not None and st.button("Process this file", type="primary"):
+    st.header(t("documents"))
+    uploaded = st.file_uploader(t("upload"), type="pdf")
+    if uploaded is not None and st.button(t("process"), type="primary"):
         try:
             st.session_state.document_id = api.upload(uploaded.name, uploaded.getvalue())
-            st.success("Uploaded: processing has started.")
+            st.success(t("uploaded"))
         except ApiError as error:
             if error.document_id is None:
                 st.error(str(error))
             else:  # the same file was uploaded before: open that document
                 st.session_state.document_id = error.document_id
-                st.info(f"{error} It is shown here.")
+                st.info(t("already_uploaded", id=error.document_id))
 
     documents = api.documents()
     if not documents:
-        st.info("No document yet: upload a statement to start.")
+        st.info(t("no_document"))
         st.stop()
     current = st.session_state.get("document_id")
     known = {document["id"]: document for document in documents}
     groups = list(GROUPS)
     start = group_of(known[current]) if current in known else groups[0]
-    group = st.radio("Type", groups, index=groups.index(start), horizontal=True)
+    group = st.radio(
+        t("type"),
+        groups,
+        index=groups.index(start),
+        horizontal=True,
+        format_func=lambda group: t(f"group.{group}"),
+    )
     documents = documents_in(documents, group)
     if not documents:
-        st.info(f"No document in {group.lower()} yet.")
+        st.info(t("no_document_in_group"))
         st.stop()
     ids = [document["id"] for document in documents]
     names = {
-        document["id"]: (
-            f"#{document['id']} {document['company'] or 'Company not found'}"
-            f" · {document['period_end'] or 'period not found'} · {document['status']}"
+        document["id"]: t(
+            "document_option",
+            id=document["id"],
+            company=document["company"] or t("company_not_found"),
+            period=document["period_end"] or t("period_not_found"),
+            status=word(language, "status", document["status"]),
         )
         for document in documents
     }
     document_id = st.selectbox(
-        "Document", ids, index=ids.index(current) if current in ids else 0, format_func=names.get
+        t("document"), ids, index=ids.index(current) if current in ids else 0, format_func=names.get
     )
     st.session_state.document_id = document_id
 
-    with st.expander("Delete this document"):
-        st.write(
-            "Removes the document and everything read from it: pages, values, checks and "
-            "corrections. The PDF on your computer is not touched."
-        )
-        if st.button("Delete it", type="primary", key="delete_document"):
+    with st.expander(t("delete_title")):
+        st.write(t("delete_explained"))
+        if st.button(t("delete"), type="primary", key="delete_document"):
             try:
                 api.delete(document_id)
                 del st.session_state.document_id
@@ -149,18 +171,11 @@ with st.sidebar:
 
 # --- The document ----------------------------------------------------------------------
 document = api.document(document_id)
-st.title(document["company"] or "Company not found")
-st.caption(
-    f"Period ending {document['period_end'] or 'not found'} · unit: "
-    f"{document['unit'] or 'not found'} · status: {document['status']}"
-)
+st.title(document["company"] or t("company_not_found"))
 if document["kind"] in GROUPS[SCANNED_DOCUMENTS]:
-    st.info(
-        "Scanned document: its pages were read by OCR. Compare each amount and the row it "
-        "sits in with the page: OCR can misread a digit or shift a row."
-    )
+    st.info(t("scanned_notice"))
 for warning in document["warnings"]:
-    st.warning(f"Warning: {warning.replace('_', ' ')}")
+    st.warning(t("warning", warning=word(language, "warning", warning)))
 
 
 @st.fragment(run_every=REFRESH_SECONDS)
@@ -170,101 +185,117 @@ def follow_processing(document_id: int) -> None:
     document = api.document(document_id)
     if document["status"] not in WAITING:
         st.rerun()
-    share, text = progress_text(document["progress"])
-    st.progress(share, text=text)
-    st.caption(
-        "This page follows the processing by itself. About 20 seconds to a minute for a "
-        "digital PDF, a few minutes for a long scan."
-    )
+    share, now = progress_text(document["progress"], language)
+    st.progress(share, text=now)
+    st.caption(t("follows_itself"))
 
 
 if document["status"] in WAITING:
     follow_processing(document_id)
     st.stop()
 if document["status"] == "failed":
-    st.error("Processing failed. The error is recorded in the job's steps.")
+    st.error(t("processing_failed"))
     st.stop()
 
 values = {value["id"]: value for value in api.values(document_id)}
-flagged = [value for value in values.values() if value["check_status"] == "failed"]
 reviewing = document["status"] == "awaiting_review"
 
-counts = st.columns(3)
-counts[0].metric("Values", len(values))
-counts[1].metric("Flagged by the checks", len(flagged))
-counts[2].metric("Required fields missing", len(document["missing_fields"]))
+counts = st.columns(2)
+counts[0].metric(t("values"), len(values))
+counts[1].metric(t("missing"), len(document["missing_fields"]))
 
-read_tab, processed_tab = st.tabs(["1 · Read by Docling", "2 · After processing"])
+document_tab, read_tab, processed_tab = st.tabs(
+    [t("tab.document"), t("tab.read"), t("tab.processed")]
+)
+pages = api.pages(document_id)
+
+# --- The whole PDF and what was found about it ---------------------------------------------
+with document_tab:
+    pdf_side, found_side = st.columns([3, 2])
+    with pdf_side:
+        st.subheader(t("whole_pdf"))
+        try:
+            st.pdf(api.file(document_id), height=900)
+        except ApiError:
+            st.warning(t("pdf_gone"))
+    with found_side:
+        st.subheader(t("found"))
+        st.table(dict(document_details(document, language)))
+        st.subheader(t("pages_held"))
+        only_statements = st.toggle(t("statement_pages_only"), value=True, key="statements_only")
+        st.dataframe(
+            pages_table(pages, language, statements_only=only_statements),
+            hide_index=True,
+            width="stretch",
+        )
 
 # --- Step 1: each page as Docling read it --------------------------------------------------
 with read_tab:
-    st.caption(
-        "What Docling extracted from each page, before any processing: the tables cell by "
-        "cell (one frame colour per column on the page) and the text."
-    )
-    pages = api.pages(document_id)
+    st.caption(t("read_explained"))
     if not pages:
-        st.info("No page was read.")
+        st.info(t("no_page"))
     else:
         names = {
-            page["number"]: (
-                f"Page {page['number']} · {page['name']} · "
-                f"{'scanned (OCR)' if page['is_scanned'] else 'digital'} · "
-                f"{page['table_count']} table(s)"
+            page["number"]: t(
+                "page_option",
+                number=page["number"],
+                name=word(language, "kind", page["kind"]),
+                read=t("read.scanned" if page["is_scanned"] else "read.digital"),
+                count=page["table_count"],
             )
             for page in pages
         }
         statements_first = [p["number"] for p in pages if p["kind"] not in ("notes", "other")]
         numbers = list(names)
         number = st.selectbox(
-            "Page",
+            t("page"),
             numbers,
             index=numbers.index(statements_first[0]) if statements_first else 0,
             format_func=names.get,
             key=f"docling_page_{document_id}",
         )
         content = api.page(document_id, number)
-        st.caption(
-            "Scanned page: layout and tables found by Docling, text read by RapidOCR."
-            if content["is_scanned"]
-            else "Digital page: layout and tables found by Docling, text from the PDF itself."
-        )
+        st.caption(t("scanned_page" if content["is_scanned"] else "digital_page"))
         pdf_side, read_side = st.columns(2)
         with pdf_side:
             show_page(document_id, number, docling_frames(content["tables"]))
         with read_side:
             if not content["tables"]:
-                st.caption("No table found on this page.")
+                st.caption(t("no_table_found"))
             for index, rows in enumerate(content["tables"], start=1):
                 columns = len(rows[0]) if rows else 0
-                st.markdown(f"**Table {index}** · {len(rows)} rows × {columns} columns")
+                st.markdown(t("table_title", index=index, rows=len(rows), columns=columns))
                 st.dataframe(
                     plain_table(rows),
                     hide_index=True,
                     width="stretch",
                     height=35 * (len(rows) + 1) + 3,
                 )
-            with st.expander("Text read on the page", expanded=not content["tables"]):
-                st.markdown(content["text"] or "_No text._")
+            with st.expander(t("page_text"), expanded=not content["tables"]):
+                st.markdown(content["text"] or t("no_text"))
 
 # --- Step 2: after processing ---------------------------------------------------------------
 with processed_tab:
     # --- Each statement table next to its page -----------------------------------------------
     statements = api.statements(document_id)
     if not statements:
-        st.warning("No statement page was found in this document.")
+        st.warning(t("no_statement"))
     else:
         page = st.selectbox(
-            "Statement page",
+            t("statement_page"),
             statements,
-            format_func=lambda page: f"Page {page['number']} · {page['name']}",
+            format_func=lambda page: t(
+                "statement_option",
+                number=page["number"],
+                name=word(language, "kind", page["statement"]),
+            ),
         )
-        st.caption(LEGEND)
+        st.caption(t("legend"))
         pdf_side, table_side = st.columns(2)
         selected = None
         with table_side:
             if not page["tables"]:
-                st.warning("No table was found on this page.")
+                st.warning(t("no_table"))
             for index, rows in enumerate(page["tables"]):
                 event = st.dataframe(
                     styled_table(rows),
@@ -284,25 +315,26 @@ with processed_tab:
     # --- Missing values and validation ------------------------------------------------------
     st.divider()
     if document["missing_fields"]:
-        st.subheader("Required fields missing")
-        st.write(
-            "Validation waits for these fields. Find each one in the PDF and add it with its page."
-        )
+        st.subheader(t("missing"))
+        st.write(t("missing_explained"))
         if reviewing and document["period_end"] is None:
-            st.error("The period of the document was not found, so values cannot be added.")
+            st.error(t("no_period"))
         elif reviewing:
             with st.form("add_value", clear_on_submit=True):
-                field = st.selectbox("Field", document["missing_fields"], key="add_field")
+                field = st.selectbox(
+                    t("field"),
+                    document["missing_fields"],
+                    format_func=lambda field: word(language, "field", field),
+                    key="add_field",
+                )
                 page_number = st.number_input(
-                    "Page", min_value=1, max_value=max(document["page_count"], 1), key="add_page"
+                    t("page"), min_value=1, max_value=max(document["page_count"], 1), key="add_page"
                 )
-                amount = amount_input("Amount, as printed", "add_amount")
-                reason = st.text_input(
-                    "Reason", value="Not found by the pipeline", key="add_reason"
-                )
-                if st.form_submit_button("Add the value"):
+                amount = amount_input(t("amount_as_printed"), "add_amount")
+                reason = st.text_input(t("reason"), value=t("default_reason"), key="add_reason")
+                if st.form_submit_button(t("add_value")):
                     if amount is None or not reason:
-                        st.error("Give the amount and the reason.")
+                        st.error(t("give_amount_and_reason"))
                     else:
                         period = date.fromisoformat(document["period_end"])
                         try:
@@ -310,25 +342,20 @@ with processed_tab:
                             st.rerun()
                         except ApiError as error:
                             st.error(str(error))
-            with st.expander("Browse the pages"):
+            with st.expander(t("browse_pages")):
                 number = st.number_input(
-                    "Page to show", min_value=1, max_value=max(document["page_count"], 1)
+                    t("page_to_show"), min_value=1, max_value=max(document["page_count"], 1)
                 )
                 show_page(document_id, number)
 
     if reviewing:
-        st.subheader("Validation")
-        st.write(
-            "Validate once the flagged values are reviewed. Validated values are used for the "
-            "ratios and the report, and can no longer change."
-        )
-        if st.button(
-            "Validate the document", type="primary", disabled=bool(document["missing_fields"])
-        ):
+        st.subheader(t("validation"))
+        st.write(t("validation_explained"))
+        if st.button(t("validate"), type="primary", disabled=bool(document["missing_fields"])):
             try:
                 api.validate(document_id)
                 st.rerun()
             except ApiError as error:
                 st.error(str(error))
     elif document["status"] == "validated":
-        st.success("Validated: these values are used for the ratios and the report.")
+        st.success(t("validated"))
