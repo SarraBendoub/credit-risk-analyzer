@@ -441,6 +441,10 @@ def test_the_analyst_accepts_a_line_or_takes_another_cell(screen, reviewed_docum
     screen.radio(key=f"figure_{FIGURE_PERIOD}_equity_ratio").set_value(
         ("total_equity_and_liabilities", misread)
     ).run()
+    # Refusing deletes nothing: the screen asks for the right cell.
+    screen.button(key=f"refuse_{misread['value_id']}").click().run()
+    assert misread["field"] in {v["field"] for v in client.values(reviewed_document)}
+    assert any("Click the right cell" in w.value for w in screen.tabs[3].warning)
     selection = {"rows": [], "columns": [], "cells": [[0, "2"]]}  # the cell "874 050 799"
     screen.session_state[figure_page_key("total_equity_and_liabilities")] = {"selection": selection}
     screen.run()

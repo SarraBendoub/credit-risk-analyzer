@@ -178,14 +178,6 @@ def test_only_a_cell_holding_an_amount_can_be_chosen(reviewed_document):
     assert choose(reviewed_document, row=0, column=1, page_number=9).status_code == 422
 
 
-def test_a_refused_line_leaves_the_figure_without_value(reviewed_document):
-    value_id = values_of(reviewed_document)["total_equity_and_liabilities"]["id"]
-    assert client.delete(f"/values/{value_id}").status_code == 204
-    assert "total_equity_and_liabilities" not in values_of(reviewed_document)
-    missing = client.get(f"/documents/{reviewed_document}").json()["missing_fields"]
-    assert "total_equity_and_liabilities" in missing
-
-
 def test_ratios_are_calculated_from_the_current_real_figures(reviewed_document):
     url = f"/documents/{reviewed_document}/ratios"
     choose(reviewed_document, row=6, column=1, field="revenue")

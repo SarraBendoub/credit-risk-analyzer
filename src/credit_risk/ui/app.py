@@ -122,7 +122,7 @@ def figure_option(item: tuple[str, dict | None]) -> str:
 
 def review_figure(field: str, figure: dict | None, period: str, statements: list[dict]) -> None:
     """The proposed line of a figure in its statement table, next to its PDF page: the
-    analyst accepts it, refuses it, or clicks another cell and takes it instead."""
+    analyst accepts it, or refuses it and clicks the right cell, which replaces it."""
     numbers = [page["number"] for page in statements]
     if figure and figure["page_number"] in numbers:
         number = figure["page_number"]
@@ -177,6 +177,8 @@ def review_figure(field: str, figure: dict | None, period: str, statements: list
                     table, row, column, _ = clicked
                     api.choose(document_id, field, period, number, table, row, column)
                     st.rerun()
+            elif figure and st.session_state.get(f"refused_{value_id}"):
+                st.warning(t("choose_other_line", label=word(language, "field", field)))
             elif figure:
                 accept, refuse = st.columns(2)
                 if not figure["accepted"] and accept.button(
@@ -187,7 +189,8 @@ def review_figure(field: str, figure: dict | None, period: str, statements: list
                 if figure["accepted"]:
                     accept.success(t("line_accepted"))
                 if refuse.button(t("refuse_line"), key=f"refuse_{value_id}"):
-                    api.refuse(value_id)
+                    # Nothing is deleted: the analyst clicks the right cell, which replaces it.
+                    st.session_state[f"refused_{value_id}"] = True
                     st.rerun()
             else:
                 st.warning(t("figure_not_found"))

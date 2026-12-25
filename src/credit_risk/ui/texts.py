@@ -133,7 +133,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "use_cell": "Take this cell as {label}",
         "accept_line": "Accept this line",
         "line_accepted": "Line accepted.",
-        "refuse_line": "Refuse: no line fits",
+        "refuse_line": "Refuse and choose another line",
+        "choose_other_line": "Click the right cell in the table to take it as {label}.",
         "figure_not_found": "Not found by the pipeline: click its cell in the table.",
         "column.accepted": "Accepted",
         "ratios_explained": (
@@ -281,7 +282,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "use_cell": "Prendre cette cellule comme {label}",
         "accept_line": "Accepter cette ligne",
         "line_accepted": "Ligne acceptée.",
-        "refuse_line": "Refuser : aucune ligne ne convient",
+        "refuse_line": "Refuser et choisir une autre ligne",
+        "choose_other_line": (
+            "Cliquez sur la bonne cellule du tableau pour la prendre comme {label}."
+        ),
         "figure_not_found": "Non trouvé par le pipeline : cliquez sur sa cellule dans le tableau.",
         "column.accepted": "Accepté",
         "ratios_explained": (

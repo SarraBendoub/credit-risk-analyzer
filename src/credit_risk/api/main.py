@@ -474,17 +474,6 @@ def accept_value(value_id: int, session: SessionDependency) -> ValueOut:
     return values_out(session, document, [value])[0]
 
 
-@app.delete("/values/{value_id}", status_code=204)
-def refuse_value(value_id: int, session: SessionDependency) -> None:
-    """The analyst refuses the proposed line and no other line fits: the figure is left
-    without a value, and the ratios that need it are not calculated."""
-    value, document = review_value(session, value_id)
-    session.delete(value)
-    session.flush()
-    run_checks(session, document)
-    session.commit()
-
-
 @app.put("/documents/{document_id}/figures")
 def choose_cell(document_id: int, choice: CellChoiceIn, session: SessionDependency) -> ValueOut:
     """The analyst chooses the table cell that gives a figure for a period. Its amount is

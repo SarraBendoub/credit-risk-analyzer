@@ -66,9 +66,6 @@ class ApiClient:
     def accept(self, value_id: int) -> dict:
         return self._call("POST", f"/values/{value_id}/accept").json()
 
-    def refuse(self, value_id: int) -> None:
-        self._call("DELETE", f"/values/{value_id}")
-
     def choose(
         self,
         document_id: int,
