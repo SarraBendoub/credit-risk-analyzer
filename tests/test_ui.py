@@ -1,13 +1,17 @@
 import uuid
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
+from credit_risk.api import main
 from credit_risk.api.main import app
+from credit_risk.config import settings
+from credit_risk.report.summary import SummaryWriter
 from credit_risk.ui import client as api_client
 from credit_risk.ui.client import ApiClient, ApiError
 from credit_risk.ui.review import (
@@ -359,6 +363,7 @@ def test_the_screen_opens_in_french(reviewed_document, monkeypatch):
         text(FRENCH, "tab.read"),
         text(FRENCH, "tab.processed"),
         text(FRENCH, "tab.ratios"),
+        text(FRENCH, "tab.report"),
     ]
     assert metric(screen, "Valeurs") == "10"  # the label is French, the count unchanged
 
@@ -457,3 +462,38 @@ def test_the_analyst_accepts_a_line_or_takes_another_cell(screen, reviewed_docum
         "analyst",
         True,
     )
+
+
+def test_the_report_is_written_then_created_from_accepted_figures(
+    screen, reviewed_document, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(settings, "storage_dir", str(tmp_path))
+    tab = screen.tabs[4]
+    assert [info.value for info in tab.info] == [
+        "No accepted figure yet: accept figures in the Ratios tab first."
+    ]
+    client = ApiClient(TestClient(app))
+    for value in client.values(reviewed_document):
+        if value["field"] in ("current_assets_total", "current_liabilities_total"):
+            client.accept(value["id"])
+
+    class OneAnswer:
+        def chat(self, model, messages, options, think):
+            content = "The current ratio is {current_ratio}."
+            return SimpleNamespace(message=SimpleNamespace(content=content))
+
+    monkeypatch.setattr(main, "summary_writer", lambda: SummaryWriter("fake", OneAnswer()))
+    screen.run()
+    screen.button(key="write_summary").click().run()
+    assert not screen.exception
+    summary = screen.text_area(key=f"summary_{reviewed_document}")
+    assert summary.value == "The current ratio is 1.20x."
+    screen.button(key="create_report").click().run()
+    assert not screen.exception
+    [report] = client.reports(reviewed_document)
+    assert report["summary_by"] == "llm"  # kept as the LLM wrote it
+    assert screen.selectbox(key="report_choice").value["id"] == report["id"]
+
+    summary.set_value("The current ratio is 1.20x, as the analyst reads it.").run()
+    screen.button(key="create_report").click().run()
+    assert client.reports(reviewed_document)[0]["summary_by"] == "analyst"

@@ -66,6 +66,28 @@ class ApiClient:
     def accept(self, value_id: int) -> dict:
         return self._call("POST", f"/values/{value_id}/accept").json()
 
+    def summary(self, document_id: int, language: str) -> dict:
+        """A summary draft of the local LLM: it can take a few minutes on a small GPU."""
+        path = f"/documents/{document_id}/summary"
+        return self._call("POST", path, params={"language": language}).json()
+
+    def create_report(
+        self,
+        document_id: int,
+        language: str,
+        summary: str | None,
+        summary_by: str,
+        model: str | None = None,
+    ) -> dict:
+        body = {"language": language, "summary": summary, "summary_by": summary_by, "model": model}
+        return self._call("POST", f"/documents/{document_id}/reports", json=body).json()
+
+    def reports(self, document_id: int) -> list[dict]:
+        return self._call("GET", f"/documents/{document_id}/reports").json()
+
+    def report_file(self, report_id: int) -> bytes:
+        return self._call("GET", f"/reports/{report_id}/file").content
+
     def choose(
         self,
         document_id: int,
@@ -89,4 +111,5 @@ class ApiClient:
 
 
 def make_client() -> ApiClient:
-    return ApiClient(httpx.Client(base_url=settings.api_url, timeout=60))
+    # Waiting for an answer can take minutes: the local LLM writes the report summary.
+    return ApiClient(httpx.Client(base_url=settings.api_url, timeout=httpx.Timeout(60, read=600)))

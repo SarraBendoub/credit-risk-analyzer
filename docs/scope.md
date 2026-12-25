@@ -30,7 +30,7 @@ Version 1 automates the reading, extraction, checking and analysis of Tunisian c
 | Analyst review | Ratio by ratio, for each figure it needs, the analyst sees the proposed line coloured in its table next to the PDF page, and accepts it or clicks the right cell instead; its amount is read from the table, never typed. The report uses accepted figures only. |
 | Ratios | Liquidity, debt, profitability and coverage ratios, calculated by code from the figures, on real (non pro forma) figures; each ratio shows whether its figures are accepted |
 | AI agent | Answers analyst questions by combining the accepted figures and the notes, citing pages |
-| Analysis report | PDF: key figures, ratios and their change, alerts, points from the notes, a short summary the analyst can edit. **No loan recommendation.** |
+| Analysis report | PDF from the accepted figures: key figures, ratios and their change, factual alerts, points from the notes, a short summary written by the local LLM (numbers put in by code) that the analyst can edit. Only for documents in scope. **No loan recommendation.** |
 | Company page | Documents analyzed for a company and the trend of its main ratios over the years |
 
 ### MLOps / LLMOps requirements

@@ -6,6 +6,7 @@ How each technical choice was measured. Every run is logged in MLflow with its s
 |---|---|---|---|
 | Engine that reads scanned pages | `ocr-engines` | `evaluation/compare_ocr_engines.py` | RapidOCR (through Docling) |
 | LLM that maps unknown row labels | `label-mapping` | `evaluation/evaluate_llm_labels.py`, `evaluation/compare_label_models.py` | qwen3:4b ([decision 004](decisions/004-llm-proposes-checks-confirm.md)) |
+| LLM that writes the report summary | `report-summary` | `evaluation/evaluate_report_summary.py` | qwen3:4b ([decision 006](decisions/006-summary-with-placeholders.md)) |
 
 The chosen run carries the MLflow tag `chosen` with its reason.
 
@@ -61,3 +62,15 @@ Measured on 668 hand-labelled rows of the development documents. Full results an
 | gemma3:4b | 14% [11-18] | 97% | 2.1 | 3.4 GB |
 
 McNemar test, qwen3:4b against qwen2.5:7b: p = 0.0016.
+
+## LLM that writes the report summary
+
+Each document in scope gets a summary; the figures come from the pipeline, all taken as accepted. A draft is kept only when it writes no digit, no unknown placeholder, no loan recommendation, no contradiction and no period in the wrong order; it is asked again once. Full rules and reasons in [decision 006](decisions/006-summary-with-placeholders.md). Prompt `72b89438`.
+
+| Model (development, 15 documents) | Kept first try | Kept | Alerts named | Values named | Seconds |
+|---|---|---|---|---|---|
+| **qwen3:4b** | **100%** | **100%** | **98%** | 83% | 78 |
+| qwen2.5:7b | 7% | 87% | 85% | 91% | 22 |
+| gemma3:4b | 27% | 73% | 62% | 94% | 11 |
+
+On the 13 held-out test documents, measured once with qwen3:4b: 85% kept on the first try, 100% after the retry, no digit and no recommendation written by the LLM, 94% of alerts named, 75% of values named, 86 seconds per summary.
