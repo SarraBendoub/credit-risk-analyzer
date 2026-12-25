@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     llm_model: str = "qwen2.5:7b"
     # Maps unknown row labels; chosen by evaluation/compare_label_models.py (see MLflow).
     label_model: str = "qwen3:4b"
+    # Writes the report summary; chosen by evaluation/evaluate_report_summary.py (MLflow).
+    summary_model: str = "qwen3:4b"
     embedding_model: str = "bge-m3"
     storage_dir: str = "storage"
     # Where the review screen reaches the API.

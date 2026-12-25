@@ -25,6 +25,7 @@ dependencies = [
     "streamlit[pdf]>=1.50",  # [pdf]: the PDF viewer, bundled, no outside request
     "pandas>=2.2",
     "httpx>=0.27",
+    "reportlab>=4",  # the PDF report, made on the machine
 ]
 
 [project.optional-dependencies]

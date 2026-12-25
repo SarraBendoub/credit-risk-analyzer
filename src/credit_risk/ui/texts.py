@@ -150,6 +150,61 @@ TEXTS: dict[str, dict[str, str]] = {
             "In blue, the line proposed for this figure. If it is wrong, click the right cell."
         ),
         "all_ratios": "All ratios",
+        # Report
+        "tab.report": "Report",
+        "report.title": "Financial analysis report",
+        "report.company": "Company: {value}",
+        "report.period": "Period end: {value} · previous period: {previous}",
+        "report.unit": "Unit of the statements: {value}",
+        "report.purpose": (
+            "This report describes the company's figures and explains them. It does not "
+            "recommend approving or rejecting a loan: the credit committee decides."
+        ),
+        "report.summary": "Summary",
+        "report.summary_by.llm": "Written by the local LLM from the accepted figures.",
+        "report.summary_by.analyst": "Written or edited by the analyst.",
+        "report.no_summary": "No summary.",
+        "report.alerts": "Alerts",
+        "report.no_alert": "No alert.",
+        "report.alert.negative_equity": "{subject} is negative.",
+        "report.alert.net_loss": "{subject} is a loss.",
+        "report.alert.negative_divisor": (
+            "{subject}: its divisor is negative, so its sign says the opposite of what it seems."
+        ),
+        "report.alert.strong_rise": "{subject} rose by more than 25 % over the previous period.",
+        "report.alert.strong_fall": "{subject} fell by more than 25 % over the previous period.",
+        "report.figures": "Key figures",
+        "report.figure": "Figure",
+        "report.in_dinars": "Amounts in dinars, as accepted by the analyst.",
+        "report.ratios": "Ratios",
+        "report.change": "Change",
+        "report.not_verified": "Not verified by the analyst (figures not accepted): {names}",
+        "report.not_calculable": "Not calculable (figure not in the document): {names}",
+        "report.accepted_only": (
+            "Only the figures the analyst accepted are used. Ratios are calculated by code; "
+            "the summary's numbers are put in by code, never written by the LLM."
+        ),
+        "report.explained": (
+            "The report uses the accepted figures only. Write the summary with the local LLM, "
+            "edit it if needed, then create the PDF."
+        ),
+        "report.out_of_scope": (
+            "No report for this document: {warnings}. Version 1 analyses the annual statements "
+            "of one company outside the financial sector."
+        ),
+        "report.no_figure": "No accepted figure yet: accept figures in the Ratios tab first.",
+        "report.verified": "{verified} of {total} ratios with all their figures accepted.",
+        "report.write_summary": "Write the summary with the LLM",
+        "report.writing": "The local LLM is writing the summary…",
+        "report.summary_refused": (
+            "The LLM's drafts were refused ({problems}): write the summary yourself."
+        ),
+        "report.summary_text": "Summary (you can edit it)",
+        "report.create": "Create the PDF report",
+        "report.created": "Report {id} created.",
+        "report.download": "Download the report",
+        "report.previous_reports": "Reports already created",
+        "report.option": "Report {id} · {created}",
     },
     FRENCH: {
         # Sidebar
@@ -303,6 +358,65 @@ TEXTS: dict[str, dict[str, str]] = {
             " cellule."
         ),
         "all_ratios": "Tous les ratios",
+        # Rapport
+        "tab.report": "Rapport",
+        "report.title": "Rapport d'analyse financière",
+        "report.company": "Société : {value}",
+        "report.period": "Date d'arrêté : {value} · période précédente : {previous}",
+        "report.unit": "Unité des états : {value}",
+        "report.purpose": (
+            "Ce rapport décrit les chiffres de la société et les explique. Il ne recommande pas "
+            "d'accorder ou de refuser un crédit : le comité de crédit décide."
+        ),
+        "report.summary": "Résumé",
+        "report.summary_by.llm": "Écrit par le LLM local à partir des chiffres acceptés.",
+        "report.summary_by.analyst": "Écrit ou modifié par l'analyste.",
+        "report.no_summary": "Pas de résumé.",
+        "report.alerts": "Alertes",
+        "report.no_alert": "Aucune alerte.",
+        "report.alert.negative_equity": "{subject} : négatif.",
+        "report.alert.net_loss": "{subject} : perte.",
+        "report.alert.negative_divisor": (
+            "{subject} : son diviseur est négatif, son signe dit donc le contraire de ce qu'il "
+            "semble."
+        ),
+        "report.alert.strong_rise": "{subject} : hausse de plus de 25 % sur la période précédente.",
+        "report.alert.strong_fall": "{subject} : baisse de plus de 25 % sur la période précédente.",
+        "report.figures": "Chiffres clés",
+        "report.figure": "Chiffre",
+        "report.in_dinars": "Montants en dinars, tels qu'acceptés par l'analyste.",
+        "report.ratios": "Ratios",
+        "report.change": "Évolution",
+        "report.not_verified": "Non vérifiés par l'analyste (chiffres non acceptés) : {names}",
+        "report.not_calculable": "Non calculables (chiffre absent du document) : {names}",
+        "report.accepted_only": (
+            "Seuls les chiffres acceptés par l'analyste sont utilisés. Les ratios sont calculés "
+            "par le code ; les nombres du résumé sont placés par le code, jamais écrits par le "
+            "LLM."
+        ),
+        "report.explained": (
+            "Le rapport utilise uniquement les chiffres acceptés. Faites écrire le résumé par le "
+            "LLM local, modifiez-le si besoin, puis créez le PDF."
+        ),
+        "report.out_of_scope": (
+            "Pas de rapport pour ce document : {warnings}. La version 1 analyse les états "
+            "annuels d'une seule société hors secteur financier."
+        ),
+        "report.no_figure": (
+            "Aucun chiffre accepté : acceptez d'abord des chiffres dans l'onglet Ratios."
+        ),
+        "report.verified": "{verified} ratios sur {total} avec tous leurs chiffres acceptés.",
+        "report.write_summary": "Écrire le résumé avec le LLM",
+        "report.writing": "Le LLM local écrit le résumé…",
+        "report.summary_refused": (
+            "Les propositions du LLM ont été refusées ({problems}) : écrivez le résumé vous-même."
+        ),
+        "report.summary_text": "Résumé (modifiable)",
+        "report.create": "Créer le rapport PDF",
+        "report.created": "Rapport {id} créé.",
+        "report.download": "Télécharger le rapport",
+        "report.previous_reports": "Rapports déjà créés",
+        "report.option": "Rapport {id} · {created}",
     },
 }
 
@@ -375,6 +489,8 @@ WORDS: dict[str, dict[str, str]] = {
         "field.current_liabilities_total": "Total current liabilities",
         "field.revenue": "Revenue",
         "field.net_income": "Net income",
+        "field.operating_profit": "Operating profit",
+        "field.cash": "Cash",
         # Ratios
         "family.liquidity": "Liquidity",
         "family.solvency": "Solvency and debt",
@@ -473,6 +589,8 @@ WORDS: dict[str, dict[str, str]] = {
         "field.current_liabilities_total": "Total des passifs courants",
         "field.revenue": "Revenus (chiffre d'affaires)",
         "field.net_income": "Résultat net",
+        "field.operating_profit": "Résultat d'exploitation",
+        "field.cash": "Liquidités et équivalents",
         # Ratios
         "family.liquidity": "Liquidité",
         "family.solvency": "Solvabilité et endettement",
