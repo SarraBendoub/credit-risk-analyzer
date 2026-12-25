@@ -128,25 +128,27 @@ TEXTS: dict[str, dict[str, str]] = {
         "column.amount": "Amount as printed",
         "column.on_page": "Page",
         "no_ratio": "No real figure was found in this document: no ratio can be calculated.",
-        "ratios_explained": (
-            "The ratios are calculated by code from the figures below. For each figure, check the"
-            " proposed line (in blue) on the PDF page: accept it, or click the right cell in the "
-            "table and take it instead."
-        ),
-        "figures": "Figures",
-        "figures_accepted": "{accepted} of {total} figures accepted",
         "figure": "Figure",
-        "figure_explained": (
-            "In blue, the line proposed for this figure. Click another cell to take it instead."
-        ),
         "cell_clicked": "Cell selected: {text}",
         "use_cell": "Take this cell as {label}",
         "accept_line": "Accept this line",
         "line_accepted": "Line accepted.",
         "refuse_line": "Refuse: no line fits",
         "figure_not_found": "Not found by the pipeline: click its cell in the table.",
-        "ratios": "Ratios",
         "column.accepted": "Accepted",
+        "ratios_explained": (
+            "Choose a ratio: each figure it needs shows the line proposed by the pipeline "
+            "(dictionary and LLM) in blue in its table. Accept it, or click the right cell and "
+            "take it instead. A figure accepted once is accepted for every ratio that uses it."
+        ),
+        "ratios_accepted": "{accepted} of {total} ratios with all their figures accepted",
+        "ratio": "Ratio",
+        "figures": "Figures of this ratio",
+        "figures_accepted": "{accepted} of {total} figures accepted",
+        "figure_explained": (
+            "In blue, the line proposed for this figure. If it is wrong, click the right cell."
+        ),
+        "all_ratios": "All ratios",
     },
     FRENCH: {
         # Sidebar
@@ -274,26 +276,29 @@ TEXTS: dict[str, dict[str, str]] = {
         "no_ratio": (
             "Aucun chiffre réel n'a été trouvé dans ce document : aucun ratio ne peut être calculé."
         ),
-        "ratios_explained": (
-            "Les ratios sont calculés par le programme à partir des chiffres ci-dessous. Pour "
-            "chaque chiffre, vérifiez la ligne proposée (en bleu) sur la page du PDF : acceptez-"
-            "la, ou cliquez sur la bonne cellule du tableau pour la prendre à sa place."
-        ),
-        "figures": "Chiffres",
-        "figures_accepted": "{accepted} chiffres acceptés sur {total}",
         "figure": "Chiffre",
-        "figure_explained": (
-            "En bleu, la ligne proposée pour ce chiffre. Cliquez sur une autre cellule pour la "
-            "prendre à sa place."
-        ),
         "cell_clicked": "Cellule sélectionnée : {text}",
         "use_cell": "Prendre cette cellule comme {label}",
         "accept_line": "Accepter cette ligne",
         "line_accepted": "Ligne acceptée.",
         "refuse_line": "Refuser : aucune ligne ne convient",
         "figure_not_found": "Non trouvé par le pipeline : cliquez sur sa cellule dans le tableau.",
-        "ratios": "Ratios",
         "column.accepted": "Accepté",
+        "ratios_explained": (
+            "Choisissez un ratio : chaque chiffre dont il a besoin montre en bleu, dans son "
+            "tableau, la ligne proposée par le pipeline (dictionnaire et LLM). Acceptez-la, ou "
+            "cliquez sur la bonne cellule pour la prendre à sa place. Un chiffre accepté une fois"
+            " l'est pour tous les ratios qui l'utilisent."
+        ),
+        "ratios_accepted": "{accepted} ratios sur {total} avec tous leurs chiffres acceptés",
+        "ratio": "Ratio",
+        "figures": "Chiffres de ce ratio",
+        "figures_accepted": "{accepted} chiffres acceptés sur {total}",
+        "figure_explained": (
+            "En bleu, la ligne proposée pour ce chiffre. Si elle est fausse, cliquez sur la bonne"
+            " cellule."
+        ),
+        "all_ratios": "Tous les ratios",
     },
 }
 

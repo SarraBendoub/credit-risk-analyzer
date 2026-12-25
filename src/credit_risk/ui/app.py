@@ -20,12 +20,12 @@ from credit_risk.ui.review import (
     documents_in,
     draw_frames,
     figure_table,
-    figures_of,
     group_of,
     page_frames,
     pages_table,
     plain_table,
     progress_text,
+    ratio_badge,
     ratio_figures,
     ratio_text,
     selected_cell,
@@ -91,12 +91,7 @@ def show_cell(cell: dict | None, values: dict[int, dict], page_number: int) -> N
 def show_ratio(ratio: dict) -> None:
     """One ratio: its value, meaning and formula, the figures it uses with their page and
     whether they are accepted, and its warnings."""
-    if ratio["value"] is None:
-        badge = "❓ "
-    else:
-        badge = "✅ " if ratio["accepted"] else "⏳ "
-    name = word(language, "ratio", ratio["ratio"])
-    with st.expander(f"{badge}{name} · {ratio_text(ratio['value'], ratio['unit'], language)}"):
+    with st.expander(ratio_option(ratio)):
         st.write(word(language, "meaning", ratio["ratio"]))
         st.caption(f"{t('formula')} : `{ratio['formula']}`")
         if ratio["missing"]:
@@ -108,6 +103,12 @@ def show_ratio(ratio: dict) -> None:
             st.warning(t("negative_divisor"))
         if ratio["inputs"]:
             st.dataframe(ratio_figures(ratio["inputs"], language), hide_index=True)
+
+
+def ratio_option(ratio: dict) -> str:
+    """How a ratio is listed: its status, name and value."""
+    name = word(language, "ratio", ratio["ratio"])
+    return f"{ratio_badge(ratio)} {name} · {ratio_text(ratio['value'], ratio['unit'], language)}"
 
 
 def figure_option(item: tuple[str, dict | None]) -> str:
@@ -397,7 +398,7 @@ with processed_tab:
             show_cell(selected, values, page["number"])
 
 
-# --- Step 3: the figures the ratios use, and the ratios ------------------------------------
+# --- Step 3: each ratio and the figures it needs ---------------------------------------------
 with ratios_tab:
     ratios = api.ratios(document_id)
     if not ratios:
@@ -407,22 +408,32 @@ with ratios_tab:
         periods = sorted({ratio["period_end"] for ratio in ratios}, reverse=True)
         period = st.selectbox(t("period"), periods, format_func=day, key="ratio_period")
         shown = [ratio for ratio in ratios if ratio["period_end"] == period]
-        figures = figures_of(shown)
-        accepted = sum(1 for _, figure in figures if figure and figure["accepted"])
+        done = sum(1 for ratio in shown if ratio["accepted"])
+        st.caption(t("ratios_accepted", accepted=done, total=len(shown)))
 
+        ratio = st.selectbox(t("ratio"), shown, format_func=ratio_option, key=f"ratio_{period}")
+        st.write(word(language, "meaning", ratio["ratio"]))
+        st.caption(f"{t('formula')} : `{ratio['formula']}`")
+        if "negative_divisor" in ratio["warnings"]:
+            st.warning(t("negative_divisor"))
+
+        # The figures of this ratio: the proposed line of each, to accept or change.
+        found = {figure["field"]: figure for figure in ratio["inputs"]}
+        figures = [(field, found.get(field)) for field in ratio["needs"]]
+        accepted = sum(1 for _, figure in figures if figure and figure["accepted"])
         st.subheader(t("figures"))
         st.caption(t("figures_accepted", accepted=accepted, total=len(figures)))
-        field, figure = st.selectbox(
-            t("figure"), figures, format_func=figure_option, key=f"figure_{period}"
+        field, figure = st.radio(
+            t("figure"), figures, format_func=figure_option, key=f"figure_{period}_{ratio['ratio']}"
         )
         if statements:
             review_figure(field, figure, period, statements)
 
         st.divider()
-        st.subheader(t("ratios"))
+        st.subheader(t("all_ratios"))
         for family in ("liquidity", "solvency", "profitability"):
-            in_family = [ratio for ratio in shown if ratio["family"] == family]
+            in_family = [item for item in shown if item["family"] == family]
             if in_family:
                 st.markdown(f"**{word(language, 'family', family)}**")
-                for ratio in in_family:
-                    show_ratio(ratio)
+                for item in in_family:
+                    show_ratio(item)

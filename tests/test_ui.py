@@ -16,6 +16,7 @@ from credit_risk.ui.review import (
     FRAMES,
     NOT_READ,
     PROPOSED,
+    PROPOSED_ROW,
     SCANNED_DOCUMENTS,
     SELECTED,
     amount_text,
@@ -27,12 +28,12 @@ from credit_risk.ui.review import (
     documents_in,
     draw_frames,
     figure_table,
-    figures_of,
     group_of,
     page_frames,
     pages_table,
     plain_table,
     progress_text,
+    ratio_badge,
     ratio_figures,
     ratio_text,
     selected_cell,
@@ -392,22 +393,18 @@ def test_the_figures_of_a_ratio_are_shown_with_their_page():
     ]
 
 
-def test_each_figure_is_listed_once_in_the_order_the_ratios_need_it():
-    def figure(field):
-        return {"field": field}
-
-    ratios = [
-        {"needs": ["a", "b"], "inputs": [figure("a"), figure("b")]},
-        {"needs": ["b", "c"], "inputs": [figure("b")]},  # c not found
-        {"needs": ["c", "a"], "inputs": [figure("a")]},
-    ]
-    assert figures_of(ratios) == [("a", figure("a")), ("b", figure("b")), ("c", None)]
+def test_a_ratio_says_whether_its_figures_are_accepted():
+    assert ratio_badge({"value": None, "accepted": False}) == "❓"
+    assert ratio_badge({"value": "1.2", "accepted": False}) == "⏳"
+    assert ratio_badge({"value": "1.2", "accepted": True}) == "✅"
 
 
 def test_the_proposed_line_is_shown_in_blue():
     html = figure_table(ROWS, value_id=2).to_html()
-    assert html.count(PROPOSED) == 1
+    assert html.count(f"background-color: {PROPOSED};") == 1  # its amount
+    assert html.count(f"background-color: {PROPOSED_ROW};") == 1  # the rest of its line
     assert html.count(BACKGROUNDS[NOT_READ]) == 1  # the amount not read stays orange
+    assert PROPOSED not in figure_table(ROWS, value_id=None).to_html()
 
 
 FIGURE_PERIOD = "2023-12-31"
@@ -419,24 +416,31 @@ def figure_page_key(field: str) -> str:
 
 def test_the_analyst_accepts_a_line_or_takes_another_cell(screen, reviewed_document):
     client = ApiClient(TestClient(app))
-    ratios = screen.tabs[3]
-    assert [header.value for header in ratios.subheader] == ["Figures", "Ratios"]
-    figure = next(box for box in ratios.selectbox if box.label == "Figure")
+    tab = screen.tabs[3]
+    assert [header.value for header in tab.subheader] == ["Figures of this ratio", "All ratios"]
+    ratio = next(box for box in tab.selectbox if box.label == "Ratio")
+    assert ratio.value["ratio"] == "current_ratio"  # the first ratio
+    figure = next(radio for radio in tab.radio if radio.label == "Figure")
     field, proposed = figure.value
-    assert field == "current_assets_total"  # the first figure the ratios need
-    assert ratios.caption[1].value == "0 of 18 figures accepted"
+    assert field == "current_assets_total"  # its first figure
+    assert "0 of 2 figures accepted" in [caption.value for caption in tab.caption]
 
     screen.button(key=f"accept_{proposed['value_id']}").click().run()
     assert not screen.exception
-    accepted = {
-        f["field"]: f["accepted"] for r in client.ratios(reviewed_document) for f in r["inputs"]
-    }
-    assert accepted["current_assets_total"] is True
+    values = {v["field"]: v for v in client.values(reviewed_document)}
+    assert values["current_assets_total"]["accepted"] is True
 
-    # Total equity and liabilities is misread: the analyst takes the right cell instead.
+    # The equity ratio: total equity and liabilities is misread, the analyst takes the
+    # right cell instead.
     period = [r for r in client.ratios(reviewed_document) if r["period_end"] == FIGURE_PERIOD]
-    misread = next(item for item in figures_of(period) if item[0] == "total_equity_and_liabilities")
-    screen.selectbox(key=f"figure_{FIGURE_PERIOD}").set_value(misread).run()
+    equity_ratio = next(r for r in period if r["ratio"] == "equity_ratio")
+    screen.selectbox(key=f"ratio_{FIGURE_PERIOD}").set_value(equity_ratio).run()
+    misread = next(
+        f for f in equity_ratio["inputs"] if f["field"] == "total_equity_and_liabilities"
+    )
+    screen.radio(key=f"figure_{FIGURE_PERIOD}_equity_ratio").set_value(
+        ("total_equity_and_liabilities", misread)
+    ).run()
     selection = {"rows": [], "columns": [], "cells": [[0, "2"]]}  # the cell "874 050 799"
     screen.session_state[figure_page_key("total_equity_and_liabilities")] = {"selection": selection}
     screen.run()

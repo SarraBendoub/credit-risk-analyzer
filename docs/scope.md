@@ -27,7 +27,7 @@ Version 1 automates the reading, extraction, checking and analysis of Tunisian c
 | Statement detection | Find the 4 statements: balance sheet assets, balance sheet equity and liabilities, income statement, cash flow statement. Notes are stored as text. |
 | Figure extraction | Map each line to a standard field, with its period (N, N-1) and its column type (real / adjustment / pro forma) |
 | Automatic checks | Totals add up; assets = equity + liabilities; each extracted number appears in the source document; unit detected |
-| Analyst review | For each figure the ratios need, the analyst sees the proposed line in its table next to the PDF page, and accepts it or clicks the right cell instead; its amount is read from the table, never typed. The report uses accepted figures only. |
+| Analyst review | Ratio by ratio, for each figure it needs, the analyst sees the proposed line coloured in its table next to the PDF page, and accepts it or clicks the right cell instead; its amount is read from the table, never typed. The report uses accepted figures only. |
 | Ratios | Liquidity, debt, profitability and coverage ratios, calculated by code from the figures, on real (non pro forma) figures; each ratio shows whether its figures are accepted |
 | AI agent | Answers analyst questions by combining the accepted figures and the notes, citing pages |
 | Analysis report | PDF: key figures, ratios and their change, alerts, points from the notes, a short summary the analyst can edit. **No loan recommendation.** |
