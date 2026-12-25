@@ -8,13 +8,13 @@
 
 Credit risk analysts spend up to a full morning per credit file opening PDFs, retyping figures and checking them by hand. Manual entry causes errors (wrong line, misplaced comma, value taken from the wrong year) and does not scale.
 
-Version 1 automates the reading, extraction, checking and analysis of Tunisian company financial statements, using an LLM that **runs locally**, while the analyst keeps control of every validated value and every decision.
+Version 1 automates the reading, extraction, checking and analysis of Tunisian company financial statements, using an LLM that **runs locally**, while the analyst keeps control of every figure used and every decision.
 
 ## 2. Users
 
 | User | What they do with the tool |
 |---|---|
-| Credit risk analyst | Uploads statements, reviews and validates figures, reads ratios, asks the agent questions, exports the report |
+| Credit risk analyst | Uploads statements, accepts or chooses the line of each figure, reads ratios, asks the agent questions, exports the report |
 | Credit committee (indirect) | Reads the generated analysis report |
 
 ## 3. In scope
@@ -27,9 +27,9 @@ Version 1 automates the reading, extraction, checking and analysis of Tunisian c
 | Statement detection | Find the 4 statements: balance sheet assets, balance sheet equity and liabilities, income statement, cash flow statement. Notes are stored as text. |
 | Figure extraction | Map each line to a standard field, with its period (N, N-1) and its column type (real / adjustment / pro forma) |
 | Automatic checks | Totals add up; assets = equity + liabilities; each extracted number appears in the source document; unit detected |
-| Analyst review | The analyst sees each value next to its source, corrects flagged values, then validates. Nothing is used before validation. |
-| Ratios | Liquidity, debt, profitability and coverage ratios, calculated by code from validated figures, on real (non pro forma) figures |
-| AI agent | Answers analyst questions by combining the validated figures and the notes, citing pages |
+| Analyst review | Ratio by ratio, for each figure it needs, the analyst sees the proposed line coloured in its table next to the PDF page, and accepts it or clicks the right cell instead; its amount is read from the table, never typed. The report uses accepted figures only. |
+| Ratios | Liquidity, debt, profitability and coverage ratios, calculated by code from the figures, on real (non pro forma) figures; each ratio shows whether its figures are accepted |
+| AI agent | Answers analyst questions by combining the accepted figures and the notes, citing pages |
 | Analysis report | PDF: key figures, ratios and their change, alerts, points from the notes, a short summary the analyst can edit. **No loan recommendation.** |
 | Company page | Documents analyzed for a company and the trend of its main ratios over the years |
 
@@ -44,7 +44,7 @@ These describe **what** the system must guarantee. The tools that provide them a
 | Experiment tracking | Records each experiment (model, prompt, OCR settings, score) so they can be compared |
 | LLM tracing | Records each LLM call and its answer, to understand errors |
 | Local model serving | The LLM runs on the bank's own machines |
-| Persistent storage | Companies, figures, validations and searchable notes are saved |
+| Persistent storage | Companies, figures, the analyst's choices and searchable notes are saved |
 | One-command deployment | The whole application starts with a single command |
 | Continuous integration | Tests and checks run automatically on every change |
 | Continuous delivery | Every version merged into the main branch is packaged automatically, ready to run |
@@ -78,8 +78,8 @@ Defined in [decision 001](decisions/001-version-1-scope.md): annual statements, 
 |---|---|
 | Fields extracted correctly, digital PDFs | ≥ 95 % |
 | Fields extracted correctly, scanned PDFs | ≥ 85 % |
-| Errors caught by automatic checks or shown to the analyst before validation | 100 % of failed checks shown |
-| Time to process one file (upload → validated ratios), excluding analyst reading time | < 10 minutes |
+| Errors caught by automatic checks or shown to the analyst before the figures are accepted | 100 % of failed checks shown |
+| Time to process one file (upload → ratios from accepted figures), excluding analyst reading time | < 10 minutes |
 | Agent answers citing a source page | Every answer based on the documents |
 
 ## 7. Constraints

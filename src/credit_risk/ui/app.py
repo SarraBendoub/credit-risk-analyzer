@@ -1,17 +1,14 @@
 """Review screen: upload a statement, follow its processing, then check the work: the whole
 PDF with what was found about it, what Docling read on each page, then each statement table
-after processing, next to its PDF page, where the values are corrected and the document
-validated. In English or French.
+after processing, next to its PDF page, then the ratios: the analyst accepts the line
+proposed for each figure or chooses another one. In English or French.
 
 Run with: streamlit run src/credit_risk/ui/app.py (the API must be running).
 """
 
-from datetime import date
-
 import streamlit as st
 
 from credit_risk.config import settings
-from credit_risk.pipeline.numbers import AmountError, parse_amount
 from credit_risk.ui import client as api_client
 from credit_risk.ui.client import ApiError
 from credit_risk.ui.review import (
@@ -22,11 +19,13 @@ from credit_risk.ui.review import (
     document_details,
     documents_in,
     draw_frames,
+    figure_table,
     group_of,
     page_frames,
     pages_table,
     plain_table,
     progress_text,
+    ratio_badge,
     ratio_figures,
     ratio_text,
     selected_cell,
@@ -51,19 +50,6 @@ with st.sidebar:
 
 def t(key: str, **values) -> str:
     return text(language, key, **values)
-
-
-def amount_input(label: str, key: str) -> str | None:
-    """An amount typed as in the statements ("1 234 567,890" or "(12 500)"), read by the
-    same parser as the pipeline. None, with the reason shown, when it cannot be read."""
-    text = st.text_input(label, key=key)
-    if not text:
-        return None
-    try:
-        return str(parse_amount(text))
-    except AmountError as error:
-        st.error(t("unreadable_amount", error=error))
-        return None
 
 
 def show_page(document_id: int, number: int, frames: list | None = None) -> None:
@@ -100,24 +86,12 @@ def show_cell(cell: dict | None, values: dict[int, dict], page_number: int) -> N
             source=word(language, "source", value["source"]),
         )
     )
-    if reviewing:
-        with st.form(f"correction_{value['id']}", clear_on_submit=True):
-            new_value = amount_input(t("correct_amount"), "correct_amount")
-            reason = st.text_input(t("reason"), key="correct_reason")
-            if st.form_submit_button(t("save_correction")):
-                if new_value is None or not reason:
-                    st.error(t("give_amount_and_reason"))
-                else:
-                    api.correct(value["id"], new_value, reason)
-                    st.rerun()
 
 
 def show_ratio(ratio: dict) -> None:
-    """One ratio: its value, meaning and formula, the figures it uses with their page, its
-    warnings, and the analyst's decision."""
-    badge = {"accepted": "✅ ", "refused": "❌ "}.get(ratio["decision"], "")
-    name = word(language, "ratio", ratio["ratio"])
-    with st.expander(f"{badge}{name} · {ratio_text(ratio['value'], ratio['unit'], language)}"):
+    """One ratio: its value, meaning and formula, the figures it uses with their page and
+    whether they are accepted, and its warnings."""
+    with st.expander(ratio_option(ratio)):
         st.write(word(language, "meaning", ratio["ratio"]))
         st.caption(f"{t('formula')} : `{ratio['formula']}`")
         if ratio["missing"]:
@@ -129,22 +103,99 @@ def show_ratio(ratio: dict) -> None:
             st.warning(t("negative_divisor"))
         if ratio["inputs"]:
             st.dataframe(ratio_figures(ratio["inputs"], language), hide_index=True)
-        if ratio["decision"] == "accepted":
-            st.success(t("decision.accepted"))
-        elif ratio["decision"] == "refused":
-            st.error(t("decision.refused", reason=ratio["decision_reason"]))
-        accept, refuse = st.columns([1, 3])
-        if accept.button(t("accept"), key=f"accept_{ratio['id']}"):
-            api.decide(ratio["id"], "accepted")
-            st.rerun()
-        with refuse.form(f"refuse_{ratio['id']}", clear_on_submit=True):
-            reason = st.text_input(t("refusal_reason"), key=f"refusal_{ratio['id']}")
-            if st.form_submit_button(t("refuse")):
-                if not reason.strip():
-                    st.error(t("give_refusal_reason"))
-                else:
-                    api.decide(ratio["id"], "refused", reason)
+
+
+def ratio_option(ratio: dict) -> str:
+    """How a ratio is listed: its status, name and value."""
+    name = word(language, "ratio", ratio["ratio"])
+    return f"{ratio_badge(ratio)} {name} · {ratio_text(ratio['value'], ratio['unit'], language)}"
+
+
+def figure_option(item: tuple[str, dict | None]) -> str:
+    """How a figure is listed: its status, name, amount and page."""
+    field, figure = item
+    if figure is None:
+        return f"❓ {word(language, 'field', field)} · {t('not_found')}"
+    badge = "✅" if figure["accepted"] else "🔵"
+    return f"{badge} {figure['label']} · {figure['raw_text']} · p. {figure['page_number']}"
+
+
+def review_figure(field: str, figure: dict | None, period: str, statements: list[dict]) -> None:
+    """The proposed line of a figure in its statement table, next to its PDF page: the
+    analyst accepts it, or refuses it and clicks the right cell, which replaces it."""
+    numbers = [page["number"] for page in statements]
+    if figure and figure["page_number"] in numbers:
+        number = figure["page_number"]
+    else:
+        number = st.selectbox(
+            t("statement_page"),
+            numbers,
+            format_func=lambda n: t(
+                "statement_option",
+                number=n,
+                name=word(language, "kind", statements[numbers.index(n)]["statement"]),
+            ),
+            key=f"figure_page_{field}_{period}",
+        )
+    page = statements[numbers.index(number)]
+    value_id = figure["value_id"] if figure else None
+    pdf_side, table_side = st.columns(2)
+    clicked = None  # (table, row, column, cell)
+    with table_side:
+        st.caption(t("figure_explained"))
+        for index, rows in enumerate(page["tables"]):
+            event = st.dataframe(
+                figure_table(rows, value_id),
+                hide_index=True,
+                width="stretch",
+                height=35 * (len(rows) + 1) + 3,
+                on_select="rerun",
+                selection_mode="single-cell",
+                key=f"figure_table_{field}_{period}_{number}_{index}",
+            )
+            for row, column in event.selection.cells:
+                clicked = (index, row, int(column) - 1, rows[row][int(column) - 1])
+    proposed = next(
+        (
+            cell
+            for rows in page["tables"]
+            for row in rows
+            for cell in row
+            if value_id is not None and cell["value_id"] == value_id
+        ),
+        None,
+    )
+    with pdf_side:
+        show_page(
+            document_id, number, page_frames(page["tables"], clicked[3] if clicked else proposed)
+        )
+    with table_side:
+        try:
+            if clicked and clicked[3]["value_id"] != value_id:
+                st.info(t("cell_clicked", text=clicked[3]["text"]))
+                if st.button(t("use_cell", label=word(language, "field", field)), type="primary"):
+                    table, row, column, _ = clicked
+                    api.choose(document_id, field, period, number, table, row, column)
                     st.rerun()
+            elif figure and st.session_state.get(f"refused_{value_id}"):
+                st.warning(t("choose_other_line", label=word(language, "field", field)))
+            elif figure:
+                accept, refuse = st.columns(2)
+                if not figure["accepted"] and accept.button(
+                    t("accept_line"), type="primary", key=f"accept_{value_id}"
+                ):
+                    api.accept(value_id)
+                    st.rerun()
+                if figure["accepted"]:
+                    accept.success(t("line_accepted"))
+                if refuse.button(t("refuse_line"), key=f"refuse_{value_id}"):
+                    # Nothing is deleted: the analyst clicks the right cell, which replaces it.
+                    st.session_state[f"refused_{value_id}"] = True
+                    st.rerun()
+            else:
+                st.warning(t("figure_not_found"))
+        except ApiError as error:
+            st.error(str(error))
 
 
 # --- Choose or upload a document ---------------------------------------------------------
@@ -236,7 +287,6 @@ if document["status"] == "failed":
     st.stop()
 
 values = {value["id"]: value for value in api.values(document_id)}
-reviewing = document["status"] == "awaiting_review"
 
 counts = st.columns(2)
 counts[0].metric(t("values"), len(values))
@@ -350,76 +400,43 @@ with processed_tab:
         with table_side:
             show_cell(selected, values, page["number"])
 
-    # --- Missing values and validation ------------------------------------------------------
-    st.divider()
-    if document["missing_fields"]:
-        st.subheader(t("missing"))
-        st.write(t("missing_explained"))
-        if reviewing and document["period_end"] is None:
-            st.error(t("no_period"))
-        elif reviewing:
-            with st.form("add_value", clear_on_submit=True):
-                field = st.selectbox(
-                    t("field"),
-                    document["missing_fields"],
-                    format_func=lambda field: word(language, "field", field),
-                    key="add_field",
-                )
-                page_number = st.number_input(
-                    t("page"), min_value=1, max_value=max(document["page_count"], 1), key="add_page"
-                )
-                amount = amount_input(t("amount_as_printed"), "add_amount")
-                reason = st.text_input(t("reason"), value=t("default_reason"), key="add_reason")
-                if st.form_submit_button(t("add_value")):
-                    if amount is None or not reason:
-                        st.error(t("give_amount_and_reason"))
-                    else:
-                        period = date.fromisoformat(document["period_end"])
-                        try:
-                            api.add_value(document_id, field, period, amount, page_number, reason)
-                            st.rerun()
-                        except ApiError as error:
-                            st.error(str(error))
-            with st.expander(t("browse_pages")):
-                number = st.number_input(
-                    t("page_to_show"), min_value=1, max_value=max(document["page_count"], 1)
-                )
-                show_page(document_id, number)
 
-    if reviewing:
-        st.subheader(t("validation"))
-        st.write(t("validation_explained"))
-        if st.button(t("validate"), type="primary", disabled=bool(document["missing_fields"])):
-            try:
-                api.validate(document_id)
-                st.rerun()
-            except ApiError as error:
-                st.error(str(error))
-    elif document["status"] == "validated":
-        st.success(t("validated"))
-
-# --- Step 3: the ratios, calculated from the validated figures -------------------------------
+# --- Step 3: each ratio and the figures it needs ---------------------------------------------
 with ratios_tab:
-    if document["status"] != "validated":
-        st.info(t("ratios_before_validation"))
+    ratios = api.ratios(document_id)
+    if not ratios:
+        st.info(t("no_ratio"))
     else:
         st.caption(t("ratios_explained"))
-        ratios = api.ratios(document_id)
         periods = sorted({ratio["period_end"] for ratio in ratios}, reverse=True)
         period = st.selectbox(t("period"), periods, format_func=day, key="ratio_period")
         shown = [ratio for ratio in ratios if ratio["period_end"] == period]
-        decisions = [ratio["decision"] for ratio in shown]
-        st.caption(
-            t(
-                "decided",
-                accepted=decisions.count("accepted"),
-                refused=decisions.count("refused"),
-                open=decisions.count(None),
-            )
+        done = sum(1 for ratio in shown if ratio["accepted"])
+        st.caption(t("ratios_accepted", accepted=done, total=len(shown)))
+
+        ratio = st.selectbox(t("ratio"), shown, format_func=ratio_option, key=f"ratio_{period}")
+        st.write(word(language, "meaning", ratio["ratio"]))
+        st.caption(f"{t('formula')} : `{ratio['formula']}`")
+        if "negative_divisor" in ratio["warnings"]:
+            st.warning(t("negative_divisor"))
+
+        # The figures of this ratio: the proposed line of each, to accept or change.
+        found = {figure["field"]: figure for figure in ratio["inputs"]}
+        figures = [(field, found.get(field)) for field in ratio["needs"]]
+        accepted = sum(1 for _, figure in figures if figure and figure["accepted"])
+        st.subheader(t("figures"))
+        st.caption(t("figures_accepted", accepted=accepted, total=len(figures)))
+        field, figure = st.radio(
+            t("figure"), figures, format_func=figure_option, key=f"figure_{period}_{ratio['ratio']}"
         )
+        if statements:
+            review_figure(field, figure, period, statements)
+
+        st.divider()
+        st.subheader(t("all_ratios"))
         for family in ("liquidity", "solvency", "profitability"):
-            in_family = [ratio for ratio in shown if ratio["family"] == family]
+            in_family = [item for item in shown if item["family"] == family]
             if in_family:
-                st.subheader(word(language, "family", family))
-                for ratio in in_family:
-                    show_ratio(ratio)
+                st.markdown(f"**{word(language, 'family', family)}**")
+                for item in in_family:
+                    show_ratio(item)

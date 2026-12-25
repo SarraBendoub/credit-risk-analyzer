@@ -10,7 +10,6 @@ EXPECTED_TABLES = {
     "page",
     "extracted_value",
     "correction",
-    "ratio",
     "note_chunk",
     "job",
     "step_run",

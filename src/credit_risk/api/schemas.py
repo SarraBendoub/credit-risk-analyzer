@@ -6,9 +6,8 @@ the document's unit, as printed in the PDF.
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class DocumentSummary(BaseModel):
@@ -71,6 +70,7 @@ class ValueOut(BaseModel):
     source: str
     check_status: str
     failed_checks: list[FailedCheck]
+    accepted: bool = False
 
 
 class CellOut(BaseModel):
@@ -121,38 +121,35 @@ class PageContent(PageSummary):
     tables: list[list[list[CellOut]]]
 
 
-class CorrectionIn(BaseModel):
-    value: Decimal
-    reason: str = Field(min_length=1)
-
-
-class NewValueIn(BaseModel):
-    """A value the pipeline did not find, typed by the analyst from the given page."""
+class CellChoiceIn(BaseModel):
+    """The table cell the analyst chooses as a figure of a period: its amount is read from
+    the table, never typed."""
 
     field: str
     period_end: date
-    column_type: str = "real"
-    value: Decimal
     page_number: int
-    reason: str = Field(min_length=1)
+    table: int  # index of the table on the page
+    row: int
+    column: int
 
 
 class RatioInput(BaseModel):
-    """A validated figure a ratio uses, with where it was read: to check it on the PDF."""
+    """A figure a ratio uses, with where it was read and whether the analyst accepted it."""
 
+    value_id: int
     field: str
+    label: str  # the field's name in the statement type
     value: Decimal  # as printed, in the document's unit
     raw_text: str
     page_number: int | None
-    label: str  # the field's name in the statement type
+    accepted: bool
 
 
 class RatioOut(BaseModel):
-    """A ratio of one period, calculated at validation from the validated real figures.
-    No value when a field it needs is missing (listed) or its divisor is zero. A percent
-    is given as a share (0.125 for 12.5 %); an amount is in dinars."""
+    """A ratio of one period, calculated on request from the current real figures. No
+    value when a field it needs is missing (listed) or its divisor is zero. A percent is
+    given as a share (0.125 for 12.5 %); an amount is in dinars."""
 
-    id: int
     ratio: str
     name: str
     family: str
@@ -161,16 +158,9 @@ class RatioOut(BaseModel):
     formula: str
     period_end: date
     value: Decimal | None
+    needs: list[str]  # every field it uses; an optional one not found counts as zero
     missing: list[str]
-    inputs: list[RatioInput]
     warnings: list[str]
-    decision: str | None
-    decision_reason: str | None
-    formula_version: str
-
-
-class DecisionIn(BaseModel):
-    """The analyst accepts a ratio for the report, or refuses it with a reason."""
-
-    decision: Literal["accepted", "refused"]
-    reason: str | None = None
+    inputs: list[RatioInput]
+    accepted: bool  # every figure it uses is accepted by the analyst
+    formula_version: str  # fingerprint of the formula and the derived values it uses

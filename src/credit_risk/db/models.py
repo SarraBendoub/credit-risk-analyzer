@@ -77,6 +77,9 @@ class ExtractedValue(Base):
     # pending until the checks step: then passed, failed or unchecked (no check could
     # be calculated on it); the reasons are in check_result.
     check_status: Mapped[str] = mapped_column(String(20), default="pending")
+    # The analyst accepted this line as the figure, or chose it: ratios say which of their
+    # figures are not accepted yet.
+    accepted: Mapped[bool] = mapped_column(default=False, server_default="false")
 
 
 class CheckResult(Base):
@@ -110,28 +113,6 @@ class Correction(Base):
     new_value: Mapped[Decimal] = mapped_column(Numeric(20, 3))
     reason: Mapped[str]
     corrected_at: Mapped[datetime] = mapped_column(server_default=func.now())
-
-
-class Ratio(Base):
-    __tablename__ = "ratio"
-    __table_args__ = (UniqueConstraint("document_id", "name", "period_end"),)
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    document_id: Mapped[int] = mapped_column(
-        ForeignKey("document.id", ondelete="CASCADE"), index=True
-    )
-    name: Mapped[str] = mapped_column(String(50))
-    period_end: Mapped[date]
-    value: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
-    # The fields it needs that have no value; empty when it has one, or when its divisor
-    # is zero.
-    missing: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
-    formula_version: Mapped[str] = mapped_column(String(20))
-    warnings: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
-    # The analyst's decision: accepted, refused (with a reason), or none yet. Only accepted
-    # ratios go to the report.
-    decision: Mapped[str | None] = mapped_column(String(10))
-    decision_reason: Mapped[str | None]
 
 
 class NoteChunk(Base):
