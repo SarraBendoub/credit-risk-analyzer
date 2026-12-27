@@ -18,13 +18,20 @@ model and the fast structure model read such a table with numbers cut in two or 
 shifted, so the table of that page is rebuilt from the positions of its characters
 instead (word_tables.py). The characters also split a label that Docling merged across
 two printed rows ("Total des actifs courants TOTAL DES ACTIFS").
+
+Docling reads the tables of the statement pages only (read_pages): the pages are first
+classified from the text layer of the PDF, which is how page classification is measured.
+The other pages keep that text; reading the tables of dozens of note pages took most of
+the processing time.
 """
 
 import re
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import cache
 
+import pypdfium2 as pdfium
 from docling.datamodel.base_models import InputFormat
 from docling.datamodel.layout_model_specs import (
     DOCLING_LAYOUT_EGRET_LARGE,
@@ -122,22 +129,56 @@ def document_to_pages(document: DoclingDocument) -> dict[int, PageContent]:
     return pages
 
 
+def text_layer(pdf_path: str) -> list[str]:
+    """The text of each page as the PDF holds it, in page order; empty on a scanned page."""
+    pdf = pdfium.PdfDocument(pdf_path)
+    try:
+        return [page.get_textpage().get_text_range() for page in pdf]
+    finally:
+        pdf.close()
+
+
+def consecutive_runs(numbers: Iterable[int]) -> list[tuple[int, int]]:
+    """Group page numbers into (first, last) runs: [1, 2, 3, 7, 8] -> [(1, 3), (7, 8)]."""
+    runs: list[tuple[int, int]] = []
+    for number in sorted(set(numbers)):
+        if runs and number == runs[-1][1] + 1:
+            runs[-1] = (runs[-1][0], number)
+        else:
+            runs.append((number, number))
+    return runs
+
+
+def finish_page(pdf_path: str, number: int, page: PageContent) -> PageContent:
+    """Repair what Docling missed on a page: no table found, a table collapsed into one
+    cell, labels merged across two rows."""
+    if needs_fallback(page):
+        retry = get_converter("fallback").convert(pdf_path, page_range=(number, number))
+        retried = document_to_pages(retry.document)[number]
+        if retried.tables:
+            page = retried
+    if collapsed(page):
+        rebuilt = table_from_characters(page_characters(pdf_path, number))
+        if rebuilt:
+            page.tables = [rebuilt]
+    if page.tables:
+        characters = page_characters(pdf_path, number)
+        for table in page.tables:
+            split_merged_labels(table, characters)
+    return page
+
+
+def read_pages(pdf_path: str, numbers: Iterable[int]) -> dict[int, PageContent]:
+    """Read the text and tables of the given pages of a digital PDF, keyed by number."""
+    pages: dict[int, PageContent] = {}
+    for first, last in consecutive_runs(numbers):
+        document = get_converter("default").convert(pdf_path, page_range=(first, last)).document
+        pages.update(document_to_pages(document))
+    return {number: finish_page(pdf_path, number, page) for number, page in pages.items()}
+
+
 def read_pdf(pdf_path: str, first: int = 1, last: int = sys.maxsize) -> dict[int, PageContent]:
-    """Read the pages of a digital PDF (all by default), keyed by page number from 1."""
+    """Read every page from `first` to `last` (all by default), keyed by page number."""
     document = get_converter("default").convert(pdf_path, page_range=(first, last)).document
     pages = document_to_pages(document)
-    for number, page in pages.items():
-        if needs_fallback(page):
-            retry = get_converter("fallback").convert(pdf_path, page_range=(number, number))
-            retried = document_to_pages(retry.document)[number]
-            if retried.tables:
-                pages[number] = retried
-        if collapsed(pages[number]):
-            rebuilt = table_from_characters(page_characters(pdf_path, number))
-            if rebuilt:
-                pages[number].tables = [rebuilt]
-        if pages[number].tables:
-            characters = page_characters(pdf_path, number)
-            for table in pages[number].tables:
-                split_merged_labels(table, characters)
-    return pages
+    return {number: finish_page(pdf_path, number, page) for number, page in pages.items()}

@@ -35,14 +35,28 @@ def empty_queue():
         session.commit()
 
 
+def use_pages(monkeypatch, pages: dict[int, digital.PageContent]) -> list[list[int]]:
+    """Replace Docling and the PDF's text layer with the given pages: the text layer is
+    their text, and Docling gives them as they are. Returns the page numbers Docling was
+    asked to read, one list per call."""
+    asked: list[list[int]] = []
+
+    def text_layer(pdf_path):
+        return [pages.get(number, digital.PageContent()).text for number in range(1, 21)]
+
+    def read_pages(pdf_path, numbers):
+        asked.append(list(numbers))
+        return {number: pages[number] for number in numbers if number in pages}
+
+    monkeypatch.setattr(digital, "text_layer", text_layer)
+    monkeypatch.setattr(digital, "read_pages", read_pages)
+    return asked
+
+
 @pytest.fixture(autouse=True)
 def fake_docling(monkeypatch):
     """Replace the Docling reader: its models are slow and are tested separately."""
-
-    def read_pdf(pdf_path):
-        return {1: digital.PageContent(text="Bilan", tables=[{"cells": []}])}
-
-    monkeypatch.setattr(digital, "read_pdf", read_pdf)
+    use_pages(monkeypatch, {1: digital.PageContent(text="Bilan", tables=[{"cells": []}])})
 
 
 @pytest.fixture(autouse=True)
@@ -149,7 +163,7 @@ def test_successful_job_records_its_steps(tmp_path):
         assert sorted(page.number for page in pages) == [1, 2]
         page_one = next(page for page in pages if page.number == 1)
         assert page_one.text == "Bilan"
-        assert page_one.raw_tables == [{"cells": []}]
+        assert page_one.raw_tables == []  # not a statement page: Docling does not read it
         # The fake pages hold no statement, so both are "other" (detection is tested elsewhere).
         assert [page.statement_type for page in pages] == ["other", "other"]
         # "Bilan" is not a cover page: no company is invented.
@@ -324,13 +338,13 @@ Total des actifs 650 590 620"""
 
 
 def test_metadata_is_saved_on_the_document_and_its_pages(tmp_path, monkeypatch):
-    def read_pdf(pdf_path):
-        return {
+    use_pages(
+        monkeypatch,
+        {
             1: digital.PageContent(text=COVER),
             2: digital.PageContent(text=ASSETS),
-        }
-
-    monkeypatch.setattr(digital, "read_pdf", read_pdf)
+        },
+    )
     add_job(make_pdf(tmp_path))
     with SessionLocal() as session:
         job = claim_next_job(session)
@@ -370,14 +384,37 @@ def assets_table() -> dict:
     return {"rows": len(rows), "columns": 5, "cells": cells}
 
 
+def test_docling_reads_the_statement_pages_only(tmp_path, monkeypatch):
+    # The pages are classified from the text layer first: the cover keeps its text and
+    # gets no table, the balance sheet is read by Docling with its tables.
+    asked = use_pages(
+        monkeypatch,
+        {
+            1: digital.PageContent(text=COVER, tables=[{"cells": []}]),
+            2: digital.PageContent(text=ASSETS + "\n(read by Docling)", tables=[assets_table()]),
+        },
+    )
+    add_job(make_pdf(tmp_path))
+    with SessionLocal() as session:
+        job = claim_next_job(session)
+        run_job(session, job)
+        pages = session.scalars(
+            select(Page).where(Page.document_id == job.document_id).order_by(Page.number)
+        ).all()
+        assert asked == [[2]]
+        assert (pages[0].text, pages[0].raw_tables) == (COVER, [])
+        assert pages[1].text.endswith("(read by Docling)")
+        assert pages[1].raw_tables == [assets_table()]
+
+
 def test_values_and_unmatched_rows_are_saved(tmp_path, monkeypatch):
-    def read_pdf(pdf_path):
-        return {
+    use_pages(
+        monkeypatch,
+        {
             1: digital.PageContent(text=COVER),
             2: digital.PageContent(text=ASSETS, tables=[assets_table()]),
-        }
-
-    monkeypatch.setattr(digital, "read_pdf", read_pdf)
+        },
+    )
     add_job(make_pdf(tmp_path))
     with SessionLocal() as session:
         job = claim_next_job(session)
@@ -423,13 +460,13 @@ def run_assets_page(tmp_path, monkeypatch, rows: list[list[str]], text: str = AS
     ]
     table = {"rows": len(rows), "columns": len(rows[0]), "cells": cells}
 
-    def read_pdf(pdf_path):
-        return {
+    use_pages(
+        monkeypatch,
+        {
             1: digital.PageContent(text=COVER),
             2: digital.PageContent(text=text, tables=[table]),
-        }
-
-    monkeypatch.setattr(digital, "read_pdf", read_pdf)
+        },
+    )
     add_job(make_pdf(tmp_path))
     session = SessionLocal()
     job = claim_next_job(session)
