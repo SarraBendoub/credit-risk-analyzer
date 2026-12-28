@@ -13,6 +13,12 @@ def test_note_headings_are_recognised():
         "3.1 Méthodes d'évaluation",
         "## II - PRINCIPES ET SYSTEME COMPTABLES",
         "B) NANTISSEMENT",
+        "Note N°31 : Production immobilisée",
+        "NOTE N° 13 : EMPRUNTS :",
+        "B.10 EMPRUNTS",
+        "R.9 CHARGES FINANCIERES NETTES",
+        "R6 – Autres charges d’exploitation :",
+        "Note N°13-14 : Autres actifs courants",
     ]:
         assert is_heading(line), line
     for line in [
@@ -23,6 +29,8 @@ def test_note_headings_are_recognised():
         "Terrains 12 991 374 9 474 101",
         "1. Première hypothèse : Aucune participation n'est détenue à titre temporaire, dans "
         "l'unique perspective de sa sortie",  # a long numbered sentence
+        "41.666 DT HTVA.",  # an amount
+        "1.351.492 DT.",
     ]:
         assert not is_heading(line), line
 
@@ -37,7 +45,7 @@ def test_a_passage_keeps_its_page_and_the_heading_of_its_note():
         ]
     )  # fmt: skip
     assert passages == [
-        Passage(6, None, "NOTES AUX ETATS FINANCIERS"),
+        # The page title before the first heading says nothing: it is not a passage.
         Passage(
             6,
             "I-5 Les stocks",
@@ -50,7 +58,7 @@ def test_a_passage_keeps_its_page_and_the_heading_of_its_note():
         ),
         Passage(7, "I-6 Les placements", "Néant."),  # short, but an answer
     ]
-    assert passages[1].searchable.startswith("I-5 Les stocks\nLes stocks sont valorisés")
+    assert passages[0].searchable.startswith("I-5 Les stocks\nLes stocks sont valorisés")
 
 
 def test_a_long_note_is_cut_into_passages_on_the_same_page():
@@ -91,3 +99,28 @@ def test_embeddings_are_asked_in_batches():
 
 def test_without_the_embedding_model_there_is_no_vector():
     assert embed(["a"] * 70, Embedder(fails_at=2), "bge-m3") is None
+
+
+def test_a_page_number_alone_is_not_a_passage():
+    passages = split_notes([(18, "NOTE 3 – CLIENTS\nLes créances sont saines.\n20")])
+    assert passages == [Passage(18, "NOTE 3 – CLIENTS", "Les créances sont saines.\n20")]
+    assert split_notes([(19, "21"), (20, "NOTE 4 – STOCKS\n- 21 -")]) == []
+
+
+def test_running_headers_and_footers_are_left_out():
+    notes = [("Stocks", "Les stocks sont évalués au coût moyen."),
+             ("Emprunts", "Les emprunts sont remboursés en cinq ans."),
+             ("Clients", "Total 12 345 678"),
+             ("Capitaux propres", "Total 9 876 543")]  # fmt: skip
+    pages = [
+        (n, f"SOCIETE X - NOTES AUX ETATS FINANCIERS\nNote {n} : {subject}\n{text}"
+            f"\nRapport annuel {n} | P a g e")
+        for n, (subject, text) in enumerate(notes, 10)
+    ]  # fmt: skip
+    passages = split_notes(pages)
+    # The totals are kept, even at the bottom of every page: no amount is dropped.
+    assert [(p.heading, p.text) for p in passages] == [
+        (f"Note {n} : {subject}", text) for n, (subject, text) in enumerate(notes, 10)
+    ]
+    # On two pages only, a repeated line is kept: it may be part of a note.
+    assert len(split_notes(pages[:2])[0].text.splitlines()) == 2

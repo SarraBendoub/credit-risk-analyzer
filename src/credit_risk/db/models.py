@@ -8,7 +8,7 @@ from sqlalchemy import Computed, ForeignKey, Index, Numeric, String, UniqueConst
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-EMBEDDING_DIMENSIONS = 1024  # of snowflake-arctic-embed2, the embedding model of the notes
+EMBEDDING_DIMENSIONS = 1024  # of bge-m3, the embedding model of the notes
 
 
 class Base(DeclarativeBase):

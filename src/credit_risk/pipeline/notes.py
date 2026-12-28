@@ -12,13 +12,21 @@ import logging
 import re
 from dataclasses import dataclass
 
-# A heading line: a note number ("Note 5", "5.", "3.1", "II-1", "VII.", "B)") followed by
-# words, short, possibly as a Markdown heading. Long numbered lines are list items.
-# Roman numerals and letters are capitals: "v" in "valeurs" is not a number.
+# A heading line: a note number ("Note 5", "Note N°31", "Note N°13-14", "5.", "3.1", "II-1",
+# "VII.", "B)", "B.10", "R6 –") followed by words, short, possibly as a Markdown heading.
+# Long numbered lines are list items. Roman numerals and letters are capitals: "v" in
+# "valeurs" is not a number.
 HEADING = re.compile(
-    r"^(?:#+\s*)?(?:(?i:note)\s+\d+[\s.:\-–]*|[IVX]+(?:\s*[-.]\s*\d+)*(?:\s*[-.):–]\s*|\s+)|"
-    r"\d+(?:\.\d+)+\s+|\d+(?:\.\d+)*\s*[-.):–]\s*|[A-H]\s*[-.)]\s+)[A-Za-zÀ-ÿ«\"]"
+    r"^(?:#+\s*)?(?:(?i:note)\s+(?:[Nn]\s*[°o]\s*)?\d+(?:\s*-\s*\d+)?[\s.:\-–]*|"
+    r"[IVX]+(?:\s*[-.]\s*\d+)*(?:\s*[-.):–]\s*|\s+)|"
+    r"\d+(?:\.\d+)+\s+|\d+(?:\.\d+)*\s*[-.):–]\s*|[A-H]\s*[-.)]\s+|"
+    r"[A-Z]\.\d+(?:\.\d+)*\s+|[A-Z]\d+\s*[-–.:)]\s*)"
+    r"[A-Za-zÀ-ÿ«\"]"
 )
+# An amount printed with thousands points ("41.666 DT", "1.351.492"): not a note number.
+AMOUNT_START = re.compile(r"^\d{1,3}(?:[.,]\d{3})+\b")
+LETTER = re.compile(r"[A-Za-zÀ-ÿ]")
+AMOUNT = re.compile(r"\d{1,3}(?:[ .,\u202f\xa0]\d{3})+")
 MARKDOWN_HEADING = re.compile(r"^#+\s+\S")
 MAX_HEADING_LENGTH = 90
 PASSAGE_SIZE = 1200  # characters: about a paragraph or a small table
@@ -41,6 +49,8 @@ def is_heading(line: str) -> bool:
     line = line.strip()
     if not line or len(line) > MAX_HEADING_LENGTH or re.search(r"\d[\d ]{3,}", line[6:]):
         return False  # empty, a sentence, or a table row with amounts
+    if AMOUNT_START.match(line):
+        return False
     return bool(HEADING.match(line) or MARKDOWN_HEADING.match(line))
 
 
@@ -51,10 +61,12 @@ def clean_heading(line: str) -> str:
 def add_passage(passages: list[Passage], number: int, heading: str | None, lines: list[str]):
     """Add the lines as a passage; a short piece of the same note on the same page joins
     the passage before it. A short passage under its own heading is kept: "Néant." is an
-    answer."""
+    answer. A text without a letter is a page number; a short text before any heading is a
+    page title ("Notes aux États Financiers"): they say nothing, and some embedding models
+    rank such short texts first."""
     body = "\n".join(lines).strip()
-    if not body:
-        return
+    if not LETTER.search(body) or (heading is None and len(body) < MIN_PASSAGE):
+        return  # nothing, a page number, or a page title
     last = passages[-1] if passages else None
     if len(body) < MIN_PASSAGE and last and (last.page_number, last.heading) == (number, heading):
         passages[-1] = Passage(number, heading, f"{last.text}\n{body}")
@@ -62,15 +74,43 @@ def add_passage(passages: list[Passage], number: int, heading: str | None, lines
         passages.append(Passage(number, heading, body))
 
 
+EDGE_LINES = 3  # running headers and footers are among the first or last lines of a page
+
+
+def edge_key(line: str) -> str:
+    """A line without its digits: "13 | P a g e" and "14 | P a g e" are the same footer."""
+    return re.sub(r"\d+", "#", line.strip().lower())
+
+
+def running_lines(pages: list[tuple[int, str]]) -> set[str]:
+    """The headers and footers repeated on most notes pages (at least 3): the company name,
+    "Notes aux états financiers", "Rapport ... 13 | Page"."""
+    counts: dict[str, int] = {}
+    for _, text in pages:
+        lines = [line for line in text.splitlines() if line.strip()]
+        edges = lines[:EDGE_LINES] + lines[-EDGE_LINES:]
+        # A line with an amount ("Total 12 345 678") is never a running line: no figure is
+        # dropped.
+        for key in {edge_key(line) for line in edges if not AMOUNT.search(line)}:
+            if len(LETTER.findall(key)) >= 10:
+                counts[key] = counts.get(key, 0) + 1
+    least = max(3, len(pages) // 2)
+    return {key for key, count in counts.items() if count >= least}
+
+
 def split_notes(pages: list[tuple[int, str]], size: int = PASSAGE_SIZE) -> list[Passage]:
     """The passages of the notes pages, given as (page number, text) in page order; a
-    passage is cut once it reaches `size` characters."""
+    passage is cut once it reaches `size` characters. Running headers and footers are left
+    out."""
     passages: list[Passage] = []
     heading: str | None = None
+    running = running_lines(pages)
     for number, text in pages:
         lines: list[str] = []
         for raw in text.splitlines():
             line = raw.rstrip()
+            if edge_key(line) in running:
+                continue
             if is_heading(line):
                 add_passage(passages, number, heading, lines)
                 lines = []
