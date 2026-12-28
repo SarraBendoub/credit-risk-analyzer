@@ -639,10 +639,10 @@ def test_the_notes_are_split_and_saved_with_their_embedding(tmp_path, monkeypatc
     session, job = run_with_notes(tmp_path, monkeypatch)
     try:
         assert job.status == "done"
-        title, chunk = session.scalars(
-            select(NoteChunk).where(NoteChunk.document_id == job.document_id).order_by(NoteChunk.id)
+        # The page title before the first heading is not a passage.
+        [chunk] = session.scalars(
+            select(NoteChunk).where(NoteChunk.document_id == job.document_id)
         ).all()
-        assert (title.heading, title.text) == (None, "NOTES AUX ETATS FINANCIERS")
         assert (chunk.page_number, chunk.heading) == (2, "X. ENGAGEMENTS HORS BILAN")
         assert chunk.text.startswith("La société a donné une hypothèque")
         assert len(chunk.embedding) == 1024
@@ -658,10 +658,10 @@ def test_without_the_embedding_model_the_notes_are_searched_by_words(
     session, job = run_with_notes(tmp_path, monkeypatch)
     try:
         assert job.status == "done"
-        title, chunk = session.scalars(
-            select(NoteChunk).where(NoteChunk.document_id == job.document_id).order_by(NoteChunk.id)
+        # The page title before the first heading is not a passage.
+        [chunk] = session.scalars(
+            select(NoteChunk).where(NoteChunk.document_id == job.document_id)
         ).all()
-        assert (title.heading, title.text) == (None, "NOTES AUX ETATS FINANCIERS")
         assert chunk.embedding is None
         assert "notes_not_embedded" in session.get(Document, job.document_id).warnings
     finally:

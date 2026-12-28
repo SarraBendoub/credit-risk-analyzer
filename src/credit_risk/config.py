@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     # Writes the report summary; chosen by evaluation/evaluate_report_summary.py (MLflow).
     summary_model: str = "qwen3:4b"
     # Embeds the notes; chosen by evaluation/evaluate_notes_search.py (see MLflow).
-    embedding_model: str = "snowflake-arctic-embed2"
+    embedding_model: str = "bge-m3"
     storage_dir: str = "storage"
     # Where the review screen reaches the API.
     api_url: str = "http://localhost:8000"

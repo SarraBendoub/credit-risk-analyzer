@@ -106,15 +106,22 @@ Limits: the labels come from heading words, which favours the word search (and t
 
 ### Embedding model and passage size
 
-Three multilingual embedding models served by Ollama, with passages cut at 600, 1,200 or 2,000 characters, searched by meaning. The rule was fixed before measuring: the best score on development; pairs within 2 points of the best are tied, and among them the one that gives the agent's LLM the fewest characters to read (the 5 passages), then the fastest to embed.
+Three multilingual embedding models served by Ollama, with passages cut at 600, 1,200 or 2,000 characters, searched by meaning. Characters returned: what the agent's LLM reads per search (5 passages).
 
 | Development, 166 questions | 600 | 1,200 | 2,000 |
 |---|---|---|---|
-| bge-m3 | **92%** (2,510 characters) | 90% (3,669) | 90% (4,456) |
-| **snowflake-arctic-embed2** | 89% (1,632) | **90% (2,068)** | 87% (2,445) |
-| granite-embedding:278m | 84% (2,333) | 87% (3,036) | 89% (3,634) |
+| **bge-m3** | 92% (2,569 characters) | **90% (3,800)** | 90% (4,637) |
+| snowflake-arctic-embed2 | 90% (1,808) | 90% (2,390) | 89% (2,869) |
+| granite-embedding:278m | 85% (2,430) | 87% (3,174) | 89% (3,821) |
 
-bge-m3 at 600 has the best score; bge-m3 at 1,200 and 2,000 and snowflake-arctic-embed2 at 1,200 are within 2 points. Of those, snowflake-arctic-embed2 at 1,200 returns the fewest characters, so it was chosen. On test, measured once: 87% (2,223 characters) against 88% for bge-m3 at 1,200 (3,468 characters), so the same score with 36% less text for the LLM to read. It finds paraphrases a little less often (80% against 85%) and accounting terms more often (94% against 91%). Embedding takes 0.08 seconds per notes page with both.
+| Test, 108 questions, measured once | Score | Characters |
+|---|---|---|
+| **bge-m3, 1,200** | **88%** | 3,516 |
+| bge-m3, 600 | 85% | 2,515 |
+| snowflake-arctic-embed2, 600 | 87% | 1,876 |
 
-Limits: a right page is not a full answer. A model that returns shorter passages gives the LLM less text, which is faster but may leave out part of the note; the agent's evaluation measures the answers themselves. A passage is embedded without the "query" prefix some models recommend for questions.
+The differences are within the uncertainty of the measure: with about 100 questions, a score of 88% is known to about ±6 points, and the order of the pairs changes between development and test. No pair is better, so the first setting is kept: bge-m3 with passages of up to 1,200 characters.
 
+The rule fixed before measuring broke ties by the fewest characters returned. Checking the results showed why that tie-break does not work: snowflake-arctic-embed2 returns fewer characters because it prefers short passages (362 characters on average against 514 for bge-m3), and it ranked first the page titles "Notes aux États Financiers" that the split then kept as passages. Fewer characters then means less of the note, not a cheaper search. The page titles are no longer passages, the comparison was run again, and the tie-break was dropped.
+
+Limits: a right page is not a full answer; the agent's evaluation measures the answers, and the passage size can be checked again there. A question is embedded without the "query" prefix some models recommend.

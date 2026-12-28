@@ -51,9 +51,10 @@ def clean_heading(line: str) -> str:
 def add_passage(passages: list[Passage], number: int, heading: str | None, lines: list[str]):
     """Add the lines as a passage; a short piece of the same note on the same page joins
     the passage before it. A short passage under its own heading is kept: "Néant." is an
-    answer."""
+    answer. A short text before any heading is a page title ("Notes aux États
+    Financiers"): it says nothing, and some embedding models rank such short texts first."""
     body = "\n".join(lines).strip()
-    if not body:
+    if not body or (heading is None and len(body) < MIN_PASSAGE):
         return
     last = passages[-1] if passages else None
     if len(body) < MIN_PASSAGE and last and (last.page_number, last.heading) == (number, heading):

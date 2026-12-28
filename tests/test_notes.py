@@ -37,7 +37,7 @@ def test_a_passage_keeps_its_page_and_the_heading_of_its_note():
         ]
     )  # fmt: skip
     assert passages == [
-        Passage(6, None, "NOTES AUX ETATS FINANCIERS"),
+        # The page title before the first heading says nothing: it is not a passage.
         Passage(
             6,
             "I-5 Les stocks",
@@ -50,7 +50,7 @@ def test_a_passage_keeps_its_page_and_the_heading_of_its_note():
         ),
         Passage(7, "I-6 Les placements", "Néant."),  # short, but an answer
     ]
-    assert passages[1].searchable.startswith("I-5 Les stocks\nLes stocks sont valorisés")
+    assert passages[0].searchable.startswith("I-5 Les stocks\nLes stocks sont valorisés")
 
 
 def test_a_long_note_is_cut_into_passages_on_the_same_page():

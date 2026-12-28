@@ -21,8 +21,11 @@ paraphrases, as analysts do not use the words of the headings. Chosen: meaning.
 
 Rule 2, embedding model and passage size, fixed before measuring them: the pair with the
 best meaning_hit_at_5 on development; pairs within 0.02 of the best are tied, and among
-them the one that returns the fewest characters, then the fastest to embed. Test is then
-measured once, with the chosen pair and the one used before (bge-m3, 1200).
+them the one that returns the fewest characters, then the fastest to embed. The
+characters tie-break was dropped after the first results: a model that prefers short
+passages returns fewer characters without being cheaper (docs/evaluation.md). The
+differences between pairs were within the uncertainty of the measure, so bge-m3 with
+passages of 1,200 characters was kept.
 
 A model whose vectors are shorter than the database column is padded with zeros, which
 changes no cosine distance, so no ranking.
