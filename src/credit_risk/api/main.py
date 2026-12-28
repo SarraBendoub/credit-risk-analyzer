@@ -4,8 +4,9 @@ from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
+import ollama
 import pypdfium2 as pdfium
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, UploadFile
 from sqlalchemy import func, select
@@ -22,7 +23,10 @@ from credit_risk.api.schemas import (
     Progress,
     RatioInput,
     RatioOut,
+    ReportIn,
+    ReportOut,
     StatementPage,
+    SummaryOut,
     ValueOut,
 )
 from credit_risk.config import settings
@@ -34,6 +38,7 @@ from credit_risk.db.models import (
     ExtractedValue,
     Job,
     Page,
+    Report,
     StepRun,
 )
 from credit_risk.db.session import get_session
@@ -43,8 +48,13 @@ from credit_risk.pipeline.numbers import AmountError, parse_amount
 from credit_risk.pipeline.ratios import calculate_ratios, needed_fields
 from credit_risk.pipeline.statements import NOTES, OTHER
 from credit_risk.pipeline.steps import STEPS, run_checks, statement_type_of
+from credit_risk.report.content import FigureIn, OutOfScope, build_report
+from credit_risk.report.content import Report as ReportContent
+from credit_risk.report.pdf import render_pdf
+from credit_risk.report.summary import SummaryWriter
 from credit_risk.statement_types import StatementType
 from credit_risk.storage import compute_hash, save_file
+from credit_risk.tracing import start_tracing
 
 app = FastAPI(title="Credit Risk Analyzer")
 
@@ -430,11 +440,17 @@ def delete_document(document_id: int, session: SessionDependency) -> None:
     if running is not None:
         raise HTTPException(409, "The document is being processed: delete it once it is done.")
     stored = Path(document.file_path)
+    reports = [Path(path) for path in session.scalars(
+        select(Report.file_path).where(Report.document_id == document.id)
+    )]  # fmt: skip
     session.delete(document)
     session.commit()
     # Only the application's own copy is removed, never a file elsewhere on the disk.
     if stored.parent.resolve() == Path(settings.storage_dir).resolve():
         stored.unlink(missing_ok=True)
+    for path in reports:
+        if path.parent.resolve() == reports_dir().resolve():
+            path.unlink(missing_ok=True)
 
 
 @app.get("/documents/{document_id}")
@@ -596,3 +612,120 @@ def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
                 )
             )
     return result
+
+
+# --- Report --------------------------------------------------------------------------
+
+
+def reports_dir() -> Path:
+    return Path(settings.storage_dir) / "reports"
+
+
+def summary_writer() -> SummaryWriter:
+    """The LLM that writes report summaries; replaced in the tests."""
+    start_tracing()  # each summary is traced in MLflow when it runs
+    return SummaryWriter(settings.summary_model, ollama.Client(settings.ollama_url))
+
+
+def report_content(session: Session, document: Document) -> ReportContent:
+    """The content of the report, from the accepted real figures of the document."""
+    require_review(document)
+    figures: dict[date, dict[str, FigureIn]] = {}
+    for value in session.scalars(
+        select(ExtractedValue).where(
+            ExtractedValue.document_id == document.id, ExtractedValue.column_type == REAL
+        )
+    ):
+        figures.setdefault(value.period_end, {})[value.field] = FigureIn(
+            value.value, value.raw_text, value.page_number, value.accepted
+        )
+    if not any(figure.accepted for found in figures.values() for figure in found.values()):
+        raise HTTPException(422, "No figure is accepted yet: accept figures first.")
+    company = session.get(Company, document.company_id) if document.company_id else None
+    try:
+        return build_report(
+            statement_type_of(session, document),
+            company.name if company else None,
+            document.unit,
+            document.warnings or [],
+            figures,
+            document.period_end,
+        )
+    except OutOfScope as error:
+        raise HTTPException(
+            422, f"Out of the scope of version 1 ({error}): no report is made."
+        ) from error
+
+
+@app.post("/documents/{document_id}/summary")
+def write_summary(
+    document_id: int, session: SessionDependency, language: Literal["en", "fr"] = "fr"
+) -> SummaryOut:
+    """A summary draft written by the local LLM, with the accepted values put in by code.
+    It is not saved: the analyst reads it, edits it, then creates the report."""
+    content = report_content(session, get_document(session, document_id))
+    writer = summary_writer()
+    draft = writer.write(content, language)
+    return SummaryOut(
+        text=draft.text,
+        template=draft.template,
+        problems=draft.problems,
+        attempts=draft.attempts,
+        seconds=round(draft.seconds, 2),
+        model=writer.model,
+    )
+
+
+def report_out(report: Report) -> ReportOut:
+    return ReportOut(
+        id=report.id,
+        document_id=report.document_id,
+        language=report.language,
+        summary_by=report.summary_by,
+        created_at=report.created_at,
+    )
+
+
+@app.post("/documents/{document_id}/reports", status_code=201)
+def create_report(document_id: int, choice: ReportIn, session: SessionDependency) -> ReportOut:
+    """The PDF report, from the accepted figures and the summary the analyst kept; the
+    file is saved and kept with the document."""
+    document = get_document(session, document_id)
+    content = report_content(session, document)
+    summary = (choice.summary or "").strip() or None
+    pdf = render_pdf(content, summary, choice.summary_by, choice.language)
+    report = Report(
+        document_id=document.id,
+        language=choice.language,
+        summary=summary,
+        summary_by=choice.summary_by,
+        model=choice.model if choice.summary_by == "llm" else None,
+        file_path="",
+    )
+    session.add(report)
+    session.flush()
+    folder = reports_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"document_{document.id}_report_{report.id}.pdf"
+    path.write_bytes(pdf)
+    report.file_path = str(path)
+    session.commit()
+    return report_out(report)
+
+
+@app.get("/documents/{document_id}/reports")
+def list_reports(document_id: int, session: SessionDependency) -> list[ReportOut]:
+    """The reports created for a document, the latest first."""
+    document = get_document(session, document_id)
+    reports = session.scalars(
+        select(Report).where(Report.document_id == document.id).order_by(Report.id.desc())
+    )
+    return [report_out(report) for report in reports]
+
+
+@app.get("/reports/{report_id}/file")
+def report_file(report_id: int, session: SessionDependency) -> Response:
+    report = session.get(Report, report_id)
+    if report is None or not Path(report.file_path).is_file():
+        raise HTTPException(404, f"Report {report_id} not found.")
+    return Response(Path(report.file_path).read_bytes(), media_type="application/pdf")

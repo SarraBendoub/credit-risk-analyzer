@@ -6,6 +6,7 @@ the document's unit, as printed in the PDF.
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -164,3 +165,30 @@ class RatioOut(BaseModel):
     inputs: list[RatioInput]
     accepted: bool  # every figure it uses is accepted by the analyst
     formula_version: str  # fingerprint of the formula and the derived values it uses
+
+
+class SummaryOut(BaseModel):
+    """A summary draft of the LLM: `text` is filled in by the code, None when every
+    attempt was refused; `problems` are those of the last attempt."""
+
+    text: str | None
+    template: str
+    problems: list[str]
+    attempts: int
+    seconds: float
+    model: str
+
+
+class ReportIn(BaseModel):
+    language: Literal["en", "fr"] = "fr"
+    summary: str | None = None
+    summary_by: Literal["llm", "analyst"] = "analyst"
+    model: str | None = None
+
+
+class ReportOut(BaseModel):
+    id: int
+    document_id: int
+    language: str
+    summary_by: str
+    created_at: datetime

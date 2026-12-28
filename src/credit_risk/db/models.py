@@ -115,6 +115,25 @@ class Correction(Base):
     corrected_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class Report(Base):
+    """A PDF report the analyst created: kept with its file, because it is human work that
+    may have been sent to the credit committee."""
+
+    __tablename__ = "report"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("document.id", ondelete="CASCADE"), index=True
+    )
+    language: Mapped[str] = mapped_column(String(2))
+    summary: Mapped[str | None]
+    # Who wrote the summary: "llm" (kept as the LLM wrote it) or "analyst".
+    summary_by: Mapped[str] = mapped_column(String(10))
+    model: Mapped[str | None] = mapped_column(String(100))
+    file_path: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class NoteChunk(Base):
     __tablename__ = "note_chunk"
 

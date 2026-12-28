@@ -9,6 +9,7 @@ Run with: streamlit run src/credit_risk/ui/app.py (the API must be running).
 import streamlit as st
 
 from credit_risk.config import settings
+from credit_risk.report.content import OUT_OF_SCOPE
 from credit_risk.ui import client as api_client
 from credit_risk.ui.client import ApiError
 from credit_risk.ui.review import (
@@ -292,8 +293,8 @@ counts = st.columns(2)
 counts[0].metric(t("values"), len(values))
 counts[1].metric(t("missing"), len(document["missing_fields"]))
 
-document_tab, read_tab, processed_tab, ratios_tab = st.tabs(
-    [t("tab.document"), t("tab.read"), t("tab.processed"), t("tab.ratios")]
+document_tab, read_tab, processed_tab, ratios_tab, report_tab = st.tabs(
+    [t("tab.document"), t("tab.read"), t("tab.processed"), t("tab.ratios"), t("tab.report")]
 )
 pages = api.pages(document_id)
 
@@ -440,3 +441,64 @@ with ratios_tab:
                 st.markdown(f"**{word(language, 'family', family)}**")
                 for item in in_family:
                     show_ratio(item)
+
+# --- The report ----------------------------------------------------------------------------
+with report_tab:
+    outside = [warning for warning in document["warnings"] if warning in OUT_OF_SCOPE]
+    if outside:
+        names = ", ".join(word(language, "warning", warning) for warning in outside)
+        st.info(t("report.out_of_scope", warnings=names))
+    elif not any(value["accepted"] for value in values.values()):
+        st.info(t("report.no_figure"))
+    else:
+        st.caption(t("report.explained"))
+        if ratios:
+            latest = [r for r in ratios if r["period_end"] == ratios[0]["period_end"]]
+            verified = sum(1 for r in latest if r["accepted"])
+            st.caption(t("report.verified", verified=verified, total=len(latest)))
+        summary_key, llm_key = f"summary_{document_id}", f"summary_llm_{document_id}"
+        if st.button(t("report.write_summary"), key="write_summary"):
+            try:
+                with st.spinner(t("report.writing")):
+                    draft = api.summary(document_id, language)
+                if draft["text"]:
+                    st.session_state[summary_key] = draft["text"]
+                    st.session_state[llm_key] = (draft["text"], draft["model"])
+                else:
+                    st.warning(t("report.summary_refused", problems="; ".join(draft["problems"])))
+            except ApiError as error:
+                st.error(str(error))
+        summary = st.text_area(t("report.summary_text"), key=summary_key, height=200)
+        if st.button(t("report.create"), type="primary", key="create_report"):
+            written, model = st.session_state.get(llm_key, (None, None))
+            by_llm = bool(summary) and summary == written
+            try:
+                created = api.create_report(
+                    document_id,
+                    language,
+                    summary or None,
+                    "llm" if by_llm else "analyst",
+                    model if by_llm else None,
+                )
+                st.success(t("report.created", id=created["id"]))
+            except ApiError as error:
+                st.error(str(error))
+        reports = api.reports(document_id)
+        if reports:
+            st.subheader(t("report.previous_reports"))
+            chosen = st.selectbox(
+                t("report.previous_reports"),
+                reports,
+                format_func=lambda r: t("report.option", id=r["id"], created=r["created_at"][:16]),
+                key="report_choice",
+                label_visibility="collapsed",
+            )
+            content = api.report_file(chosen["id"])
+            st.download_button(
+                t("report.download"),
+                content,
+                file_name=f"report_{document_id}_{chosen['id']}.pdf",
+                mime="application/pdf",
+                key="download_report",
+            )
+            st.pdf(content, height=800)

@@ -13,6 +13,7 @@ EXPECTED_TABLES = {
     "note_chunk",
     "job",
     "step_run",
+    "report",
 }
 
 

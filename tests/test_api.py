@@ -2,12 +2,15 @@ import uuid
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 
+import pypdfium2 as pdfium
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import func, select
 
+from credit_risk.api import main
 from credit_risk.api.main import app
 from credit_risk.config import settings
 from credit_risk.db.models import (
@@ -17,9 +20,11 @@ from credit_risk.db.models import (
     ExtractedValue,
     Job,
     Page,
+    Report,
     StepRun,
 )
 from credit_risk.db.session import SessionLocal
+from credit_risk.report.summary import SummaryWriter
 
 client = TestClient(app)
 
@@ -374,3 +379,67 @@ def test_a_document_being_processed_says_which_step_runs():
         4,
         8,
     )
+
+
+# --- Report ------------------------------------------------------------------------------
+
+
+class FakeLLM:
+    def __init__(self, *answers: str) -> None:
+        self.answers = list(answers)
+
+    def chat(self, model, messages, options, think):
+        return SimpleNamespace(message=SimpleNamespace(content=self.answers.pop(0)))
+
+
+def accept(document_id: int, *fields: str) -> None:
+    found = values_of(document_id)
+    for field in fields:
+        assert client.post(f"/values/{found[field]['id']}/accept").status_code == 200
+
+
+def test_no_report_before_a_figure_is_accepted(reviewed_document):
+    response = client.post(f"/documents/{reviewed_document}/summary")
+    assert response.status_code == 422
+    assert response.json()["detail"] == "No figure is accepted yet: accept figures first."
+
+
+def test_the_report_uses_the_accepted_figures_and_is_kept(reviewed_document, monkeypatch):
+    accept(reviewed_document, "current_assets_total", "current_liabilities_total")
+    llm = FakeLLM("La liquidité générale est de {current_ratio}.")
+    monkeypatch.setattr(main, "summary_writer", lambda: SummaryWriter("fake-model", llm))
+    draft = client.post(f"/documents/{reviewed_document}/summary").json()
+    # 301 000 000 / 250 000 000, put in by the code.
+    assert draft["text"] == "La liquidité générale est de 1,20x."
+    assert (draft["problems"], draft["attempts"], draft["model"]) == ([], 1, "fake-model")
+
+    body = {"language": "fr", "summary": draft["text"], "summary_by": "llm", "model": "fake"}
+    created = client.post(f"/documents/{reviewed_document}/reports", json=body)
+    assert created.status_code == 201
+    listed = client.get(f"/documents/{reviewed_document}/reports").json()
+    assert [r["id"] for r in listed] == [created.json()["id"]]
+    content = client.get(f"/reports/{created.json()['id']}/file").content
+    pdf = pdfium.PdfDocument(content)
+    text = "".join(page.get_textpage().get_text_range() for page in pdf)
+    pdf.close()
+    assert "La liquidité générale est de 1,20x." in text
+    # The equity is printed but not accepted: its ratios are not verified, not shown.
+    assert "Non vérifiés par l'analyste" in text and "Autonomie financière" in text
+    with SessionLocal() as session:
+        report = session.get(Report, created.json()["id"])
+        assert (report.summary_by, report.model) == ("llm", "fake")
+        stored = Path(report.file_path)
+    assert stored.parent == Path(settings.storage_dir) / "reports"
+
+    client.delete(f"/documents/{reviewed_document}")
+    assert not stored.exists()  # deleted with its document
+
+
+def test_a_document_out_of_scope_gets_no_report(reviewed_document):
+    accept(reviewed_document, "total_equity")
+    with SessionLocal() as session:
+        session.get(Document, reviewed_document).warnings = ["interim"]
+        session.commit()
+    response = client.post(f"/documents/{reviewed_document}/reports", json={})
+    assert response.status_code == 422
+    assert response.json()["detail"].startswith("Out of the scope of version 1 (interim)")
