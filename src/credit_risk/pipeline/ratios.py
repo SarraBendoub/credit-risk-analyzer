@@ -36,6 +36,15 @@ def to_dinars(value: Decimal, unit: str) -> Decimal:
     return value * UNIT_FACTORS[unit]
 
 
+def relative_change(now: float | None, before: float | None) -> float | None:
+    """The change from the previous period, as a share of the previous value: from -2 to
+    -1 is +50 % (an improvement), whatever the sign. None without both values or when the
+    previous one is zero."""
+    if now is None or before in (None, 0):
+        return None
+    return (now - before) / abs(before)
+
+
 def with_net_income(values: dict[str, Decimal]) -> dict[str, Decimal]:
     """Some income statements print no net income line (interim statements): it is then
     profit after tax plus extraordinary items, as the check net_income_adds_up states."""

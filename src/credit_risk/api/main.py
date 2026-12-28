@@ -1,6 +1,5 @@
 """The REST API: the single entry point of the application."""
 
-from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -42,10 +41,11 @@ from credit_risk.db.models import (
     StepRun,
 )
 from credit_risk.db.session import get_session
+from credit_risk.figures import ratio_fields, real_figures
 from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBLE
 from credit_risk.pipeline.metadata import REAL
 from credit_risk.pipeline.numbers import AmountError, parse_amount
-from credit_risk.pipeline.ratios import calculate_ratios, needed_fields
+from credit_risk.pipeline.ratios import calculate_ratios
 from credit_risk.pipeline.statements import NOTES, OTHER
 from credit_risk.pipeline.steps import STEPS, run_checks, statement_type_of
 from credit_risk.report.content import FigureIn, OutOfScope, build_report
@@ -563,13 +563,7 @@ def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
     in the order of the statement type."""
     document = get_document(session, document_id)
     statement_type = statement_type_of(session, document)
-    figures: dict[date, dict[str, ExtractedValue]] = {}
-    for value in session.scalars(
-        select(ExtractedValue).where(
-            ExtractedValue.document_id == document.id, ExtractedValue.column_type == REAL
-        )
-    ):
-        figures.setdefault(value.period_end, {})[value.field] = value
+    figures = real_figures(session, document)
     described = {ratio.id: ratio for ratio in statement_type.ratios}
     result = []
     for period_end in sorted(figures, reverse=True):
@@ -577,9 +571,7 @@ def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
         values = {field: value.value for field, value in found.items()}
         for calculated in calculate_ratios(statement_type, values, document.unit):
             about = described[calculated.id]
-            fields = sorted(needed_fields(statement_type, about.formula))
-            if "net_income" in fields and "net_income" not in found:
-                fields += ["profit_after_tax", "extraordinary_items"]  # the fallback used
+            fields = ratio_fields(statement_type, about.formula, found)
             inputs = [
                 RatioInput(
                     value_id=value.id,
@@ -630,15 +622,13 @@ def summary_writer() -> SummaryWriter:
 def report_content(session: Session, document: Document) -> ReportContent:
     """The content of the report, from the accepted real figures of the document."""
     require_review(document)
-    figures: dict[date, dict[str, FigureIn]] = {}
-    for value in session.scalars(
-        select(ExtractedValue).where(
-            ExtractedValue.document_id == document.id, ExtractedValue.column_type == REAL
-        )
-    ):
-        figures.setdefault(value.period_end, {})[value.field] = FigureIn(
-            value.value, value.raw_text, value.page_number, value.accepted
-        )
+    figures = {
+        period_end: {
+            field: FigureIn(value.value, value.raw_text, value.page_number, value.accepted)
+            for field, value in found.items()
+        }
+        for period_end, found in real_figures(session, document).items()
+    }
     if not any(figure.accepted for found in figures.values() for figure in found.values()):
         raise HTTPException(422, "No figure is accepted yet: accept figures first.")
     company = session.get(Company, document.company_id) if document.company_id else None

@@ -237,11 +237,15 @@ flowchart LR
 
 | Tool | Returns |
 |---|---|
-| `get_values` | Accepted figures for a company and period |
-| `get_ratios` | Calculated ratios and their change between periods |
+| `get_values` | The figures of the document's real columns (pro forma left out), for the asked fields and period: as printed, in dinars, with their page and whether the analyst accepted them; the asked fields not found are listed |
+| `get_ratios` | The ratios of each real period, calculated by code from the current figures and written as text ("1,20x", "15,6 %"), with the previous period's value, the change, the figures used with their page, and why a ratio has no value |
 | `search_notes` | The 5 most relevant note passages, with their heading and page. Search by meaning (cosine distance in pgvector) was measured better than by words or hybrid (see [evaluation](evaluation.md#search-of-the-notes)); without the question's embedding, PostgreSQL French full-text search. This is the retrieval (RAG) part of the agent. |
 
-The agent only answers from tool results and cites the page of every fact it uses from the notes. It never calculates figures itself. Every agent run is traced in MLflow.
+The tools are plain functions (`agent/tools.py`); every fact they return carries its document and page. A wrong argument (an unknown field, ratio or period) gives the LLM a message listing what it can ask instead.
+
+Unlike the report, the agent also uses figures the analyst has not accepted yet, so that it helps during the review: each such figure, and each ratio using one, is marked as not verified, and the answer must say so. The report stays limited to accepted figures.
+
+The agent only answers from tool results and cites the page of every fact it uses. It never calculates figures itself: amounts, ratios and changes reach it already written by code (decision 003). Every agent run is traced in MLflow.
 
 ## 9. Quality: evaluation and monitoring
 
