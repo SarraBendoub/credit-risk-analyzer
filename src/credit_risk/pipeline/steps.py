@@ -10,8 +10,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from credit_risk.config import settings
-from credit_risk.db.models import CheckResult, Company, Document, ExtractedValue, Page
-from credit_risk.pipeline import checks, digital, scanned
+from credit_risk.db.models import CheckResult, Company, Document, ExtractedValue, NoteChunk, Page
+from credit_risk.pipeline import checks, digital, notes, scanned
 from credit_risk.pipeline.checks import CheckedValue
 from credit_risk.pipeline.llm_labels import CONFIRMED, LabelMapper, map_unknown_rows
 from credit_risk.pipeline.metadata import Column, detect_metadata
@@ -22,6 +22,8 @@ from credit_risk.statement_types import StatementType, get_statement_type
 
 DEFAULT_STATEMENT_TYPE = "non_financial"
 LLM_UNAVAILABLE = "llm_unavailable"  # document warning: unknown labels were not mapped
+# Document warning: the notes are searched by their words only, not by their meaning.
+NOTES_NOT_EMBEDDED = "notes_not_embedded"
 LLM_ATTEMPTS = 2
 
 log = logging.getLogger(__name__)
@@ -264,6 +266,41 @@ def columns_of(page: Page) -> list[Column] | None:
 
 Step = Callable[[Session, Document], None]
 
+
+def embedder():
+    """The Ollama client that computes embeddings (replaced by a fake one in tests)."""
+    return ollama.Client(settings.ollama_url)
+
+
+def index_notes(session: Session, document: Document) -> None:
+    """Split the notes pages into passages and save them with their embedding, for the
+    agent's search. Without the embedding model, they are saved for search by words."""
+    session.execute(delete(NoteChunk).where(NoteChunk.document_id == document.id))
+    pages = session.scalars(
+        select(Page)
+        .where(Page.document_id == document.id, Page.statement_type == NOTES)
+        .order_by(Page.number)
+    ).all()
+    passages = notes.split_notes([(page.number, page.text or "") for page in pages])
+    if not passages:
+        return
+    vectors = notes.embed(
+        [passage.searchable for passage in passages], embedder(), settings.embedding_model
+    )
+    if vectors is None:
+        document.warnings = [*(document.warnings or []), NOTES_NOT_EMBEDDED]
+    for index, passage in enumerate(passages):
+        session.add(
+            NoteChunk(
+                document_id=document.id,
+                page_number=passage.page_number,
+                heading=passage.heading,
+                text=passage.text,
+                embedding=vectors[index] if vectors else None,
+            )
+        )
+
+
 STEPS: list[tuple[str, Step]] = [
     ("check_file", check_file),
     ("detect_pages", detect_pages),
@@ -273,4 +310,5 @@ STEPS: list[tuple[str, Step]] = [
     ("detect_metadata", detect_document_metadata),
     ("map_values", map_values),
     ("run_checks", run_checks),
+    ("index_notes", index_notes),
 ]

@@ -16,6 +16,7 @@ from credit_risk.db.models import (
     Document,
     ExtractedValue,
     Job,
+    NoteChunk,
     Page,
     StepRun,
 )
@@ -88,6 +89,25 @@ def fake_llm(monkeypatch):
         steps, "label_mapper", lambda statement_type: LabelMapper(statement_type, "fake", llm)
     )
     return llm
+
+
+class FakeEmbedder:
+    """Gives each text a vector of the embedding size, like Ollama's embed, or fails."""
+
+    fails = False
+
+    def embed(self, model, input):
+        if self.fails:
+            raise ConnectionError("Ollama is not running")
+        return SimpleNamespace(embeddings=[[float(len(text) % 7)] * 1024 for text in input])
+
+
+@pytest.fixture(autouse=True)
+def fake_embedder(monkeypatch):
+    """Replace the embedding model: tests run without Ollama."""
+    embedder = FakeEmbedder()
+    monkeypatch.setattr(steps, "embedder", lambda: embedder)
+    return embedder
 
 
 def add_job(file_path: str) -> int:
@@ -593,3 +613,56 @@ def test_check_results_are_saved_and_failed_values_are_flagged(tmp_path, monkeyp
             select(func.count()).where(CheckResult.document_id == job.document_id)
         )
         assert count == len(results)
+
+
+NOTES = """NOTES AUX ETATS FINANCIERS
+X. ENGAGEMENTS HORS BILAN
+La société a donné une hypothèque de premier rang sur son terrain industriel en garantie
+d'un crédit à moyen terme accordé par la banque."""
+
+
+def run_with_notes(tmp_path, monkeypatch):
+    """A document whose second page is a notes page after the balance sheet."""
+    use_pages(
+        monkeypatch,
+        {1: digital.PageContent(text=ASSETS, tables=[assets_table()]),
+         2: digital.PageContent(text=NOTES)},
+    )  # fmt: skip
+    add_job(make_pdf(tmp_path))
+    session = SessionLocal()
+    job = claim_next_job(session)
+    run_job(session, job)
+    return session, job
+
+
+def test_the_notes_are_split_and_saved_with_their_embedding(tmp_path, monkeypatch):
+    session, job = run_with_notes(tmp_path, monkeypatch)
+    try:
+        assert job.status == "done"
+        title, chunk = session.scalars(
+            select(NoteChunk).where(NoteChunk.document_id == job.document_id).order_by(NoteChunk.id)
+        ).all()
+        assert (title.heading, title.text) == (None, "NOTES AUX ETATS FINANCIERS")
+        assert (chunk.page_number, chunk.heading) == (2, "X. ENGAGEMENTS HORS BILAN")
+        assert chunk.text.startswith("La société a donné une hypothèque")
+        assert len(chunk.embedding) == 1024
+        assert "notes_not_embedded" not in session.get(Document, job.document_id).warnings
+    finally:
+        session.close()
+
+
+def test_without_the_embedding_model_the_notes_are_searched_by_words(
+    tmp_path, monkeypatch, fake_embedder
+):
+    fake_embedder.fails = True
+    session, job = run_with_notes(tmp_path, monkeypatch)
+    try:
+        assert job.status == "done"
+        title, chunk = session.scalars(
+            select(NoteChunk).where(NoteChunk.document_id == job.document_id).order_by(NoteChunk.id)
+        ).all()
+        assert (title.heading, title.text) == (None, "NOTES AUX ETATS FINANCIERS")
+        assert chunk.embedding is None
+        assert "notes_not_embedded" in session.get(Document, job.document_id).warnings
+    finally:
+        session.close()

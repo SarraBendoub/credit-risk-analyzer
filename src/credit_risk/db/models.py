@@ -4,8 +4,8 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import ForeignKey, Numeric, String, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import Computed, ForeignKey, Index, Numeric, String, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -135,15 +135,34 @@ class Report(Base):
 
 
 class NoteChunk(Base):
+    """A passage of the notes, on one page, under the heading of its note: what the agent
+    searches, by meaning (embedding) and by words (French full-text search)."""
+
     __tablename__ = "note_chunk"
+    __table_args__ = (
+        Index("ix_note_chunk_search", "search", postgresql_using="gin"),
+        Index(
+            "ix_note_chunk_embedding",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     document_id: Mapped[int] = mapped_column(
         ForeignKey("document.id", ondelete="CASCADE"), index=True
     )
     page_number: Mapped[int]
+    heading: Mapped[str | None]
     text: Mapped[str]
-    embedding: Mapped[list[float]] = mapped_column(Vector(1024))
+    # None when the embedding model could not be reached: the passage is still found by
+    # its words.
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(1024))
+    search: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed("to_tsvector('french', coalesce(heading, '') || ' ' || text)", persisted=True),
+    )
 
 
 class Job(Base):
