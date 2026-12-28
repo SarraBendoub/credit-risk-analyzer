@@ -25,11 +25,11 @@ python -m pip install --force-reinstall --no-deps "torch==2.15.0+cu132" "torchvi
 python -c "import torch; print(torch.cuda.is_available())"   # True
 ```
 
-The local models run in [Ollama](https://ollama.com): `qwen3:4b` maps unknown labels and writes the report summary, `bge-m3` embeds the notes for search.
+The local models run in [Ollama](https://ollama.com): `qwen3:4b` maps unknown labels and writes the report summary, `snowflake-arctic-embed2` embeds the notes for search.
 
 ```powershell
 ollama pull qwen3:4b
-ollama pull bge-m3
+ollama pull snowflake-arctic-embed2
 ```
 
 Ollama uses the GPU on its own. If `ollama ps` shows `100% CPU` with a free GPU, its GPU check failed at start-up (the server log says "GPU discovery watchdog timed out"): quit Ollama and start it again.
