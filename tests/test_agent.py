@@ -1,0 +1,103 @@
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage
+
+from credit_risk.agent.graph import NO_ANSWER, DocumentAgent, known_numbers, problems_of
+from credit_risk.db.session import SessionLocal
+
+TOTAL_ASSETS = '{"field": "total_assets", "printed": "874 050 799", "page": 2}'
+RIGHT = "Le total du bilan est de 874 050 799 dinars (page 2), non vérifié."
+
+
+class ScriptedLLM:
+    """A chat model that gives the replies it was given, in order, and keeps what it saw."""
+
+    def __init__(self, *replies: AIMessage) -> None:
+        self.replies = list(replies)
+        self.seen: list[list] = []
+
+    def bind_tools(self, tools):
+        return self
+
+    def invoke(self, messages):
+        self.seen.append(list(messages))
+        return self.replies.pop(0)
+
+
+def values_call() -> AIMessage:
+    call = {"name": "get_values", "args": {"fields": ["total_assets"]}, "id": "1"}
+    return AIMessage("", tool_calls=[call])
+
+
+@pytest.fixture
+def ask(reviewed_document):
+    """Ask a question to the agent of the reviewed document, with a scripted LLM and no
+    embedding model (the notes are searched by words)."""
+    with SessionLocal() as session:
+
+        def run(llm: ScriptedLLM, question: str = "Quel est le total du bilan ?"):
+            return DocumentAgent(session, reviewed_document, llm, lambda question: None).ask(
+                question
+            )
+
+        yield run
+
+
+def test_an_answer_with_the_tool_figures_and_page_is_given(ask):
+    llm = ScriptedLLM(values_call(), AIMessage(RIGHT))
+    answer = ask(llm)
+    assert (answer.text, answer.pages, answer.checked, answer.attempts) == (RIGHT, [2], True, 1)
+    assert [call["name"] for call in answer.tool_calls] == ["get_values"]
+
+
+def test_an_invented_number_is_refused_then_the_corrected_answer_is_given(ask):
+    llm = ScriptedLLM(
+        values_call(), AIMessage("Le total est de 900 000 000 (page 2)."), AIMessage(RIGHT)
+    )
+    answer = ask(llm)
+    assert (answer.text, answer.checked, answer.attempts) == (RIGHT, True, 2)
+    refusal = llm.seen[-1][-1]
+    assert isinstance(refusal, HumanMessage) and "900000000" in refusal.content
+
+
+def test_refused_twice_the_analyst_gets_no_answer(ask):
+    wrong = AIMessage("Le total est de 900 000 000 (page 2).")
+    answer = ask(ScriptedLLM(values_call(), wrong, wrong))
+    assert (answer.text, answer.checked, answer.attempts) == (NO_ANSWER["fr"], False, 2)
+    assert answer.problems
+
+
+@pytest.mark.parametrize(
+    "draft",
+    [
+        "Le crédit peut être accordé : le total est de 874 050 799 (page 2).",
+        "Le total est de 874 050 799 dinars (page 7).",  # a page no tool gave
+        "Le total est de 874 050 799 dinars.",  # a figure without its page
+    ],
+)
+def test_a_recommendation_or_a_page_not_given_is_refused(ask, draft):
+    answer = ask(ScriptedLLM(values_call(), AIMessage(draft), AIMessage(RIGHT)))
+    assert (answer.text, answer.attempts) == (RIGHT, 2)
+
+
+def test_without_a_tool_call_the_code_searches_the_notes_first(ask):
+    llm = ScriptedLLM(
+        AIMessage("Aucune garantie n'est mentionnée."),
+        AIMessage("Une hypothèque de premier rang garantit le crédit."),
+    )
+    answer = ask(llm, "Quelles garanties la société a-t-elle données ?")
+    assert answer.tool_calls == [
+        {
+            "name": "search_notes",
+            "args": {"question": "Quelles garanties la société a-t-elle données ?"},
+        }
+    ]
+    assert answer.checked and answer.attempts == 1
+
+
+def test_page_citations_and_the_question_numbers_are_not_invented_figures():
+    known = known_numbers([TOTAL_ASSETS, "Exercice clos le 31/12/2024."])
+    assert problems_of("874 050 799 au 31/12/2024 (pages 2, 3).", known, [TOTAL_ASSETS]) == [
+        "Ces pages ne viennent d'aucun outil : 3. Cite seulement les pages données par les outils."
+    ]
+    asked = known_numbers(["Quel était le résultat net en 2010 ?"])  # the question's year
+    assert problems_of("Le résultat de 2010 n'est pas dans le document.", asked, []) == []

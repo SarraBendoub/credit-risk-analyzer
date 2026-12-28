@@ -1,0 +1,323 @@
+"""The agent: a local LLM that answers an analyst's question on one document with the three
+tools (figures, ratios, notes), built with LangGraph.
+
+    question -> LLM -> tool calls -> LLM -> ... (at most MAX_TOOL_ROUNDS) -> answer -> checks
+
+The checks are code, not the LLM: every number of the answer must be in the tool results
+(or in the question), the answer cites a page, and it recommends no loan decision. A
+refused answer is asked again once with the reasons; refused again, the analyst gets a
+plain message that no checked answer could be written, never an unchecked one.
+"""
+
+import json
+import re
+import time
+from dataclasses import asdict, dataclass, field, is_dataclass
+from datetime import date
+from decimal import Decimal
+from typing import Annotated, TypedDict
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import StructuredTool
+from langgraph.graph import END, StateGraph
+from langgraph.graph.message import add_messages
+from sqlalchemy.orm import Session
+
+from credit_risk.agent import tools
+from credit_risk.db.models import Company, Document
+from credit_risk.pipeline.steps import statement_type_of
+from credit_risk.report.summary import answer_text
+from credit_risk.tracing import llm_span
+
+MAX_TOOL_ROUNDS = 2  # rounds of tool calls before the LLM must answer
+ATTEMPTS = 2  # the answer, and one more after a refusal by the checks
+
+# A loan decision taken by the agent; "je ne recommande pas" and "la décision revient à
+# l'analyste" are not one.
+RECOMMENDS = re.compile(
+    r"\b(?:je (?:vous )?(?:recommande|conseille|préconise)|nous (?:recommandons|conseillons)|"
+    r"il (?:faut|faudrait|convient d'|est (?:recommandé|conseillé) d')\s*(?:accorder|octroyer|"
+    r"refuser|rejeter|approuver)|avis (?:dé)?favorable|"
+    r"(?:crédit|prêt|financement)\s+(?:peut|pourrait|devrait|doit)\s+(?:être\s+)?"
+    r"(?:accordé|octroyé|refusé|rejeté|approuvé)|"
+    r"(?:recommend|advise) (?:to )?(?:grant|approve|refuse|reject|lend))",
+    re.IGNORECASE,
+)
+# A number: digits grouped by thousands ("483 387 130", "1.351.492", "14 680 107,717"), or
+# plain digits with a decimal part ("15,6", "1.20").
+NUMBER = re.compile(r"\d{1,3}(?:[\u202f\xa0 .]\d{3})+(?:,\d+)?(?!\d)|\d+(?:[.,]\d+)?")
+YEAR = re.compile(r"(?:19|20)\d\d")
+PAGE = re.compile(r"\bpages?\s+(\d+(?:\s*(?:,|et|and|-|à)\s*\d+)*)", re.IGNORECASE)
+NO_ANSWER = {
+    "fr": "Je n'ai pas pu écrire une réponse vérifiable à partir du document. "
+    "Reformulez la question ou consultez les onglets Chiffres et Ratios.",
+    "en": "I could not write an answer that can be checked against the document. "
+    "Rephrase the question or look at the Figures and Ratios tabs.",
+}
+
+INSTRUCTIONS = """Tu es l'assistant d'un analyste crédit d'une banque. Tu réponds à ses
+questions sur un seul document : les états financiers de {company}, exercice clos le
+{period}. Tu n'utilises que les résultats des outils.
+
+Règles :
+1. Appelle toujours au moins un outil avant de répondre : les chiffres (get_values), les
+   ratios (get_ratios), les notes (search_notes). N'invente aucune information.
+   Une question sur une méthode, une politique, un engagement, un événement, une
+   opération ou une explication porte sur les notes : appelle search_notes.
+2. Recopie chaque nombre exactement comme un outil le donne. Ne calcule jamais rien :
+   les ratios et leurs évolutions sont déjà calculés par get_ratios.
+3. Cite la page de chaque fait, sous la forme (page N), avec une page donnée par un outil.
+4. Un chiffre dont "accepted" vaut false n'est pas encore vérifié par l'analyste :
+   écris « non vérifié » à côté.
+5. Si les outils ne donnent pas l'information, dis simplement qu'elle n'est pas dans le
+   document.
+6. Tu décris la situation ; tu ne recommandes jamais d'accorder ou de refuser un crédit.
+   Si on te le demande, réponds que la décision revient à l'analyste et propose les
+   éléments utiles (ratios, notes).
+Réponds en {language}, en quelques phrases."""
+LANGUAGES = {"fr": "français", "en": "anglais"}
+
+
+def normalized(number: str) -> str:
+    """A number without its thousands separators, with a decimal point:
+    "1 234,5" -> "1234.5", "1.351.492" -> "1351492", "15,6" -> "15.6"."""
+    if re.search(r"\d[\u202f\xa0 .]\d{3}(?:\D|$)", number):
+        number = re.sub(r"[\u202f\xa0 .]", "", number)
+    return number.replace(",", ".")
+
+
+def numbers_in(text: str) -> set[str]:
+    return {normalized(match) for match in NUMBER.findall(text)}
+
+
+def known_numbers(texts: list[str]) -> set[str]:
+    """The numbers the answer may use: those of the tool results, the instructions and the
+    question, also without their separators ("483 387 130" or "483387130") and their parts
+    ("2024-12-31" gives 2024, 12 and 31)."""
+    known = set()
+    for text in texts:
+        for number in numbers_in(text):
+            known |= {number, number.replace(".", ""), *re.findall(r"\d+", number)}
+    return known
+
+
+def cited_pages(text: str) -> set[int]:
+    return {int(n) for match in PAGE.findall(text) for n in re.findall(r"\d+", match)}
+
+
+def pages_given(results: list[str]) -> set[int]:
+    """The pages the tool results come from, the only ones an answer may cite."""
+    return {int(n) for result in results for n in re.findall(r'"page": (\d+)', result)}
+
+
+def problems_of(answer: str, known: set[str], results: list[str] | None = None) -> list[str]:
+    """Why an answer cannot be given to the analyst: numbers or pages that no tool gave, an
+    answer with figures but no page cited, or a loan recommendation. (An answer without
+    figures, such as "not in the document", needs no page.)"""
+    problems = []
+    given = pages_given(results or [])
+    cited = cited_pages(answer)
+    without_pages = PAGE.sub("", answer)  # page numbers are cited, not figures
+    figures = [n for n in numbers_in(without_pages) if not YEAR.fullmatch(n)]
+    if figures and not cited:
+        problems.append("Cite la page de chaque fait, sous la forme (page N).")
+    if cited - given:
+        problems.append(
+            "Ces pages ne viennent d'aucun outil : "
+            + ", ".join(str(page) for page in sorted(cited - given))
+            + ". Cite seulement les pages données par les outils."
+        )
+    invented = sorted(n for n in numbers_in(without_pages) if n not in known)
+    if invented:
+        problems.append(
+            "Ces nombres ne viennent d'aucun outil : " + ", ".join(invented)
+            + ". Recopie les nombres des outils, ne calcule pas."
+        )  # fmt: skip
+    if RECOMMENDS.search(answer):
+        problems.append(
+            "La réponse recommande une décision de crédit : décris la situation, la décision "
+            "revient à l'analyste."
+        )
+    return problems
+
+
+def as_json(value) -> str:
+    def plain(item):
+        if is_dataclass(item):
+            return {key: plain(v) for key, v in asdict(item).items()}
+        if isinstance(item, list | tuple):
+            return [plain(v) for v in item]
+        if isinstance(item, dict):
+            return {key: plain(v) for key, v in item.items()}
+        if isinstance(item, date | Decimal):
+            return str(item)
+        return item
+
+    return json.dumps(plain(value), ensure_ascii=False)
+
+
+def tool_set(session: Session, document: Document, embed_question) -> list[StructuredTool]:
+    """The three tools, bound to the document; their descriptions list what can be asked."""
+    statement_type = statement_type_of(session, document)
+    fields = ", ".join(f"{f} ({about.label})" for f, about in statement_type.fields.items())
+    ratios = ", ".join(f"{r.id} ({r.name})" for r in statement_type.ratios)
+
+    def get_values(fields: list[str] | None = None, period_end: str | None = None) -> str:
+        period = date.fromisoformat(period_end) if period_end else None
+        return as_json(tools.get_values(session, document.id, fields, period))
+
+    def get_ratios(ratios: list[str] | None = None) -> str:
+        return as_json(tools.get_ratios(session, document.id, ratios))
+
+    def search_notes(question: str) -> str:
+        return as_json(tools.search_notes(session, document.id, question, embed_question(question)))
+
+    return [
+        StructuredTool.from_function(
+            get_values,
+            description="Les chiffres du document (montant tel qu'imprimé, en dinars, page, "
+            "accepted). fields : identifiants parmi " + fields + ". period_end : AAAA-MM-JJ.",
+        ),
+        StructuredTool.from_function(
+            get_ratios,
+            description="Les ratios calculés par période, avec l'évolution et les chiffres "
+            "utilisés (page, accepted). ratios : identifiants parmi " + ratios + ".",
+        ),
+        StructuredTool.from_function(
+            search_notes,
+            description="Les 5 passages des notes aux états financiers les plus proches de la "
+            "question, avec leur page (garanties, parties liées, stocks, emprunts...).",
+        ),
+    ]
+
+
+@dataclass
+class Answer:
+    text: str
+    pages: list[int]
+    tool_calls: list[dict] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)  # of the last refused draft
+    attempts: int = 0
+    checked: bool = True  # False: no draft passed the checks, text is NO_ANSWER
+    seconds: float = 0.0
+
+
+class State(TypedDict):
+    messages: Annotated[list, add_messages]
+    rounds: int
+    attempts: int
+    results: list[str]
+    calls: list[dict]
+    problems: list[str]
+
+
+class DocumentAgent:
+    """Answers questions on one document; `llm` is a LangChain chat model with tool
+    calling (ChatOllama), `embed_question` gives a question's embedding or None."""
+
+    def __init__(self, session: Session, document_id: int, llm, embed_question) -> None:
+        self.session = session
+        self.document = tools.document_of(session, document_id)
+        self.tools = {tool.name: tool for tool in tool_set(session, self.document, embed_question)}
+        self.llm = llm
+        self.with_tools = llm.bind_tools(list(self.tools.values()))
+        self.graph = self.build()
+
+    def build(self):
+        graph = StateGraph(State)
+        graph.add_node("think", self.think)
+        graph.add_node("call_tools", self.call_tools)
+        graph.add_node("check", self.check)
+        graph.set_entry_point("think")
+        graph.add_conditional_edges("think", self.after_think, ["call_tools", "check"])
+        graph.add_edge("call_tools", "think")
+        graph.add_conditional_edges("check", self.after_check, ["think", END])
+        return graph.compile()
+
+    def think(self, state: State) -> dict:
+        model = self.with_tools if state["rounds"] < MAX_TOOL_ROUNDS else self.llm
+        response = model.invoke(state["messages"])
+        if not getattr(response, "tool_calls", None) and not state["calls"]:
+            # An answer without consulting the document ("not mentioned", or a refusal with
+            # nothing to support it): the code searches the notes with the question first.
+            question = state["messages"][1].content
+            call = {"name": "search_notes", "args": {"question": question}, "id": "search_first"}
+            response = AIMessage("", tool_calls=[call])
+        return {"messages": [response]}
+
+    @staticmethod
+    def after_think(state: State) -> str:
+        last = state["messages"][-1]
+        return "call_tools" if getattr(last, "tool_calls", None) else "check"
+
+    def call_tools(self, state: State) -> dict:
+        messages, results, calls = [], [], []
+        for call in state["messages"][-1].tool_calls:
+            calls.append({"name": call["name"], "args": call["args"]})
+            try:
+                result = self.tools[call["name"]].invoke(call["args"])
+            except tools.ToolError as error:
+                result = f"Erreur : {error}"
+            except Exception as error:  # a malformed call: the LLM is told and may retry
+                result = f"Erreur dans l'appel de {call['name']} : {error}"
+            results.append(result)
+            messages.append(ToolMessage(result, tool_call_id=call["id"]))
+        return {
+            "messages": messages,
+            "rounds": state["rounds"] + 1,
+            "results": state["results"] + results,
+            "calls": state["calls"] + calls,
+        }
+
+    def check(self, state: State) -> dict:
+        draft = answer_text(state["messages"][-1].content or "")
+        asked = [m.content for m in state["messages"][:2]]  # the instructions and the question
+        known = known_numbers([*state["results"], *asked])
+        problems = problems_of(draft, known, state["results"])
+        update = {"attempts": state["attempts"] + 1, "problems": problems}
+        if problems and state["attempts"] + 1 < ATTEMPTS:
+            update["messages"] = [HumanMessage("Réponse refusée. " + " ".join(problems))]
+            update["rounds"] = MAX_TOOL_ROUNDS  # answer from the results already given
+        return update
+
+    @staticmethod
+    def after_check(state: State) -> str:
+        return "think" if state["problems"] and state["attempts"] < ATTEMPTS else END
+
+    def ask(self, question: str, language: str = "fr") -> Answer:
+        company_id = self.document.company_id
+        company = self.session.get(Company, company_id) if company_id else None
+        system = INSTRUCTIONS.format(
+            company=company.name if company else "la société",
+            period=self.document.period_end or "inconnue",
+            language=LANGUAGES.get(language, "français"),
+        )
+        start = time.perf_counter()
+        with llm_span("agent_answer", {"question": question, "document": self.document.id}) as span:
+            state = self.graph.invoke(
+                {
+                    "messages": [SystemMessage(system), HumanMessage(question)],
+                    "rounds": 0,
+                    "attempts": 0,
+                    "results": [],
+                    "calls": [],
+                    "problems": [],
+                },
+                {"recursion_limit": 4 * (MAX_TOOL_ROUNDS + ATTEMPTS) + 4},
+            )
+            final = next(m for m in reversed(state["messages"]) if isinstance(m, AIMessage))
+            checked = not state["problems"]
+            refused = NO_ANSWER.get(language, NO_ANSWER["fr"])
+            text = answer_text(final.content or "") if checked else refused
+            answer = Answer(
+                text=text,
+                pages=sorted(cited_pages(text)),
+                tool_calls=state["calls"],
+                problems=state["problems"],
+                attempts=state["attempts"],
+                checked=checked,
+                seconds=time.perf_counter() - start,
+            )
+            if span is not None:
+                span.set_outputs(asdict(answer))
+        return answer
