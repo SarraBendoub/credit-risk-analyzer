@@ -1,0 +1,109 @@
+# Where the notes of each digital document answer seven questions a credit analyst often
+# asks: the PDF pages of the notes on that topic. Used by evaluation/evaluate_notes_search.py;
+# the split (development or test) is the one of documents.yaml.
+#
+# How the pages were found: the note headings of each document were listed with their
+# pages (split_notes on the PDF text layer), and a heading was given a topic by these
+# fixed word rules, decided before any search was measured:
+#   guarantees         hors bilan, engagements donnés / reçus / financiers, sûretés,
+#                      garanties, hypothèques, nantissements
+#   related_parties    parties liées, entreprises liées, transactions avec
+#   subsequent_events  postérieur
+#   inventories        stock(s)
+#   borrowings         emprunt(s), dettes financières, crédits bancaires
+#   revenue            revenu(s), chiffre d'affaires (not the group's)
+#   equity             capitaux propres, capital social
+# Headings about financial charges, managers, depreciation, changes ("variation"), cash
+# received or interest are left out: they do not answer the questions. A topic spread over
+# more than 8 pages is left out, as finding one of its pages would be too easy. A topic
+# whose heading was not found is missing for that document, not counted as a failure.
+#
+# Limit: the labels come from the heading words, which favours search by words. This is
+# why each topic is also asked as a paraphrase that avoids those words.
+
+topics:
+  guarantees:
+    paraphrase: Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits ?
+    terms: engagements hors bilan
+  related_parties:
+    paraphrase: Quelles opérations ont eu lieu avec les actionnaires, les filiales ou les administrateurs ?
+    terms: parties liées
+  subsequent_events:
+    paraphrase: Un fait important est-il survenu après la fin de l'exercice ?
+    terms: événements postérieurs à la clôture
+  inventories:
+    paraphrase: Comment sont valorisées les matières premières et les marchandises en magasin ?
+    terms: stocks
+  borrowings:
+    paraphrase: Combien la société doit-elle aux banques et selon quel calendrier les rembourse-t-elle ?
+    terms: emprunts
+  revenue:
+    paraphrase: Comment les ventes sont-elles comptabilisées ?
+    terms: revenus
+  equity:
+    paraphrase: Comment ont évolué les fonds apportés par les actionnaires et les bénéfices mis en réserve ?
+    terms: capitaux propres
+
+documents:
+  pdf/landor_efc311224.pdf:
+    {inventories: [9, 13], borrowings: [9, 16], revenue: [10], equity: [15, 16], subsequent_events: [20], related_parties: [20]}
+  pdf/poulina (1).pdf:
+    {equity: [20, 21], revenue: [22], guarantees: [27, 28, 29, 30, 31, 32, 33, 34]}
+  pdf/sah_efd311224.pdf:
+    {borrowings: [8, 15], inventories: [8, 11], revenue: [8], equity: [13, 14], related_parties: [21, 22, 23, 24, 25]}
+  pdf/sfbt_efd311225.pdf:
+    {inventories: [8, 9], revenue: [10, 11], related_parties: [32, 33], guarantees: [35]}
+  pdf/telnet_holding_efi300625 (1).pdf:
+    {subsequent_events: [7], revenue: [7], borrowings: [8], guarantees: [22]}
+  pdf/tgh_rcac_efc_pro_forma_efc311224.pdf:
+    {inventories: [12, 18], revenue: [12, 21, 22], equity: [19, 20], borrowings: [20]}
+  test/adwya_efd311221.pdf:
+    {inventories: [9, 12], borrowings: [9, 14, 21], equity: [13], related_parties: [21], subsequent_events: [21], guarantees: [21, 23]}
+  test/air_liquide_efd311224.pdf:
+    {inventories: [11], equity: [13], revenue: [15], borrowings: [18], related_parties: [19, 20, 21, 22], guarantees: [24]}
+  test/air_liquide_efi300625.pdf:
+    {inventories: [12], equity: [14], revenue: [16], related_parties: [19, 20], guarantees: [25], subsequent_events: [26]}
+  test/alkimia_ef_31.12.2025.pdf:
+    {inventories: [8], revenue: [8], related_parties: [18, 19], guarantees: [20]}
+  test/ams_efc311219.pdf:
+    {inventories: [6, 7], equity: [13, 14], guarantees: [25]}
+  test/artes_efd311223.pdf:
+    {guarantees: [20], related_parties: [21, 22, 23, 24]}
+  test/assad_efd311222.pdf:
+    {subsequent_events: [6], inventories: [7, 9], borrowings: [8], revenue: [8], guarantees: [23, 24, 25, 26], related_parties: [26, 27]}
+  test/carthage_cement_efd311223.pdf:
+    {inventories: [15], borrowings: [16], revenue: [16, 17], related_parties: [37, 38, 39]}
+  test/cellcom_efd31122025.pdf:
+    {guarantees: [20], related_parties: [23, 24], subsequent_events: [28]}
+  test/cerealis_efc311221.pdf:
+    {inventories: [8], subsequent_events: [8], equity: [10]}
+  test/cerealis_efd311221.pdf:
+    {inventories: [7], subsequent_events: [7], related_parties: [17], guarantees: [19]}
+  test/efd_2025_sotuver_-annule_et_remplace.pdf:
+    {guarantees: [23, 24], related_parties: [26], subsequent_events: [31]}
+  test/electrostar_efd311220.pdf:
+    {inventories: [7, 11, 12], revenue: [7, 8, 17], equity: [14], borrowings: [15, 22], guarantees: [25, 27], subsequent_events: [27, 28]}
+  test/eurocycles_efd311224.pdf:
+    {revenue: [8, 23], inventories: [9, 10, 14], equity: [17, 18], borrowings: [20], related_parties: [28, 29], guarantees: [30, 31]}
+  test/new_body_line_efd311225.pdf:
+    {revenue: [30, 31], guarantees: [31]}
+  test/servicom_efd311221.pdf:
+    {equity: [10, 11], borrowings: [11], revenue: [13], subsequent_events: [16, 17, 18, 19]}
+  test/siphat_efd311219.pdf:
+    {inventories: [7, 8, 10], subsequent_events: [8, 9], equity: [13], guarantees: [21]}
+  test/smart_tunisie_efd311224.pdf:
+    {subsequent_events: [11], inventories: [13], equity: [15], borrowings: [15, 25], revenue: [17], guarantees: [32, 33, 34, 35]}
+  test/smg_efd311223.pdf:
+    {inventories: [8, 12], equity: [15, 16], borrowings: [17]}
+  test/somocer_efindiv31.12.2023.pdf:
+    {inventories: [9, 15], borrowings: [9, 18, 37, 38], revenue: [12, 20], equity: [17], related_parties: [24, 25, 26, 27, 28, 29], guarantees: [29, 36, 37, 38]}
+  test/sotetel_efd311224.pdf:
+    {inventories: [7], revenue: [7, 8]}
+  test/sotipapier_efd311225.pdf:
+    {inventories: [9, 14], borrowings: [9, 17], revenue: [10], equity: [15, 16, 17], subsequent_events: [25], related_parties: [25, 26, 27], guarantees: [28]}
+  test/stip_efd311224.pdf:
+    {inventories: [9, 10], borrowings: [10], revenue: [10], subsequent_events: [12], guarantees: [38, 40]}
+  test/tpr_efd311222.pdf:
+    {subsequent_events: [9], related_parties: [21, 22, 23], guarantees: [24]}
+  test/unimed_efd311223.pdf:
+    {inventories: [7, 14], borrowings: [8, 18], revenue: [9, 20], subsequent_events: [11], equity: [16], related_parties: [24, 25], guarantees: [30, 31]}

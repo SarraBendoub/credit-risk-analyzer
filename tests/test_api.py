@@ -377,7 +377,7 @@ def test_a_document_being_processed_says_which_step_runs():
     assert (progress["step"], progress["step_number"], progress["step_count"]) == (
         "read_scanned_pages",
         4,
-        8,
+        9,  # steps in all, the last one indexes the notes
     )
 
 

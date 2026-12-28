@@ -428,6 +428,7 @@ WORDS: dict[str, dict[str, str]] = {
         "step.detect_pages": "Finding the scanned pages",
         "step.read_digital_pages": "Reading the digital pages (Docling)",
         "step.read_scanned_pages": "Reading the scanned pages (Docling and OCR)",
+        "step.index_notes": "Indexing the notes for the agent",
         "step.detect_statements": "Finding the statements",
         "step.detect_metadata": "Reading the company, period and unit",
         "step.map_values": "Matching rows to fields (LLM for unknown labels)",
@@ -481,6 +482,9 @@ WORDS: dict[str, dict[str, str]] = {
         "warning.unit_unclear": "pages disagree on the unit",
         "warning.columns_not_found": "columns of amounts not found",
         "warning.column_dates_repeated": "a column date is repeated",
+        "warning.notes_not_embedded": (
+            "notes searched by their words only (embedding model unavailable)"
+        ),
         # Required fields
         "field.total_assets": "Total assets",
         "field.total_equity_and_liabilities": "Total equity and liabilities",
@@ -535,6 +539,7 @@ WORDS: dict[str, dict[str, str]] = {
         "step.detect_pages": "Recherche des pages scannées",
         "step.read_digital_pages": "Lecture des pages numériques (Docling)",
         "step.read_scanned_pages": "Lecture des pages scannées (Docling et OCR)",
+        "step.index_notes": "Indexation des notes pour l'agent",
         "step.detect_statements": "Recherche des états financiers",
         "step.detect_metadata": "Lecture de l'entreprise, de la période et de l'unité",
         "step.map_values": "Rattachement des lignes aux champs (LLM pour les libellés inconnus)",
@@ -582,6 +587,9 @@ WORDS: dict[str, dict[str, str]] = {
         "warning.unit_unclear": "les pages ne donnent pas la même unité",
         "warning.columns_not_found": "colonnes de montants non trouvées",
         "warning.column_dates_repeated": "une date de colonne est répétée",
+        "warning.notes_not_embedded": (
+            "notes cherchées par leurs mots seulement (modèle d'embeddings indisponible)"
+        ),
         "field.total_assets": "Total des actifs",
         "field.total_equity_and_liabilities": "Total des capitaux propres et passifs",
         "field.total_equity": "Total des capitaux propres",

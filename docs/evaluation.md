@@ -89,3 +89,18 @@ Reading the tables of every page took most of the processing time, while stateme
 The box of a whole table can move by a tenth of a point when Docling reads fewer pages; no cell changes.
 
 Scanned pages are not changed yet. Their text comes from OCR, so classifying them first would need a first OCR pass without tables (2.9 s per page instead of 4.6 s on the Essoukna scan) and a second pass on the statement pages: about 28% faster on a 58-page scan.
+
+## Search of the notes
+
+The agent's `search_notes` tool returns 5 passages of the notes. For 31 digital documents, the pages of the notes on seven topics an analyst often asks about (guarantees given, related parties, events after the closing date, inventories, borrowings, revenue, equity) were found from the note headings with fixed word rules, decided before any measurement ([notes_questions.yaml](../evaluation/notes_questions.yaml)). Each topic is asked twice: in accounting terms ("engagements hors bilan"), and as a paraphrase that avoids the words of the headings ("Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits ?"). A question is found when one of the 5 passages is on a right page. Embeddings: bge-m3.
+
+| Method | Development (18 documents, 166 questions) | Test (13 documents, 108 questions) | Paraphrases, test |
+|---|---|---|---|
+| Words (French full-text search) | 80% | 78% | 63% |
+| **Meaning (embeddings)** | **90%** | **88%** | **85%** |
+| Hybrid (both, reciprocal rank fusion) | 87% | 80% | 67% |
+
+The rule, fixed before measuring, chose the best method over both wordings: meaning. In accounting terms, the three methods are close (91 to 93% on test); with a paraphrase, the word search returns passages that share common words with the question and pushes the right note down, also in the hybrid search. Without the embedding model, the search falls back to words. Embedding takes about 0.1 to 0.2 seconds per notes page; a search takes 0.03 seconds.
+
+Limits: the labels come from heading words, which favours the word search (and the result still went to meaning). One test document's last notes pages are not classified as notes, so they are never searched (96% of labelled pages are indexed). A single embedding model was measured.
+
