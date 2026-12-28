@@ -6,6 +6,7 @@ How each technical choice was measured. Every run is logged in MLflow with its s
 |---|---|---|---|
 | Engine that reads scanned pages | `ocr-engines` | `evaluation/compare_ocr_engines.py` | RapidOCR (through Docling) |
 | LLM that maps unknown row labels | `label-mapping` | `evaluation/evaluate_llm_labels.py`, `evaluation/compare_label_models.py` | qwen3:4b ([decision 004](decisions/004-llm-proposes-checks-confirm.md)) |
+| Pages whose tables Docling reads | `page-reading` | `evaluation/time_page_reading.py` | Statement pages only, classified from the text layer |
 | LLM that writes the report summary | `report-summary` | `evaluation/evaluate_report_summary.py` | qwen3:4b ([decision 006](decisions/006-summary-with-placeholders.md)) |
 
 The chosen run carries the MLflow tag `chosen` with its reason.
@@ -74,3 +75,17 @@ Each document in scope gets a summary; the figures come from the pipeline, all t
 | gemma3:4b | 27% | 73% | 62% | 94% | 11 |
 
 On the 13 held-out test documents, measured once with qwen3:4b: 85% kept on the first try, 100% after the retry, no digit and no recommendation written by the LLM, 94% of alerts named, 75% of values named, 86 seconds per summary.
+
+## Pages whose tables Docling reads
+
+Reading the tables of every page took most of the processing time, while statement pages are about 10% of the pages. On the 19 digital development documents, with Docling on the GPU:
+
+| | Every page | Statement pages only |
+|---|---|---|
+| Seconds per page | 0.76 | **0.16** (4.6 times faster) |
+| Documents whose statement tables have the same cells | | 100% |
+| Hand-labelled statement pages read by Docling | | 100% |
+
+The box of a whole table can move by a tenth of a point when Docling reads fewer pages; no cell changes.
+
+Scanned pages are not changed yet. Their text comes from OCR, so classifying them first would need a first OCR pass without tables (2.9 s per page instead of 4.6 s on the Essoukna scan) and a second pass on the statement pages: about 28% faster on a 58-page scan.

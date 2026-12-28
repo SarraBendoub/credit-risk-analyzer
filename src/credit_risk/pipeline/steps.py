@@ -62,16 +62,25 @@ def release_gpu_memory() -> None:
 
 
 def read_digital_pages(session: Session, document: Document) -> None:
-    """Save the text and tables of the digital pages. Scanned pages are read by OCR later."""
+    """Save the text of the digital pages, and the tables of their statement pages.
+    Scanned pages are read by OCR later.
+
+    The pages are classified from the PDF's text layer first, so that Docling reads the
+    tables of the statement pages only; the other pages keep the text layer."""
     pages = session.scalars(
         select(Page).where(Page.document_id == document.id, Page.is_scanned.is_(False))
     ).all()
     if not pages:
         return
-    content = digital.read_pdf(document.file_path)
+    texts = digital.text_layer(document.file_path)
+    statement_type = statement_type_of(session, document)
+    statement_ids = {statement.id for statement in statement_type.statements}
+    kinds = classify_pages(texts, statement_type)
+    wanted = [page.number for page in pages if kinds[page.number - 1] in statement_ids]
+    content = digital.read_pages(document.file_path, wanted)
     release_gpu_memory()
     for page in pages:
-        page_content = content.get(page.number, digital.PageContent())
+        page_content = content.get(page.number) or digital.PageContent(texts[page.number - 1])
         page.text = page_content.text
         page.raw_tables = page_content.tables
 

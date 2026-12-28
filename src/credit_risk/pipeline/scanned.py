@@ -23,7 +23,7 @@ from docling.datamodel.pipeline_options import (
 from docling.document_converter import DocumentConverter, PdfFormatOption
 
 from credit_risk.config import settings
-from credit_risk.pipeline.digital import PageContent, document_to_pages
+from credit_risk.pipeline.digital import PageContent, consecutive_runs, document_to_pages
 
 # Read the whole page image, even if the page has a few characters of text.
 OCR_OPTIONS = {
@@ -43,17 +43,6 @@ def get_ocr_converter(engine: str) -> DocumentConverter:
     return DocumentConverter(
         format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)}
     )
-
-
-def consecutive_runs(numbers: Iterable[int]) -> list[tuple[int, int]]:
-    """Group page numbers into (first, last) runs: [1, 2, 3, 7, 8] -> [(1, 3), (7, 8)]."""
-    runs: list[tuple[int, int]] = []
-    for number in sorted(set(numbers)):
-        if runs and number == runs[-1][1] + 1:
-            runs[-1] = (runs[-1][0], number)
-        else:
-            runs.append((number, number))
-    return runs
 
 
 def read_scanned_pages(
