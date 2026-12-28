@@ -19,6 +19,7 @@ from credit_risk.pipeline.ratios import (
     NEGATIVE_DIVISOR,
     calculate_ratios,
     needed_fields,
+    relative_change,
     to_dinars,
     with_net_income,
 )
@@ -91,9 +92,7 @@ class RatioLine:
     @property
     def change(self) -> float | None:
         """The change from the previous period, as a share of the previous value."""
-        if self.value is None or self.previous in (None, 0):
-            return None
-        return (self.value - self.previous) / abs(self.previous)
+        return relative_change(self.value, self.previous)
 
 
 @dataclass(frozen=True)

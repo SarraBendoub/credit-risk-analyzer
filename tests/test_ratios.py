@@ -12,6 +12,7 @@ from credit_risk.pipeline.ratios import (
     calculate_ratios,
     formula_version,
     needed_fields,
+    relative_change,
     to_dinars,
 )
 from credit_risk.statement_types import get_statement_type
@@ -148,3 +149,10 @@ def test_a_negative_divisor_is_flagged():
     assert found["gearing"].warnings == (NEGATIVE_DIVISOR,)
     assert found["return_on_assets"].warnings == ()  # total assets stay positive
     assert ratios()["return_on_equity"].warnings == ()
+
+
+def test_a_change_is_a_share_of_the_previous_value_whatever_its_sign():
+    assert relative_change(1.5, 1.0) == pytest.approx(0.5)
+    assert relative_change(-1.0, -2.0) == pytest.approx(0.5)  # a loss halved improves
+    assert relative_change(1.0, 0) is None
+    assert relative_change(None, 1.0) is None and relative_change(1.0, None) is None
