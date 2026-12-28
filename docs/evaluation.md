@@ -104,6 +104,20 @@ The rule, fixed before measuring, chose the best method over both wordings: mean
 
 Limits: the labels come from heading words, which favours the word search (and the result still went to meaning). One test document's last notes pages are not classified as notes, so they are never searched (96% of labelled pages are indexed). A single embedding model was measured.
 
+### Splitting the notes
+
+A search can find the right page with a badly cut passage, so the passages were also read by hand: 40 passages drawn at random, each judged right when it holds one note under its own heading, with no page number, running header or footer as content.
+
+| | Passages right |
+|---|---|
+| First version, development | 27 of 40 |
+| After the fixes, development (new draw) | 36 of 40 |
+| After the fixes, **test** (read once, not used to fix) | **36 of 40 (90%)** |
+
+The fixes came from the development passages: headings written "Note N°31 :", "Note N°13-14 :", "B.10", "R.9" and "R6 –" were not recognised, so several notes were merged under the heading before; an amount ("41.666 DT HTVA.") was taken for a heading; page numbers, page titles and running headers ("Rapport ... 13 | P a g e") became passages. A line holding an amount is never dropped as a running line. The search score did not move (90% on development, 89% on test).
+
+The 4 test passages still wrong show the limits: "Page 16" alone, a sentence starting with a number taken for a heading, a table header starting with "V." taken for a heading while "A-5 Clients" was not recognised, and an annex filed under the heading before it. With 40 passages, 90% is known to about ±9 points.
+
 ### Embedding model and passage size
 
 Three multilingual embedding models served by Ollama, with passages cut at 600, 1,200 or 2,000 characters, searched by meaning. Characters returned: what the agent's LLM reads per search (5 passages).
@@ -122,6 +136,6 @@ Three multilingual embedding models served by Ollama, with passages cut at 600, 
 
 The differences are within the uncertainty of the measure: with about 100 questions, a score of 88% is known to about ±6 points, and the order of the pairs changes between development and test. No pair is better, so the first setting is kept: bge-m3 with passages of up to 1,200 characters.
 
-The rule fixed before measuring broke ties by the fewest characters returned. Checking the results showed why that tie-break does not work: snowflake-arctic-embed2 returns fewer characters because it prefers short passages (362 characters on average against 514 for bge-m3), and it ranked first the page titles "Notes aux États Financiers" that the split then kept as passages. Fewer characters then means less of the note, not a cheaper search. The page titles are no longer passages, the comparison was run again, and the tie-break was dropped.
+The rule fixed before measuring broke ties by the fewest characters returned. Checking the results showed why that tie-break does not work: snowflake-arctic-embed2 returns fewer characters because it prefers short passages (362 characters on average against 514 for bge-m3), and it ranked first the page titles "Notes aux États Financiers" that the split then kept as passages. Fewer characters then means less of the note, not a cheaper search. The page titles are no longer passages, the comparison was run again, and the tie-break was dropped. With the fixes of the splitting above, bge-m3 at 1,200 scores 90% on development and 89% on test.
 
 Limits: a right page is not a full answer; the agent's evaluation measures the answers, and the passage size can be checked again there. A question is embedded without the "query" prefix some models recommend.
