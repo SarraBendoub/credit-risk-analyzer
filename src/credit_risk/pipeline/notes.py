@@ -62,8 +62,9 @@ def add_passage(passages: list[Passage], number: int, heading: str | None, lines
         passages.append(Passage(number, heading, body))
 
 
-def split_notes(pages: list[tuple[int, str]]) -> list[Passage]:
-    """The passages of the notes pages, given as (page number, text) in page order."""
+def split_notes(pages: list[tuple[int, str]], size: int = PASSAGE_SIZE) -> list[Passage]:
+    """The passages of the notes pages, given as (page number, text) in page order; a
+    passage is cut once it reaches `size` characters."""
     passages: list[Passage] = []
     heading: str | None = None
     for number, text in pages:
@@ -77,7 +78,7 @@ def split_notes(pages: list[tuple[int, str]]) -> list[Passage]:
                 continue
             if line.strip():
                 lines.append(line)
-            if sum(len(x) + 1 for x in lines) >= PASSAGE_SIZE:
+            if sum(len(x) + 1 for x in lines) >= size:
                 add_passage(passages, number, heading, lines)
                 lines = []
         add_passage(passages, number, heading, lines)

@@ -8,6 +8,8 @@ from sqlalchemy import Computed, ForeignKey, Index, Numeric, String, UniqueConst
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+EMBEDDING_DIMENSIONS = 1024  # of snowflake-arctic-embed2, the embedding model of the notes
+
 
 class Base(DeclarativeBase):
     """Parent class of every table. Alembic reads the list of tables from it."""
@@ -158,7 +160,7 @@ class NoteChunk(Base):
     text: Mapped[str]
     # None when the embedding model could not be reached: the passage is still found by
     # its words.
-    embedding: Mapped[list[float] | None] = mapped_column(Vector(1024))
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
     search: Mapped[str] = mapped_column(
         TSVECTOR,
         Computed("to_tsvector('french', coalesce(heading, '') || ' ' || text)", persisted=True),

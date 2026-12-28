@@ -59,6 +59,9 @@ def test_a_long_note_is_cut_into_passages_on_the_same_page():
     assert len(passages) > 1
     assert all(p.page_number == 9 and p.heading == "II-10 Emprunts" for p in passages)
     assert all(len(p.text) <= PASSAGE_SIZE + len(line) for p in passages)
+    smaller = split_notes([(9, "II-10 Emprunts\n" + "\n".join([line] * 40))], size=600)
+    assert len(smaller) > len(passages)
+    assert all(len(p.text) <= 600 + len(line) for p in smaller)
 
 
 def test_a_short_piece_of_the_same_note_joins_the_passage_before():

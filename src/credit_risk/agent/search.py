@@ -8,11 +8,11 @@
 - Hybrid: both rankings merged by reciprocal rank fusion, which needs no score scaling:
   a passage ranked high by either method comes first.
 
-Search by meaning is the default: measured on 31 documents (evaluation/notes_questions.yaml),
-it finds the right note among 5 passages for 88 % of the test questions, against 80 % for
-hybrid and 78 % for words, because a question worded like an analyst shares few words
-with the note headings and the word search then adds noise. Without the question's
-embedding (the embedding model not available), the search falls back to words.
+Search by meaning is the default: measured on 31 documents (evaluation/notes_questions.yaml)
+with bge-m3, it finds the right note among 5 passages for 88 % of the test questions,
+against 80 % for hybrid and 78 % for words, because a question worded like an analyst
+shares few words with the note headings and the word search then adds noise. Without the
+question's embedding (the embedding model not available), the search falls back to words.
 
 Every result carries its page, so that an answer can cite it.
 """

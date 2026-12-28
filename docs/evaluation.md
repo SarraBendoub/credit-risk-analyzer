@@ -92,7 +92,7 @@ Scanned pages are not changed yet. Their text comes from OCR, so classifying the
 
 ## Search of the notes
 
-The agent's `search_notes` tool returns 5 passages of the notes. For 31 digital documents, the pages of the notes on seven topics an analyst often asks about (guarantees given, related parties, events after the closing date, inventories, borrowings, revenue, equity) were found from the note headings with fixed word rules, decided before any measurement ([notes_questions.yaml](../evaluation/notes_questions.yaml)). Each topic is asked twice: in accounting terms ("engagements hors bilan"), and as a paraphrase that avoids the words of the headings ("Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits ?"). A question is found when one of the 5 passages is on a right page. Embeddings: bge-m3.
+The agent's `search_notes` tool returns 5 passages of the notes. For 31 digital documents, the pages of the notes on seven topics an analyst often asks about (guarantees given, related parties, events after the closing date, inventories, borrowings, revenue, equity) were found from the note headings with fixed word rules, decided before any measurement ([notes_questions.yaml](../evaluation/notes_questions.yaml)). Each topic is asked twice: in accounting terms ("engagements hors bilan"), and as a paraphrase that avoids the words of the headings ("Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits ?"). A question is found when one of the 5 passages is on a right page. Embeddings: bge-m3, the model used first (see below for the choice of model).
 
 | Method | Development (18 documents, 166 questions) | Test (13 documents, 108 questions) | Paraphrases, test |
 |---|---|---|---|
@@ -103,4 +103,18 @@ The agent's `search_notes` tool returns 5 passages of the notes. For 31 digital 
 The rule, fixed before measuring, chose the best method over both wordings: meaning. In accounting terms, the three methods are close (91 to 93% on test); with a paraphrase, the word search returns passages that share common words with the question and pushes the right note down, also in the hybrid search. Without the embedding model, the search falls back to words. Embedding takes about 0.1 to 0.2 seconds per notes page; a search takes 0.03 seconds.
 
 Limits: the labels come from heading words, which favours the word search (and the result still went to meaning). One test document's last notes pages are not classified as notes, so they are never searched (96% of labelled pages are indexed). A single embedding model was measured.
+
+### Embedding model and passage size
+
+Three multilingual embedding models served by Ollama, with passages cut at 600, 1,200 or 2,000 characters, searched by meaning. The rule was fixed before measuring: the best score on development; pairs within 2 points of the best are tied, and among them the one that gives the agent's LLM the fewest characters to read (the 5 passages), then the fastest to embed.
+
+| Development, 166 questions | 600 | 1,200 | 2,000 |
+|---|---|---|---|
+| bge-m3 | **92%** (2,510 characters) | 90% (3,669) | 90% (4,456) |
+| **snowflake-arctic-embed2** | 89% (1,632) | **90% (2,068)** | 87% (2,445) |
+| granite-embedding:278m | 84% (2,333) | 87% (3,036) | 89% (3,634) |
+
+bge-m3 at 600 has the best score; bge-m3 at 1,200 and 2,000 and snowflake-arctic-embed2 at 1,200 are within 2 points. Of those, snowflake-arctic-embed2 at 1,200 returns the fewest characters, so it was chosen. On test, measured once: 87% (2,223 characters) against 88% for bge-m3 at 1,200 (3,468 characters), so the same score with 36% less text for the LLM to read. It finds paraphrases a little less often (80% against 85%) and accounting terms more often (94% against 91%). Embedding takes 0.08 seconds per notes page with both.
+
+Limits: a right page is not a full answer. A model that returns shorter passages gives the LLM less text, which is faster but may leave out part of the note; the agent's evaluation measures the answers themselves. A passage is embedded without the "query" prefix some models recommend for questions.
 
