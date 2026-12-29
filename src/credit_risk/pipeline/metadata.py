@@ -199,6 +199,21 @@ def without_spanning_title(line: str) -> str:
     return line
 
 
+def without_repeated_years(tokens: list[re.Match], line: str) -> list[re.Match]:
+    """The header tokens without a year that only announces the full date after it: one
+    column titled "2022 Au 31/12/2022" (TPR) is one date, not two."""
+    kept = []
+    for index, token in enumerate(tokens):
+        following = tokens[index + 1] if index + 1 < len(tokens) else None
+        if token["year_alone"] and following and (following["day"] or following["wday"]):
+            between = line[token.end() : following.start()]
+            year, full = to_date(token), to_date(following)
+            if re.fullmatch(r"\s*(?:au|le)?\s*", between) and full and year.year == full.year:
+                continue
+        kept.append(token)
+    return kept
+
+
 def header_columns(page: str, default_period: date | None) -> list[Column] | None:
     """The columns of a statement page, read from its header line.
 
@@ -210,7 +225,7 @@ def header_columns(page: str, default_period: date | None) -> list[Column] | Non
     for index, line in enumerate(lines):
         if PERIOD_RANGE.search(line):
             continue
-        tokens = list(HEADER_TOKEN.finditer(line))
+        tokens = without_repeated_years(list(HEADER_TOKEN.finditer(line)), line)
         dates = [token for token in tokens if token["adjustment"] is None
                  and token["pro_forma"] is None and token["variation"] is None]  # fmt: skip
         if len(dates) < 2 or re.search(r"\d", HEADER_TOKEN.sub(" ", line)):
