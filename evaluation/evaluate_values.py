@@ -109,6 +109,10 @@ def main(
                 texts = simulated_texts(DATA / document["file"], tables[document["file"]])
             else:
                 texts = page_texts(DATA / document["file"], ocr)
+                # The pipeline reads the headers of the statement pages in Docling's text,
+                # where a header can be written differently from the PDF's text layer (TPR).
+                for number, page in tables[document["file"]].items():
+                    texts[int(number) - 1] = page.get("text") or texts[int(number) - 1]
             kinds = expected_kinds(document, len(texts))
             metadata = detect_metadata(texts, kinds)
             saved = tables[document["file"]]
