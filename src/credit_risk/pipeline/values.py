@@ -29,6 +29,8 @@ NOTE_HEADER = re.compile(r"^notes?$")
 NOTE_REFERENCE = re.compile(
     r"^\(?([a-z]{0,4}[.\-]?\d{1,3}([.\-]\d{1,3})*|\d{1,3} ?(&|et|,) ?\d{1,3})\s?\)?$"
 )
+# "Liquidités et équivalents de liquidités 11": OCR stuck the note number to the label.
+STUCK_NOTE = re.compile(r"\s+\d{1,2}$")
 MIN_AMOUNT_SHARE = 0.5  # share of a column's filled cells that must be amounts
 
 
@@ -266,6 +268,9 @@ def map_table(
         for text in words[:-1]:
             finder.note_section(text)
         label = words[-1] if words and finder.knows(words[-1]) else " ".join(words)
+        without_note = STUCK_NOTE.sub("", label)
+        if not finder.knows(label) and finder.knows(without_note):
+            label = without_note
         printed_signs = [row[signs[i]].text if i in signs else "" for i in value_columns]
         # As printed, sign included, for the analyst: "- 3 063 371".
         texts = [

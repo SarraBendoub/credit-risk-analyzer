@@ -187,6 +187,18 @@ def test_a_page_without_columns_is_reported():
     assert [(r.page, r.reason) for r in mapping.unmatched] == [(2, NO_COLUMNS)]
 
 
+def test_a_note_number_stuck_to_the_label_is_left_out():
+    # Servicom scan: the OCR read the note number as the end of the label.
+    rows = table(
+        ["ACTIFS COURANTS", "", "", ""],
+        ["Liquidités et équivalents de liquidités 11", "", "28 856", "53 547"],
+        ["Dépenses de la zone 11", "", "4 000", "5 000"],
+    )
+    mapping = map_statements([(2, ASSETS, [rows], TWO_YEARS)], NON_FINANCIAL)
+    assert values_of(mapping) == {"cash": Decimal("28856")}
+    assert [row.label for row in mapping.unmatched] == ["Dépenses de la zone 11"]
+
+
 def test_a_note_column_without_header_is_not_read_as_amounts():
     rows = table(
         ["Actifs", "", "2024", "2023"],
