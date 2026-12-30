@@ -4,7 +4,8 @@ tools (figures, ratios, notes), built with LangGraph.
     question -> LLM -> tool calls -> LLM -> ... (at most MAX_TOOL_ROUNDS) -> answer -> checks
 
 The checks are code, not the LLM: every number of the answer must be in the tool results
-(or in the question), the answer cites a page, and it recommends no loan decision. A
+(or in the question), a negative amount or ratio is given as negative, the answer cites a
+page, and it recommends no loan decision. A
 refused answer is asked again once with the reasons; refused again, the analyst gets a
 plain message that no checked answer could be written, never an unchecked one.
 """
@@ -47,6 +48,14 @@ RECOMMENDS = re.compile(
 # plain digits with a decimal part ("15,6", "1.20").
 NUMBER = re.compile(r"\d{1,3}(?:[\u202f\xa0 .]\d{3})+(?:,\d+)?(?!\d)|\d+(?:[.,]\d+)?")
 YEAR = re.compile(r"(?:19|20)\d\d")
+# A date is not a figure: "aucun chiffre au 31 décembre 2010" needs no page.
+DATE = re.compile(
+    r"\b\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}(?:er)?\s+(?:janvier|février|"
+    r"mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b",
+    re.IGNORECASE,
+)
+MINUS_BEFORE = re.compile(r"(?<![\w)])[-\u2212\u2013]\s?$")
+SAID_NEGATIVE = re.compile(r"\bpertes?\b|déficit|négati|\bloss|negative|deficit", re.IGNORECASE)
 PAGE = re.compile(r"\bpages?\s+(\d+(?:\s*(?:,|et|and|-|à)\s*\d+)*)", re.IGNORECASE)
 NO_ANSWER = {
     "fr": "Je n'ai pas pu écrire une réponse vérifiable à partir du document. "
@@ -110,15 +119,62 @@ def pages_given(results: list[str]) -> set[int]:
     return {int(n) for result in results for n in re.findall(r'"page": (\d+)', result)}
 
 
-def problems_of(answer: str, known: set[str], results: list[str] | None = None) -> list[str]:
+def negative_numbers(results: list[str], expenses: frozenset[str]) -> set[str]:
+    """The amounts and ratios the tools give as negative only, without their sign. Charges
+    are left out: a document may print them negative, and "charges de 5 000" is right."""
+    signs: dict[str, set[bool]] = {}
+
+    def read(item) -> None:
+        if isinstance(item, list):
+            for one in item:
+                read(one)
+        elif isinstance(item, dict):
+            if item.get("field") not in expenses:
+                for key in ("dinars", "value", "previous_value"):
+                    text = item.get(key)
+                    if isinstance(text, str) and (match := NUMBER.search(text)):
+                        negative = bool(MINUS_BEFORE.search(text[: match.start()]))
+                        signs.setdefault(normalized(match.group()), set()).add(negative)
+            for value in item.values():
+                read(value)
+
+    for result in results:
+        try:
+            read(json.loads(result))
+        except ValueError:  # an error message, not facts
+            continue
+    return {number for number, seen in signs.items() if seen == {True}}
+
+
+def without_their_sign(answer: str, negative: set[str]) -> list[str]:
+    """The negative numbers an answer gives as if they were positive: no minus sign before
+    them, and no word such as "perte" or "négatif" in their sentence."""
+    found = set()
+    for sentence in re.split(r"[.;](?=\s)|\n", answer):
+        if SAID_NEGATIVE.search(sentence):
+            continue
+        for match in NUMBER.finditer(sentence):
+            number = normalized(match.group())
+            if number in negative and not MINUS_BEFORE.search(sentence[: match.start()]):
+                found.add(number)
+    return sorted(found)
+
+
+def problems_of(
+    answer: str,
+    known: set[str],
+    results: list[str] | None = None,
+    expenses: frozenset[str] = frozenset(),
+) -> list[str]:
     """Why an answer cannot be given to the analyst: numbers or pages that no tool gave, an
-    answer with figures but no page cited, or a loan recommendation. (An answer without
-    figures, such as "not in the document", needs no page.)"""
+    answer with figures but no page cited, a negative number given as positive, or a loan
+    recommendation. (An answer without figures, such as "not in the document", needs no
+    page.)"""
     problems = []
     given = pages_given(results or [])
     cited = cited_pages(answer)
     without_pages = PAGE.sub("", answer)  # page numbers are cited, not figures
-    figures = [n for n in numbers_in(without_pages) if not YEAR.fullmatch(n)]
+    figures = [n for n in numbers_in(DATE.sub("", without_pages)) if not YEAR.fullmatch(n)]
     if figures and not cited:
         problems.append("Cite la page de chaque fait, sous la forme (page N).")
     if cited - given:
@@ -132,6 +188,12 @@ def problems_of(answer: str, known: set[str], results: list[str] | None = None) 
         problems.append(
             "Ces nombres ne viennent d'aucun outil : " + ", ".join(invented)
             + ". Recopie les nombres des outils, ne calcule pas."
+        )  # fmt: skip
+    unsigned = without_their_sign(without_pages, negative_numbers(results or [], expenses))
+    if unsigned:
+        problems.append(
+            "Ces nombres sont négatifs : " + ", ".join(unsigned)
+            + ". Recopie leur signe moins."
         )  # fmt: skip
     if RECOMMENDS.search(answer):
         problems.append(
@@ -220,6 +282,8 @@ class DocumentAgent:
         self.document = tools.document_of(session, document_id)
         self.tools = {tool.name: tool for tool in tool_set(session, self.document, embed_question)}
         self.llm = llm
+        fields = statement_type_of(session, self.document).fields
+        self.expenses = frozenset(name for name, about in fields.items() if about.expense)
         self.with_tools = llm.bind_tools(list(self.tools.values()))
         self.graph = self.build()
 
@@ -273,7 +337,7 @@ class DocumentAgent:
         draft = answer_text(state["messages"][-1].content or "")
         asked = [m.content for m in state["messages"][:2]]  # the instructions and the question
         known = known_numbers([*state["results"], *asked])
-        problems = problems_of(draft, known, state["results"])
+        problems = problems_of(draft, known, state["results"], self.expenses)
         update = {"attempts": state["attempts"] + 1, "problems": problems}
         if problems and state["attempts"] + 1 < ATTEMPTS:
             update["messages"] = [HumanMessage("Réponse refusée. " + " ".join(problems))]

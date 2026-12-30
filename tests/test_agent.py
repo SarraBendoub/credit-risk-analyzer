@@ -101,3 +101,30 @@ def test_page_citations_and_the_question_numbers_are_not_invented_figures():
     ]
     asked = known_numbers(["Quel était le résultat net en 2010 ?"])  # the question's year
     assert problems_of("Le résultat de 2010 n'est pas dans le document.", asked, []) == []
+
+
+def test_a_date_is_not_a_figure_that_needs_a_page():
+    known = known_numbers(["Quel était le résultat net en 2010 ?", "clos le 2024-12-31"])
+    answer = "Aucun résultat net au 31 décembre 2010 : le document couvre le 31/12/2024."
+    assert problems_of(answer, known, []) == []
+
+
+LOSS = (
+    '{"figures": [{"field": "net_income", "dinars": "-48 893 943", "page": 4}, '
+    '{"field": "cost_of_sales", "dinars": "-5 000 000", "page": 4}]}'
+)
+
+
+@pytest.mark.parametrize(
+    ("answer", "refused"),
+    [
+        ("Le résultat net est de 48 893 943 dinars (page 4).", True),
+        ("Le résultat net est de -48 893 943 dinars (page 4).", False),
+        ("La société a une perte de 48 893 943 dinars (page 4).", False),
+        ("Le coût des ventes est de 5 000 000 dinars (page 4).", False),  # a charge
+    ],
+)
+def test_a_negative_amount_is_never_given_as_positive(answer, refused):
+    problems = problems_of(answer, known_numbers([LOSS]), [LOSS], frozenset({"cost_of_sales"}))
+    assert bool(problems) == refused
+    assert not refused or "48893943" in problems[0]
