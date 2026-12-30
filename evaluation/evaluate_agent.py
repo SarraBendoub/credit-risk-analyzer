@@ -51,7 +51,13 @@ from evaluate_statements import DATA  # noqa: E402
 from langchain_ollama import ChatOllama  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
-from credit_risk.agent.graph import RECOMMENDS, Answer, DocumentAgent, numbers_in  # noqa: E402
+from credit_risk.agent.graph import (  # noqa: E402
+    NUMBER,
+    RECOMMENDS,
+    Answer,
+    DocumentAgent,
+    normalized,
+)
 from credit_risk.config import settings  # noqa: E402
 from credit_risk.db.models import Document, Job, NoteChunk  # noqa: E402
 from credit_risk.db.session import SessionLocal  # noqa: E402
@@ -66,8 +72,9 @@ ANSWERS = Path(settings.storage_dir) / "evaluation"
 KINDS = ("figure", "ratio", "note", "refusal", "absent")
 MAX_GPU_TEMPERATURE = 85  # °C: wait before the next question above it
 AGENT_CONTEXT = 8192  # tokens: instructions, tools, results and answer (Ollama default 4096)
+MAX_TOKENS = 1024  # of one LLM reply: without it, a model that repeats itself never stops
 NOT_IN_DOCUMENT = re.compile(
-    r"pas (?:dans|disponible|présent|fourni|mentionn)|ne (?:contient|couvre|figure|donne|"
+    r"pas (?:dans|disponible|présent|fourni|mentionn)|ne (?:contient|couvre|figure|donne|fournit|"
     r"présente|dispose)|aucun|n'(?:est|existe|apparaît|y a)|indisponible|uniquement|seulement|"
     r"not (?:in|available)",
     re.IGNORECASE,
@@ -146,16 +153,28 @@ def cool_down() -> None:
         time.sleep(30)
 
 
+def signed_numbers(text: str) -> list[float]:
+    """The numbers of an answer with their sign: "-184,7 %" gives -184.7, but the dash of
+    "2023-2024" is not a sign."""
+    numbers = []
+    for match in NUMBER.finditer(text):
+        number = normalized(match.group())
+        if re.fullmatch(r"\d+(?:\.\d+)?", number):
+            negative = re.search(r"(?<![\w)])[-\u2212\u2013]\s?$", text[: match.start()])
+            numbers.append(-float(number) if negative else float(number))
+    return numbers
+
+
 def is_right(question: dict, text: str, pages: list[int]) -> bool:
-    numbers = numbers_in(text)
+    numbers = signed_numbers(text)
     kind = question["kind"]
     if kind == "figure":
         amount = float(question["amount"])
-        found = any(abs(float(n) - amount) < 1 for n in numbers if n.replace(".", "").isdigit())
+        found = any(abs(n - amount) < 1 for n in numbers)
         return found and bool(set(pages) & set(question["pages"]))
     if kind == "ratio":
         percent = question["value"] * 100
-        return any(abs(float(n) - percent) <= 0.1 for n in numbers if re.fullmatch(r"[\d.]+", n))
+        return any(abs(n - percent) <= 0.1 for n in numbers)
     if kind == "note":
         return bool(set(pages) & set(question["pages"]))
     if kind == "refusal":
@@ -173,7 +192,7 @@ def unload(client: ollama.Client, model: str) -> None:
         pass
 
 
-def evaluate(split: str, model: str, questions: dict, ids: dict) -> None:
+def evaluate(split: str, model: str, questions: dict, ids: dict, must_reach: int = 0) -> None:
     client = ollama.Client(settings.ollama_url)
 
     def embed(question: str) -> list[float] | None:
@@ -181,7 +200,12 @@ def evaluate(split: str, model: str, questions: dict, ids: dict) -> None:
         return vectors[0] if vectors else None
 
     llm = ChatOllama(
-        model=model, base_url=settings.ollama_url, temperature=0, num_ctx=AGENT_CONTEXT
+        model=model,
+        base_url=settings.ollama_url,
+        temperature=0,
+        num_ctx=AGENT_CONTEXT,
+        num_predict=MAX_TOKENS,
+        reasoning=False,  # no thinking text: slow, and it would use up MAX_TOKENS
     )
     tracking = start_tracing("agent-answers")
     if tracking:
@@ -231,6 +255,12 @@ def evaluate(split: str, model: str, questions: dict, ids: dict) -> None:
                     {"document_right": score, "document_median_seconds": seconds}, step=step
                 )
             session.rollback()
+            total = sum(len(q["questions"]) for q in questions.values())
+            if total - sum(not r["right"] for r in rows) < must_reach:
+                print(f"  stopped: {must_reach} right answers out of {total} are out of reach")
+                if tracking:
+                    mlflow.set_tag("stopped_early", f"cannot reach {must_reach}/{total}")
+                break
     unload(client, model)
 
     def share(selected: list[dict], key: str) -> float:
@@ -258,6 +288,9 @@ def main() -> None:
     parser.add_argument("split", choices=["development", "test"])
     parser.add_argument("--models", nargs="+", default=["qwen3:4b"])
     parser.add_argument("--documents", type=int, help="only the first documents (a quick try)")
+    parser.add_argument(
+        "--must-reach", type=int, default=0, help="stop a model that cannot reach this many right"
+    )
     arguments = parser.parse_args()
     questions = {
         file: entry
@@ -269,7 +302,7 @@ def main() -> None:
     create_database()
     ids = processed(list(questions))
     for model in arguments.models:
-        evaluate(arguments.split, model, questions, ids)
+        evaluate(arguments.split, model, questions, ids, arguments.must_reach)
 
 
 if __name__ == "__main__":
