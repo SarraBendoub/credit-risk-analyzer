@@ -201,8 +201,9 @@ class QuestionIn(BaseModel):
 
 
 class AnswerOut(BaseModel):
-    """The agent's answer. `checked` is False when no draft passed the checks: the text then
-    says so. `not_verified`: it uses a figure the analyst has not accepted. `notes_searchable`:
+    """The agent's answer. `checked` is False when there is no checked answer (no draft
+    passed the checks, or the figure or the notes were not read): the text says why.
+    `not_verified`: it uses a figure the analyst has not accepted. `notes_searchable`:
     False when the document has no indexed notes, so the answer cannot rely on them."""
 
     text: str

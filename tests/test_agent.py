@@ -2,6 +2,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
 from credit_risk.agent.graph import (
+    FIGURES_NOT_READ,
     NO_ANSWER,
     NOTES_NOT_READ,
     DocumentAgent,
@@ -217,3 +218,26 @@ def test_a_tool_call_written_as_text_is_not_an_answer():
 def test_two_amounts_copied_as_one_are_refused():
     known = {"2441", "1397", "25"}
     assert problems_of("Des ventes de 2 441 1397 DT (page 25).", known, ['{"page": 25}'])
+
+
+def test_a_figure_the_pipeline_did_not_read_is_not_said_absent_from_the_document(ask):
+    call = {"name": "get_values", "args": {"fields": ["revenue"]}, "id": "1"}
+    denial = AIMessage("Le chiffre d'affaires de la société n'est pas dans le document.")
+    answer = ask(
+        ScriptedLLM(AIMessage("", tool_calls=[call]), denial), "Quel est le chiffre d'affaires ?"
+    )
+    assert answer.text == FIGURES_NOT_READ["fr"].format(fields="« Revenus »")
+    assert not answer.checked
+
+
+def test_a_year_outside_the_document_is_still_said_absent(ask):
+    args = {"fields": ["total_assets"], "period_end": "2010-12-31"}
+    denial = "Le total du bilan de 2010 n'est pas dans le document."
+    answer = ask(
+        ScriptedLLM(
+            AIMessage("", tool_calls=[{"name": "get_values", "args": args, "id": "1"}]),
+            AIMessage(denial),
+        ),
+        "Quel était le total du bilan en 2010 ?",
+    )
+    assert (answer.text, answer.checked) == (denial, True)

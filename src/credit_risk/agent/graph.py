@@ -105,6 +105,15 @@ NOTES_NOT_READ = {
     "them. The information may be there.",
 }
 
+# The LLM says a figure the pipeline did not read "is not in the document", though it can
+# be printed there: the code gives this answer instead.
+FIGURES_NOT_READ = {
+    "fr": "Je ne peux pas donner ce chiffre : la lecture automatique n'a pas trouvé {fields}. "
+    "Il peut être dans le document : vérifiez l'état financier dans le PDF.",
+    "en": "I cannot give this figure: the automatic reading did not find {fields}. It may be in "
+    "the document: check the statement in the PDF.",
+}
+
 INSTRUCTIONS = """Tu es l'assistant d'un analyste crédit d'une banque. Tu réponds à ses
 questions sur un seul document : les états financiers de {company}, exercice clos le
 {period}. Tu n'utilises que les résultats des outils.
@@ -169,6 +178,19 @@ def cited_pages(text: str) -> set[int]:
 def pages_given(results: list[str]) -> set[int]:
     """The pages the tool results come from, the only ones an answer may cite."""
     return {int(n) for result in results for n in re.findall(r'"page": (\d+)', result)}
+
+
+def fields_not_read(results: list[str]) -> list[str]:
+    """The fields asked to get_values or needed by a ratio that the pipeline did not find."""
+    found: list[str] = []
+    for result in results:
+        try:
+            items = json.loads(result)
+        except ValueError:  # an error message, not facts
+            continue
+        for item in items if isinstance(items, list) else [items]:
+            found += item.get("missing") or []
+    return list(dict.fromkeys(found))
 
 
 def negative_numbers(results: list[str], expenses: frozenset[str]) -> set[str]:
@@ -429,8 +451,8 @@ class Answer:
     tool_calls: list[dict] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)  # of the last refused draft
     attempts: int = 0
-    # False: no draft passed the checks (NO_ANSWER) or the notes cannot be searched
-    # (NOTES_NOT_READ).
+    # False: no draft passed the checks (NO_ANSWER), the notes cannot be searched
+    # (NOTES_NOT_READ) or the figure was not read (FIGURES_NOT_READ).
     checked: bool = True
     not_verified: bool = False  # it uses a figure or ratio the analyst has not accepted
     seconds: float = 0.0
@@ -636,6 +658,11 @@ class DocumentAgent:
                 and not tools.notes_indexed(self.session, self.document.id)
             ):
                 checked, text = False, NOTES_NOT_READ.get(language, NOTES_NOT_READ["fr"])
+            not_read = fields_not_read(state["results"])
+            if checked and not searched and not_read and not cited_pages(text):
+                names = ", ".join(f"« {self.labels.get(name, name)} »" for name in not_read)
+                message = FIGURES_NOT_READ.get(language, FIGURES_NOT_READ["fr"])
+                checked, text = False, message.format(fields=names)
             answer = Answer(
                 text=text,
                 pages=sorted(cited_pages(text)),

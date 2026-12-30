@@ -55,7 +55,8 @@ class Figure:
 @dataclass(frozen=True)
 class Values:
     figures: list[Figure]
-    missing: list[str] = field(default_factory=list)  # asked fields not found in the document
+    # Asked fields the pipeline did not read for the latest period asked.
+    missing: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -136,7 +137,8 @@ def get_values(
         for name, value in sorted(figures[period].items())
         if fields is None or name in fields
     ]
-    missing = sorted(set(fields or []) - {figure.field for figure in found})
+    latest = {figure.field for figure in found if figure.period_end == periods[0]}
+    missing = sorted(set(fields or []) - latest)
     return Values(found, missing)
 
 
