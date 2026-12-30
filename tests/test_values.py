@@ -253,6 +253,19 @@ def test_an_extra_number_column_on_the_left_is_dropped():
     assert values_of(mapping, DEC_2023)["current_assets_total"] == Decimal("112476406")
 
 
+def test_a_period_the_header_missed_is_never_given_to_another_year():
+    # Cellcom: 2025, 2024 restated and 2024 in the table, two columns read in the header.
+    three_periods = table(
+        ["", "Notes", "2024", "2023 (*)", "2023"],
+        ["Stocks", "5", "30 000", "25 000", "24 000"],
+        ["Total des actifs courants", "6", "117 159 908", "112 476 406", "112 000 000"],
+        ["TOTAL ACTIFS", "", "240 095 633", "232 492 168", "232 000 000"],
+    )
+    mapping = map_statements([(2, ASSETS, [three_periods], TWO_YEARS)], NON_FINANCIAL)
+    assert mapping.values == []
+    assert [row.reason for row in mapping.unmatched] == [NO_COLUMNS]
+
+
 CASH_FLOW = "cash_flow_statement"
 SIGN_COLUMNS_TABLE = table(  # Servicom prints each sign in a column of its own
     ["", "Notes", "", "décembre 2024", "", "31/12/2023"],

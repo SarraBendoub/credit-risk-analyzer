@@ -70,6 +70,8 @@ COLUMN_KEYWORD = (
     r"|(?P<variation>variations?|\bvar\b\.?)"  # "Var." (GIF Filter scan)
 )
 HEADER_TOKEN = re.compile(rf"{DATE}|{COLUMN_KEYWORD}")
+# "Exercice de 12 mois clos le 31 Décembre 2025" (Cellcom): a length, not an amount.
+DURATION = re.compile(r"\b\d{1,2} mois\b")
 PERIOD_RANGE = re.compile(r"\bdu\b.*\bau\b")  # "Période du 01/01/2025 au 31/12/2025"
 
 COVER_PERIOD = re.compile(
@@ -223,6 +225,7 @@ def header_columns(page: str, default_period: date | None) -> list[Column] | Non
     """
     lines = lines_of("\n".join(without_spanning_title(line) for line in page.splitlines()))
     for index, line in enumerate(lines):
+        line = DURATION.sub(" ", line)
         if PERIOD_RANGE.search(line):
             continue
         tokens = without_repeated_years(list(HEADER_TOKEN.finditer(line)), line)
