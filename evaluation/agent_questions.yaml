@@ -4,7 +4,8 @@
 #
 # Documents, chosen by a fixed rule before any answer was seen: digital, in scope, with
 # revenue, equity and net income written by hand, and at least 2 topics of the notes
-# located. Development: 10 of them drawn at random; test: all the others of the test split.
+# located. Development: 10 of them drawn at random, and the test documents used
+# later to correct a rule (split_documents.MOVED); test: all the others of the test split.
 #
 # Questions per document (8):
 #   figure    revenue, total equity: the amount as printed, on its statement page;
@@ -334,7 +335,7 @@ test/carthage_cement_efd311223.pdf:
   - kind: absent
     question: Quel était le résultat net de la société en 2010 ?
 test/cellcom_efd31122025.pdf:
-  split: test
+  split: development
   questions:
   - kind: figure
     question: Quel est le chiffre d'affaires de la société pour l'exercice 2025 ?

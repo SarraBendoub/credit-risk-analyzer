@@ -4,7 +4,8 @@ answer expected for each, taken from what was written by hand from the PDF pages
 
 Documents, chosen by a fixed rule before any answer was seen: digital, in scope, with
 revenue, equity and net income written by hand, and at least 2 topics of the notes
-located. Development: 10 of them drawn at random; test: all the others of the test split.
+located. Development: 10 of them drawn at random, and the test documents used
+later to correct a rule (split_documents.MOVED); test: all the others of the test split.
 
 Questions per document (8):
   figure    revenue, total equity: the amount as printed, on its statement page;
@@ -21,6 +22,7 @@ import random
 from pathlib import Path
 
 import yaml
+from split_documents import MOVED
 
 HERE = Path(__file__).parent
 DEVELOPMENT_DOCUMENTS = 10
@@ -100,12 +102,14 @@ def main() -> None:
     notes = yaml.safe_load((HERE / "notes_questions.yaml").read_text("utf-8"))
     rng = random.Random(SEED)
     chosen = [d for d in documents if eligible(d, notes["documents"])]
-    candidates = [d["file"] for d in chosen if d["split"] == "development"]
+    candidates = [
+        d["file"] for d in chosen if d["split"] == "development" and d["file"] not in MOVED
+    ]
     development = sorted(rng.sample(candidates, DEVELOPMENT_DOCUMENTS))
     result = {}
     for document in chosen:
         file = document["file"]
-        if document["split"] == "development" and file not in development:
+        if document["split"] == "development" and file not in {*development, *MOVED}:
             continue
         result[file] = {
             "split": document["split"],
