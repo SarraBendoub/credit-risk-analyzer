@@ -49,6 +49,11 @@ def numbers_of(text: str) -> set[str]:
             continue
         whole, _, decimals = match.partition(",")
         groups = re.split(r"[\u202f\xa0 .]", whole)
+        if re.fullmatch(r"\d{1,3}\.\d{3}", whole):
+            found.add(whole)  # "2.450 MDT" can be 2,450 million
+        if len(set(re.sub(r"\d", "", whole))) > 1:
+            # Telnet: "25 921 638.521", the point before the millimes.
+            found |= {"".join(groups), "".join(groups[:-1]) + "." + groups[-1]}
         for start, first in enumerate(groups):
             if first.startswith("0") and first != "0":
                 continue
@@ -123,14 +128,52 @@ def sources_of(results: list[str]) -> Sources:
     return sources
 
 
+# The end of a sentence or of a list line; the end is kept to rebuild the text.
+SENTENCE = re.compile(r"((?<=[a-zà-ÿ\])»\d])[.;](?=\s)|\n)", re.IGNORECASE)
+AFTER_NUMBER = r"(?:\s*(?:DT|TND|dinars?|[km]DT)\b)?"
+
+
+def cited_in(text: str) -> set[int]:
+    return {int(n) for pages in PAGE.findall(text) for n in re.findall(r"\d+", pages)}
+
+
+def corrected(answer: str, results: list[str]) -> str:
+    """The answer with the unit and the page of its amounts as their source gives them.
+
+    The code knows both for sure, so it writes them instead of refusing a right amount: an
+    amount printed in dinars and given in "kDT" or "DZD" gets "DT", and an amount that is on
+    none of the pages cited in its sentence gets its own page."""
+    sources = sources_of(results)
+
+    def in_dinars(match: re.Match) -> str:
+        number = digits_of(match[1])
+        plain = number in sources.plain and number not in sources.scaled
+        return f"{match[1]} DT" if plain and is_amount(number) else match.group()
+
+    answer = SCALE.sub(in_dinars, answer)
+    if not re.search(r"\b(?:DZD|DA)\b", sources.text):
+        answer = re.sub(r"(?<=\d )(?:DZD|DA)\b", "DT", answer)
+    parts = SENTENCE.split(answer)
+    for index in range(0, len(parts), 2):
+        cited = cited_in(parts[index])
+        text = PAGE.sub(" ", parts[index])
+        for printed in dict.fromkeys(re.findall(ANY_NUMBER, text)):
+            pages = sources.pages.get(digits_of(printed))
+            if cited and pages and is_amount(digits_of(printed)) and not cited & pages:
+                place = rf"(?<![\d.,]){re.escape(printed)}{AFTER_NUMBER}"
+                found = re.search(place, parts[index])
+                if found:
+                    end = found.end()
+                    page = f" (page {min(pages)})"
+                    parts[index] = parts[index][:end] + page + parts[index][end:]
+    return "".join(parts)
+
+
 def source_problems(answer: str, results: list[str]) -> list[str]:
-    """Why the amounts of an answer do not say what their source says."""
+    """Why the amounts of an answer do not say what their source says, for what the code
+    cannot correct: the unit of a scaled amount, the currency and the year."""
     sources = sources_of(results)
     problems = []
-    for match in SCALE.finditer(answer):
-        number = digits_of(match[1])
-        if number in sources.plain and number not in sources.scaled:
-            problems.append(f"{match[1]} est en dinars (DT), pas en {match[2]}.")
     for match in DINARS.finditer(answer):
         number = digits_of(match[1])
         if number in sources.scaled and number not in sources.plain:
@@ -143,18 +186,14 @@ def source_problems(answer: str, results: list[str]) -> list[str]:
             problems.append(f"La monnaie est le dinar tunisien (DT), pas « {currency} ».")
     latest = max((y for years in sources.years.values() for y in years if y != "?"), default="")
     whole = set(YEAR.findall(PAGE.sub(" ", answer)))
-    for sentence in re.split(r"(?<=[a-zà-ÿ\])»\d])[.;](?=\s)|\n", answer, flags=re.IGNORECASE):
-        cited = {int(n) for pages in PAGE.findall(sentence) for n in re.findall(r"\d+", pages)}
+    for sentence in SENTENCE.split(answer)[::2]:
         text = PAGE.sub(" ", sentence)
         said = set(YEAR.findall(text))
         for printed in re.findall(ANY_NUMBER, text):
             number = digits_of(printed)
             if not is_amount(number):
                 continue
-            pages, years = sources.pages.get(number), sources.years.get(number, set())
-            if cited and pages and not cited & pages:
-                where = ", ".join(str(page) for page in sorted(pages))
-                problems.append(f"{printed} est à la page {where}.")
+            years = sources.years.get(number, set())
             if not years or "?" in years:
                 continue
             given = ", ".join(sorted(years))

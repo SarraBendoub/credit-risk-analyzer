@@ -6,7 +6,7 @@ import json
 import pytest
 
 from credit_risk.agent.dated import with_years, years_of
-from credit_risk.agent.sources import numbers_of, source_problems
+from credit_risk.agent.sources import corrected, numbers_of, source_problems
 
 LOANS = "Désignation Déc. 2023 Déc. 2022\nEmprunt - AB 21 825 890 24 522 951"
 
@@ -51,10 +51,10 @@ def test_an_amount_with_its_page_year_and_unit_is_accepted():
     assert source_problems(answer, [passage(LOANS)]) == []
 
 
-def test_dinars_given_as_thousands_are_refused():
+def test_dinars_given_as_thousands_get_their_unit():
     # Unimed: "32 036 485 kDT" for an amount in dinars.
-    problems = source_problems("La dette est de 21 825 890 kDT (page 18).", [passage(LOANS)])
-    assert problems == ["21 825 890 est en dinars (DT), pas en kDT."]
+    answer = corrected("La dette est de 21 825 890 kDT (page 18).", [passage(LOANS)])
+    assert answer == "La dette est de 21 825 890 DT (page 18)."
 
 
 def test_thousands_given_as_dinars_are_refused():
@@ -70,7 +70,9 @@ def test_a_table_in_thousands_keeps_its_unit():
 
 def test_another_currency_is_refused():
     # Carthage Cement: "14 800 137 DZD".
-    assert source_problems("AMEN BANK : 21 825 890 DZD (page 18)", [passage(LOANS)])
+    line = "AMEN BANK : 21 825 890 DZD (page 18)"
+    assert corrected(line, [passage(LOANS)]) == "AMEN BANK : 21 825 890 DT (page 18)"
+    assert source_problems("La dette est de 21 825 890 dollars (page 18)", [passage(LOANS)])
     euros = passage("Un prêt de 150 000 Euro a été accordé.")
     assert source_problems("Le prêt est de 150 000 euros (page 18).", [euros]) == []
 
@@ -85,11 +87,12 @@ def test_an_amount_of_another_year_is_refused():
     assert source_problems("La dette est de 21 825 890 DT (page 18).", result) == []
 
 
-def test_an_amount_cited_on_another_page_is_refused():
+def test_an_amount_cited_on_another_page_gets_its_own():
     results = [passage(LOANS), passage("Les emprunts figurent au passif.", 8)]
-    assert source_problems("La dette est de 21 825 890 DT (page 8).", results) == [
-        "21 825 890 est à la page 18."
-    ]
+    answer = corrected("Au passif, la dette est de 21 825 890 DT (page 8).", results)
+    assert answer == "Au passif, la dette est de 21 825 890 DT (page 18) (page 8)."
+    right = "La dette est de 21 825 890 DT (page 18). Elle figure au passif (page 8)."
+    assert corrected(right, results) == right
 
 
 def test_two_amounts_side_by_side_are_not_one_number():
@@ -99,3 +102,5 @@ def test_two_amounts_side_by_side_are_not_one_number():
     assert "491343445832" not in numbers_of("Leasing 491 343 445 832")
     assert "268125000.000" in numbers_of("268 125 000,000 268 125 000,000")
     assert "1234567890" in numbers_of("1 234 567 890")
+    assert "2.450" in numbers_of("un emprunt de 2.450 MDT")
+    assert "25921638521" in numbers_of("25 921 638.521")  # Telnet, millimes after a point

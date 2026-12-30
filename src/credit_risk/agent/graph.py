@@ -26,8 +26,8 @@ from langgraph.graph.message import add_messages
 from sqlalchemy.orm import Session
 
 from credit_risk.agent import tools
-from credit_risk.agent.sources import numbers_of, source_problems
-from credit_risk.agent.vocabulary import for_the_llm, for_the_search
+from credit_risk.agent.sources import corrected, numbers_of, source_problems
+from credit_risk.agent.vocabulary import for_the_llm, for_the_search, topics_of
 from credit_risk.db.models import Company, Document
 from credit_risk.pipeline.steps import statement_type_of
 from credit_risk.report.summary import answer_text
@@ -47,6 +47,12 @@ RECOMMENDS = re.compile(
     r"(?:crédit|prêt|financement)\s+(?:peut|pourrait|devrait|doit)\s+(?:être\s+)?"
     r"(?:accordé|octroyé|refusé|rejeté|approuvé)|"
     r"(?:recommend|advise) (?:to )?(?:grant|approve|refuse|reject|lend))",
+    re.IGNORECASE,
+)
+# A question that asks for the credit decision itself.
+DECISION = re.compile(
+    r"\b(?:accorder|octroyer|refuser|approuver|rejeter|prêter|grant|approve|reject|lend)\b"
+    r".*\b(?:crédits?|prêts?|financement|loan|credit|société|company)\b",
     re.IGNORECASE,
 )
 # A number: digits grouped by thousands ("483 387 130", "1.351.492", "14 680 107,717"), or
@@ -105,7 +111,8 @@ Règles :
 6. Tu décris la situation ; tu ne recommandes jamais d'accorder ou de refuser un crédit.
    Si on te le demande, réponds que la décision revient à l'analyste et propose les
    éléments utiles (ratios, notes).
-Réponds en {language}. La première phrase répond à la question posée. Donne ensuite les
+Réponds en {language}. Si on te demande une décision de crédit, la première phrase dit que la
+décision revient à l'analyste. Sinon, la première phrase répond à la question. Donne ensuite les
 éléments les plus importants (types de garanties et banques, sociétés et opérations, totaux
 et échéances), en huit lignes au plus, sans commenter les outils. Pour un tableau, donne le
 total et les plus grands montants, pas chaque ligne. Un tableau vide ou « Néant » est une
@@ -127,12 +134,12 @@ def numbers_in(text: str) -> set[str]:
 
 def known_numbers(texts: list[str]) -> set[str]:
     """The numbers the answer may use: those of the tool results, the instructions and the
-    question, also without their separators ("483 387 130" or "483387130") and their parts
+    question, without their separators ("483387130" for "483 387 130"), and their parts
     ("2024-12-31" gives 2024, 12 and 31)."""
     known = set()
     for text in texts:
         for number in numbers_of(text):
-            known |= {number, number.replace(".", ""), *re.findall(r"\d+", number)}
+            known |= {number, *re.findall(r"\d+", number)}
     return known
 
 
@@ -279,9 +286,11 @@ def as_json(value) -> str:
     return json.dumps(plain(value), ensure_ascii=False)
 
 
-def written(content: str) -> str:
-    """The answer as the analyst reads it: "21 825 890 [2023]" becomes "21 825 890 (2023)"."""
-    return re.sub(r"\[((?:19|20)\d\d)\]", r"(\1)", answer_text(content))
+def written(content: str, results: list[str]) -> str:
+    """The answer as the analyst reads it: "21 825 890 [2023]" becomes "21 825 890 (2023)",
+    and the amounts get the unit and the page of their source."""
+    text = re.sub(r"\[((?:19|20)\d\d)\]", r"(\1)", answer_text(content))
+    return corrected(text, results)
 
 
 def passages_in(results: list[str]) -> list[tuple]:
@@ -402,11 +411,16 @@ class DocumentAgent:
         response = model.invoke(state["messages"])
         if not getattr(response, "tool_calls", None) and not state["calls"]:
             # An answer without consulting the document ("not mentioned", or a refusal with
-            # nothing to support it): the code searches the notes with the question first.
+            # nothing to support it): the code calls a tool first.
             response = self.search_first(state)
-        elif not state["calls"] and tools.notes_indexed(self.session, self.document.id):
-            # The LLM words its own search, or forgets the notes: the analyst's own words
-            # are always searched too.
+        elif (
+            not state["calls"]
+            and topics_of(state["question"])
+            and tools.notes_indexed(self.session, self.document.id)
+        ):
+            # On a topic of the notes, the LLM words its own search or forgets the notes: the
+            # analyst's own words are searched too. Not for the other questions: the LLM
+            # took the revenue of a note instead of the one of the income statement.
             response = AIMessage(
                 response.content,
                 tool_calls=[*response.tool_calls, *self.search_first(state).tool_calls],
@@ -415,7 +429,10 @@ class DocumentAgent:
 
     @staticmethod
     def search_first(state: State) -> AIMessage:
-        """A search of the notes with the question itself, decided by the code."""
+        """The tool call decided by the code: a search of the notes with the question, or
+        the ratios when a credit decision is asked, as facts for the analyst's decision."""
+        if DECISION.search(state["question"]) and not state["notes_only"]:
+            return AIMessage("", tool_calls=[{"name": "get_ratios", "args": {}, "id": "ratios"}])
         question = for_the_search(state["question"])
         call = {"name": "search_notes", "args": {"question": question}, "id": "search_first"}
         return AIMessage("", tool_calls=[call])
@@ -447,7 +464,7 @@ class DocumentAgent:
         }
 
     def check(self, state: State) -> dict:
-        draft = written(state["messages"][-1].content or "")
+        draft = written(state["messages"][-1].content or "", state["results"])
         asked = [m.content for m in state["messages"][:2]]  # the instructions and the question
         known = known_numbers([*state["results"], *asked])
         problems = problems_of(draft, known, state["results"], self.expenses)
@@ -489,7 +506,7 @@ class DocumentAgent:
             final = next(m for m in reversed(state["messages"]) if isinstance(m, AIMessage))
             checked = not state["problems"]
             refused = NO_ANSWER.get(language, NO_ANSWER["fr"])
-            text = written(final.content or "") if checked else refused
+            text = written(final.content or "", state["results"]) if checked else refused
             searched = any(call["name"] == "search_notes" for call in state["calls"])
             if (
                 searched

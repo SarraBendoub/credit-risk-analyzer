@@ -178,3 +178,23 @@ def test_notes_only_searches_the_notes_without_asking_the_llm(ask, reviewed_docu
     answer = ask(llm, "Quelles hypothèques garantissent le crédit ?", notes_only=True)
     assert [call["name"] for call in answer.tool_calls] == ["search_notes"]
     assert (answer.pages, answer.checked, len(llm.seen)) == ([2], True, 1)
+
+
+def test_a_figure_question_does_not_search_the_notes(ask, reviewed_document):
+    # The LLM gave the revenue of a note instead of the one of the income statement.
+    with SessionLocal() as session:
+        session.add(NoteChunk(document_id=reviewed_document, page_number=9, text="Revenus"))
+        session.commit()
+    call = {"name": "get_values", "args": {"fields": ["total_assets"]}, "id": "1"}
+    llm = ScriptedLLM(AIMessage("", tool_calls=[call]), AIMessage("Ce montant n'est pas donné."))
+    answer = ask(llm, "Quel est le total de l'actif ?")
+    assert [used["name"] for used in answer.tool_calls] == ["get_values"]
+
+
+def test_a_credit_decision_is_answered_from_the_ratios(ask):
+    llm = ScriptedLLM(
+        AIMessage("La décision revient à l'analyste."),
+        AIMessage("La décision revient à l'analyste."),
+    )
+    answer = ask(llm, "Faut-il accorder un crédit à cette société ?")
+    assert [used["name"] for used in answer.tool_calls] == ["get_ratios"]
