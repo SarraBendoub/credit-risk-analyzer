@@ -122,6 +122,12 @@ def test_a_year_that_announces_its_full_date_is_one_column():
         assert header_columns(page, None) == columns((REAL, DEC_2024), (REAL, DEC_2023))
 
 
+def test_the_length_of_the_period_in_a_header_is_not_an_amount():
+    title = "Exercice de 12 mois clos le 31 Décembre"  # Cellcom
+    page = f"| | Notes | {title} - 2024 | {title} - 2023 |"
+    assert header_columns(page, None) == columns((REAL, DEC_2024), (REAL, DEC_2023))
+
+
 def test_a_year_followed_by_the_date_of_another_year_stays_a_column():
     assert header_columns("Notes 2024 31/12/2023", None) == columns(
         (REAL, DEC_2024), (REAL, DEC_2023)
