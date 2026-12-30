@@ -173,3 +173,23 @@ def test_auditor_report_is_a_title_not_words_in_a_sentence():
         [COVER, ASSETS, LIABILITIES, INCOME, CASH_FLOW, NOTES_START, note, titles], NON_FINANCIAL
     )
     assert kinds[-2:] == [NOTES, OTHER]
+
+
+def test_a_cash_flow_statement_with_labels_on_two_lines():
+    cash_flow = """ETAT DES FLUX DE TRESORERIE
+Flux de trésorerie liés aux activités
+d'investissement C.2 (271 326) (19 053)
+Flux de trésorerie liés aux activités de
+financement C.3 3 269 084 1 595 758
+Trésorerie au début de l'exercice 1 440 984 (151 753)
+Trésorerie à la clôture de la période C.4 (71 131) 1 440 983"""
+    kinds = classify_pages([COVER, cash_flow, NOTES_START], NON_FINANCIAL)
+    assert kinds == [OTHER, "cash_flow_statement", NOTES]
+
+
+def test_a_page_opening_with_the_last_note_stays_with_the_notes():
+    last = """X. EVENEMENTS POSTERIEURS A LA DATE DE CLOTURE
+Les états financiers sont arrêtés par le conseil d'administration.
+RAPPORT GENERAL DU COMMISSAIRE AUX COMPTES"""
+    kinds = classify_pages([*DOCUMENT[:6], last, "Responsabilités de l'auditeur"], NON_FINANCIAL)
+    assert kinds[-2:] == [NOTES, OTHER]
