@@ -115,8 +115,11 @@ def test_dates_with_a_month_name_or_a_split_year():
 
 
 def test_a_year_that_announces_its_full_date_is_one_column():
-    page = "| PASSIFS | Notes | 2024 Au 31/12/2024 | 2023 Au 31/12/2023 |"  # TPR
-    assert header_columns(page, None) == columns((REAL, DEC_2024), (REAL, DEC_2023))
+    for page in (  # the two ways of TPR
+        "| PASSIFS | Notes | 2024 Au 31/12/2024 | 2023 Au 31/12/2023 |",
+        "| ACTIFS | Notes | 2024 - Au 31/12/2024 | 2023 - Au 31/12/2023 |",
+    ):
+        assert header_columns(page, None) == columns((REAL, DEC_2024), (REAL, DEC_2023))
 
 
 def test_a_year_followed_by_the_date_of_another_year_stays_a_column():

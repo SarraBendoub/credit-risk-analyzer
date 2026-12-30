@@ -208,7 +208,7 @@ def without_repeated_years(tokens: list[re.Match], line: str) -> list[re.Match]:
         if token["year_alone"] and following and (following["day"] or following["wday"]):
             between = line[token.end() : following.start()]
             year, full = to_date(token), to_date(following)
-            if re.fullmatch(r"\s*(?:au|le)?\s*", between) and full and year.year == full.year:
+            if re.fullmatch(r"\s*-?\s*(?:au|le)?\s*", between) and full and year.year == full.year:
                 continue
         kept.append(token)
     return kept
