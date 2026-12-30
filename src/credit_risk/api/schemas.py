@@ -77,6 +77,8 @@ class ValueOut(BaseModel):
 class CellOut(BaseModel):
     text: str
     box: list[float] | None
+    # The text read from the PDF, when the analyst corrected the cell.
+    printed: str | None = None
     # The value read from this cell, when the cell gave one.
     value_id: int | None = None
     value: Decimal | None = None
@@ -132,6 +134,18 @@ class CellChoiceIn(BaseModel):
     table: int  # index of the table on the page
     row: int
     column: int
+
+
+class CellEdit(BaseModel):
+    row: int = Field(ge=0)
+    column: int = Field(ge=0)
+    text: str = Field(max_length=300)
+
+
+class TableEditIn(BaseModel):
+    """The cells of a statement table the analyst corrects, with their new text."""
+
+    cells: list[CellEdit] = Field(min_length=1)
 
 
 class RatioInput(BaseModel):

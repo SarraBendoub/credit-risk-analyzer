@@ -19,7 +19,8 @@ NOT_READ = "not_read"
 # run in the pipeline (they confirm the LLM's proposals) but are not shown: a value is
 # shown as read, and the analyst compares it with the PDF.
 FRAMES = {NOT_READ: (234, 88, 12)}
-BACKGROUNDS = {NOT_READ: "#fed7aa"}
+CORRECTED = "corrected"  # the analyst corrected the text of the cell
+BACKGROUNDS = {NOT_READ: "#fed7aa", CORRECTED: "#bbf7d0"}
 SELECTED = (37, 99, 235)
 # The line proposed for a figure, in the ratios tab: the whole row, its amount darker.
 PROPOSED_ROW = "#dbeafe"
@@ -199,20 +200,31 @@ def shown_text(cell: dict) -> str:
     return amount_text(cell["value"]) if cell["value"] is not None else cell["text"]
 
 
+def table_changes(rows: list[list[dict]], corrected: pd.DataFrame) -> list[dict]:
+    """The cells whose text the analyst changed in the editable table."""
+    corrected = corrected.fillna("")  # an emptied cell
+    return [
+        {"row": r, "column": c, "text": text}
+        for r, row in enumerate(rows)
+        for c, cell in enumerate(row)
+        if (text := str(corrected.iat[r, c]).strip()) != cell["text"].strip()
+    ]
+
+
 def column_names(count: int) -> list[str]:
     """Columns are numbered: the table's own header is one of its rows, as printed."""
     return [str(number) for number in range(1, count + 1)]
 
 
 def styled_table(rows: list[list[dict]]) -> Styler:
-    """The table as extracted, each cell coloured by its state."""
+    """The table as extracted, each cell coloured by its state; green when corrected."""
     names = column_names(len(rows[0]) if rows else 0)
     texts = pd.DataFrame([[shown_text(cell) for cell in row] for row in rows], columns=names)
     css = pd.DataFrame(
         [
             [
                 f"background-color: {BACKGROUNDS[state]}; color: #111827"
-                if (state := cell_state(cell))
+                if (state := CORRECTED if cell.get("printed") is not None else cell_state(cell))
                 else ""
                 for cell in row
             ]

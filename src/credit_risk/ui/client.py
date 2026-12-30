@@ -92,6 +92,16 @@ class ApiClient:
     def report_file(self, report_id: int) -> bytes:
         return self._call("GET", f"/reports/{report_id}/file").content
 
+    def correct_table(self, document_id: int, page: int, table: int, cells: list[dict]) -> None:
+        """Save the cells of a statement table the analyst corrected."""
+        path = f"/documents/{document_id}/pages/{page}/tables/{table}"
+        self._call("PUT", path, json={"cells": cells})
+
+    def accept_page(self, document_id: int, page: int) -> int:
+        """Accept every figure read on a page; return how many."""
+        response = self._call("POST", f"/documents/{document_id}/pages/{page}/accept")
+        return response.json()["accepted"]
+
     def choose(
         self,
         document_id: int,

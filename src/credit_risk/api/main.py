@@ -32,6 +32,7 @@ from credit_risk.api.schemas import (
     ReportOut,
     StatementPage,
     SummaryOut,
+    TableEditIn,
     ValueOut,
 )
 from credit_risk.config import settings
@@ -49,6 +50,7 @@ from credit_risk.db.models import (
 from credit_risk.db.session import get_session
 from credit_risk.figures import ratio_fields, real_figures
 from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBLE
+from credit_risk.pipeline.edits import EditError, edit_table
 from credit_risk.pipeline.metadata import REAL
 from credit_risk.pipeline.numbers import AmountError, parse_amount
 from credit_risk.pipeline.ratios import calculate_ratios
@@ -309,6 +311,7 @@ def cell_grid(table: dict, values: dict, unmatched: list[dict]) -> list[list[Cel
         grid[cell["row"]][cell["column"]] = CellOut(
             text=cell["text"],
             box=box,
+            printed=cell.get("printed"),
             value_id=value.id if value else None,
             value=value.value if value else None,
             check_status=value.check_status if value else None,
@@ -355,7 +358,9 @@ def raw_grid(table: dict) -> list[list[CellOut]]:
         [CellOut(text="", box=None) for _ in range(table["columns"])] for _ in range(table["rows"])
     ]
     for cell in table["cells"]:
-        grid[cell["row"]][cell["column"]] = CellOut(text=cell["text"], box=cell.get("position"))
+        grid[cell["row"]][cell["column"]] = CellOut(
+            text=cell.get("printed", cell["text"]), box=cell.get("position")
+        )
     return grid
 
 
@@ -562,6 +567,56 @@ def choose_cell(document_id: int, choice: CellChoiceIn, session: SessionDependen
     return values_out(session, document, [value])[0]
 
 
+def statement_page(session: Session, document_id: int, number: int) -> tuple[Document, Page]:
+    """A statement page the analyst can work on."""
+    document = get_document(session, document_id)
+    require_review(document)
+    page = session.scalar(
+        select(Page).where(
+            Page.document_id == document.id,
+            Page.number == number,
+            Page.statement_type.not_in([OTHER, NOTES]),
+        )
+    )
+    if page is None:
+        raise HTTPException(404, f"Page {number} is not a statement page.")
+    return document, page
+
+
+@app.put("/documents/{document_id}/pages/{number}/tables/{table}", status_code=204)
+def correct_table(
+    document_id: int, number: int, table: int, change: TableEditIn, session: SessionDependency
+) -> None:
+    """The analyst corrects cells of a statement table. The text read from the PDF is kept,
+    the figures of the corrected rows are read again, and the checks run again; the
+    corrected figures wait for the analyst to accept them."""
+    document, page = statement_page(session, document_id, number)
+    if not 0 <= table < len(page.raw_tables or []):
+        raise HTTPException(422, f"Page {number} has no table {table}.")
+    changes = {(cell.row, cell.column): cell.text for cell in change.cells}
+    try:
+        edit_table(session, document, page, table, changes)
+    except EditError as error:
+        raise HTTPException(422, str(error)) from None
+    session.commit()
+
+
+@app.post("/documents/{document_id}/pages/{number}/accept")
+def accept_page(document_id: int, number: int, session: SessionDependency) -> dict:
+    """The analyst compared the whole page with the PDF: every figure read on it is
+    accepted. The amounts without a field stay as they are."""
+    document, page = statement_page(session, document_id, number)
+    values = session.scalars(
+        select(ExtractedValue).where(
+            ExtractedValue.document_id == document.id, ExtractedValue.page_number == page.number
+        )
+    ).all()
+    for value in values:
+        value.accepted = True
+    session.commit()
+    return {"accepted": len(values)}
+
+
 @app.get("/documents/{document_id}/ratios")
 def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
     """The ratios of each real period, calculated now from the current figures, each
@@ -660,7 +715,13 @@ def report_content(session: Session, document: Document) -> ReportContent:
     require_review(document)
     figures = {
         period_end: {
-            field: FigureIn(value.value, value.raw_text, value.page_number, value.accepted)
+            field: FigureIn(
+                value.value,
+                value.raw_text,
+                value.page_number,
+                value.accepted,
+                corrected="printed" in (value.position or {}),
+            )
             for field, value in found.items()
         }
         for period_end, found in real_figures(session, document).items()

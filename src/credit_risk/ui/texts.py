@@ -105,9 +105,20 @@ TEXTS: dict[str, dict[str, str]] = {
         "statement_page": "Statement page",
         "statement_option": "Page {number} · {name}",
         "legend": (
-            "Orange: amount the pipeline did not read · Other amounts: read as printed. "
-            "Compare them with the PDF page."
+            "Orange: amount the pipeline did not use · Green: corrected by you · Other amounts: "
+            "read as printed. Compare them with the PDF page."
         ),
+        "edit.toggle": "Correct the table",
+        "edit.explained": (
+            "Double-click a cell to correct its text, as printed in the PDF. The text read "
+            "from the PDF is kept, and the corrected figures wait to be accepted."
+        ),
+        "edit.count": "{count} cell(s) changed, not saved yet.",
+        "edit.save": "Save the corrections",
+        "edit.corrected": "Corrected by the analyst: **{text}** · read from the PDF: {printed}",
+        "accept_page": "Accept the {count} figure(s) of this page",
+        "page_accepted": "The {count} figures of this page are accepted.",
+        "report.corrected": "* Corrected by the analyst: the automatic reading was different.",
         "no_table": "No table was found on this page.",
         "click_amount": "Click an amount in the table: it is framed in blue on the page.",
         "not_read_cell": (
@@ -330,9 +341,20 @@ TEXTS: dict[str, dict[str, str]] = {
         "statement_page": "Page d'état financier",
         "statement_option": "Page {number} · {name}",
         "legend": (
-            "Orange : montant non utilisé par le pipeline · Autres montants : lus tels "
-            "qu'imprimés. Comparez-les avec la page du PDF."
+            "Orange : montant non utilisé par le pipeline · Vert : corrigé par vous · Autres "
+            "montants : lus tels qu'imprimés. Comparez-les avec la page du PDF."
         ),
+        "edit.toggle": "Corriger le tableau",
+        "edit.explained": (
+            "Double-cliquez sur une cellule pour corriger son texte, comme imprimé dans le PDF. "
+            "Le texte lu dans le PDF est gardé, et les chiffres corrigés restent à accepter."
+        ),
+        "edit.count": "{count} cellule(s) modifiée(s), pas encore enregistrée(s).",
+        "edit.save": "Enregistrer les corrections",
+        "edit.corrected": "Corrigé par l'analyste : **{text}** · lu dans le PDF : {printed}",
+        "accept_page": "Valider les {count} chiffre(s) de cette page",
+        "page_accepted": "Les {count} chiffres de cette page sont validés.",
+        "report.corrected": "* Corrigé par l'analyste : la lecture automatique était différente.",
         "no_table": "Aucun tableau n'a été trouvé sur cette page.",
         "click_amount": "Cliquez sur un montant du tableau : il est encadré en bleu sur la page.",
         "not_read_cell": (

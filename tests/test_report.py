@@ -240,3 +240,17 @@ def test_values_named_counts_the_values_written_after_their_name():
     bare = "Une baisse du rapport {current_ratio} et une hausse de {total_equity}."
     assert values_named(bare, found, "fr") == 0
     assert values_named("Rien.", found, "fr") is None
+
+
+def test_a_figure_the_analyst_corrected_is_marked():
+    now = figures(revenue=500, net_income=40)
+    assert "Corrigé par l'analyste" not in pdf_text(report(now=now))
+    now["revenue"] = FigureIn(Decimal(500), "500", 2, True, corrected=True)
+    built = report(now=now)
+    assert [f.field for f in built.figures if f.corrected] == ["revenue"]
+    assert "Corrigé par l'analyste" in pdf_text(built)
+
+
+def pdf_text(built) -> str:
+    pdf = pdfium.PdfDocument(render_pdf(built, "Un résumé.", "llm", "fr"))
+    return "".join(page.get_textpage().get_text_range() for page in pdf)

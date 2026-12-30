@@ -15,7 +15,7 @@ The bank's main fear about AI is hallucination: a figure that looks right but is
 
 - **Labels:** matched to standard fields first with a synonym dictionary, then by the local LLM for labels the dictionary does not know. The LLM answers with a field name from a fixed list (structured output), never free text.
 - **Numbers:** always read from the document by a deterministic French number parser, covered by unit tests. The LLM never outputs a number used in calculations.
-- **Grounding check:** every stored number must match text present on its source page.
+- **Grounding check:** every stored number must match text present on its source page. The one exception is an amount the analyst corrected in the table: the analyst is then its source, the text read from the PDF is kept beside it, and the report marks it.
 
 ## Alternatives considered
 

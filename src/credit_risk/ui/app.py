@@ -32,6 +32,7 @@ from credit_risk.ui.review import (
     ratio_text,
     selected_cell,
     styled_table,
+    table_changes,
 )
 from credit_risk.ui.texts import LANGUAGES, text, word
 
@@ -65,6 +66,8 @@ def show_cell(cell: dict | None, values: dict[int, dict], page_number: int) -> N
     if cell is None:
         st.info(t("click_amount"))
         return
+    if cell["printed"] is not None:
+        st.success(t("edit.corrected", text=cell["text"], printed=cell["printed"] or "—"))
     if cell["value_id"] is None:
         if cell["not_read"]:
             reason = word(language, "reason", cell["not_read"])
@@ -88,6 +91,48 @@ def show_cell(cell: dict | None, values: dict[int, dict], page_number: int) -> N
             source=word(language, "source", value["source"]),
         )
     )
+
+
+def edit_table(rows: list[list[dict]], page_number: int, index: int) -> None:
+    """A statement table the analyst can correct, cell by cell."""
+    st.caption(t("edit.explained"))
+    corrected = st.data_editor(
+        plain_table(rows),
+        hide_index=True,
+        width="stretch",
+        height=35 * (len(rows) + 1) + 3,
+        key=f"editor_{document_id}_{page_number}_{index}",
+    )
+    changes = table_changes(rows, corrected)
+    if changes:
+        st.info(t("edit.count", count=len(changes)))
+    if st.button(
+        t("edit.save"),
+        type="primary",
+        disabled=not changes,
+        key=f"save_table_{page_number}_{index}",
+    ):
+        try:
+            api.correct_table(document_id, page_number, index, changes)
+            st.rerun()
+        except ApiError as error:
+            st.error(str(error))
+
+
+def accept_page(page_number: int, values: dict[int, dict]) -> None:
+    """Accept every figure of a page at once, after comparing it with the PDF."""
+    on_page = [value for value in values.values() if value["page_number"] == page_number]
+    waiting = sum(1 for value in on_page if not value["accepted"])
+    if not on_page:
+        return
+    if not waiting:
+        st.success(t("page_accepted", count=len(on_page)))
+    elif st.button(t("accept_page", count=waiting), key=f"accept_page_{page_number}"):
+        try:
+            api.accept_page(document_id, page_number)
+            st.rerun()
+        except ApiError as error:
+            st.error(str(error))
 
 
 def show_ratio(ratio: dict) -> None:
@@ -387,12 +432,18 @@ with processed_tab:
             ),
         )
         st.caption(t("legend"))
+        editing = bool(page["tables"]) and st.toggle(
+            t("edit.toggle"), key=f"edit_{document_id}_{page['number']}"
+        )
         pdf_side, table_side = st.columns(2)
         selected = None
         with table_side:
             if not page["tables"]:
                 st.warning(t("no_table"))
             for index, rows in enumerate(page["tables"]):
+                if editing:
+                    edit_table(rows, page["number"], index)
+                    continue
                 event = st.dataframe(
                     styled_table(rows),
                     hide_index=True,
@@ -406,7 +457,9 @@ with processed_tab:
         with pdf_side:
             show_page(document_id, page["number"], page_frames(page["tables"], selected))
         with table_side:
-            show_cell(selected, values, page["number"])
+            if not editing:
+                show_cell(selected, values, page["number"])
+                accept_page(page["number"], values)
 
 
 # --- Step 3: each ratio and the figures it needs ---------------------------------------------

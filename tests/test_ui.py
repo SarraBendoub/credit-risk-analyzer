@@ -43,6 +43,7 @@ from credit_risk.ui.review import (
     ratio_text,
     selected_cell,
     styled_table,
+    table_changes,
 )
 from credit_risk.ui.texts import ENGLISH, FRENCH, TEXTS, WORDS, text, word
 
@@ -534,3 +535,33 @@ def test_a_question_is_answered_with_its_pages_and_kept(screen, reviewed_documen
     assert asked[1] == ("Quel est le total du bilan ?", "en", True)
     history = screen.session_state[f"questions_{reviewed_document}"]
     assert [item["question"] for item in history] == [asked[1][0], asked[0][0]]
+
+
+def test_the_changed_cells_of_the_table_are_found():
+    rows = [[{"text": "Revenus"}, {"text": "293 152"}], [{"text": "Stocks"}, {"text": ""}]]
+    corrected = plain_table(rows)
+    assert table_changes(rows, corrected) == []
+    corrected.iat[0, 1] = " 298 152 "
+    corrected.iat[1, 0] = None  # an emptied cell
+    assert table_changes(rows, corrected) == [
+        {"row": 0, "column": 1, "text": "298 152"},
+        {"row": 1, "column": 0, "text": ""},
+    ]
+
+
+def test_the_table_is_corrected_on_demand_and_the_page_accepted(screen, reviewed_document):
+    processed = screen.tabs[2]
+    assert not [b for b in processed.button if b.label == "Save the corrections"]
+    screen.toggle(key=f"edit_{reviewed_document}_2").set_value(True).run()
+    assert not screen.exception
+    save = next(b for b in screen.tabs[2].button if b.label == "Save the corrections")
+    assert save.disabled  # nothing changed yet
+    ApiClient(TestClient(app)).correct_table(
+        reviewed_document, 2, 0, [{"row": 0, "column": 1, "text": "874 050 701"}]
+    )
+    screen.toggle(key=f"edit_{reviewed_document}_2").set_value(False).run()
+    click(screen, reviewed_document, 0, 2)
+    assert any("874 050 799" in message.value for message in screen.success)  # as read
+    screen.button(key="accept_page_2").click().run()
+    assert not screen.exception
+    assert any("are accepted" in message.value for message in screen.success)

@@ -89,11 +89,13 @@ def render_pdf(report: Report, summary: str | None, summary_by: str, language: s
                 word(language, "field", figure.field),
                 amount_text(figure.value),
                 amount_text(figure.previous) if figure.previous is not None else "—",
-                str(figure.page_number),
+                f"{figure.page_number}{' *' if figure.corrected else ''}",
             ]
         )
     story.append(table(rows, [7, 3.6, 3.6, 1.6]))
     story.append(p(t("report.in_dinars"), small))
+    if any(figure.corrected for figure in report.figures):
+        story.append(p(t("report.corrected"), small))
 
     story.append(Paragraph(escape(t("report.ratios")), styles["Heading2"]))
     verified = [ratio for ratio in report.ratios if ratio.status == VERIFIED]
