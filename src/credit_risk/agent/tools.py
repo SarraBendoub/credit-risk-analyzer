@@ -7,6 +7,7 @@ changes formatted), so that the LLM copies them and never calculates (decision 0
 A wrong argument raises ToolError, whose message is given back to the LLM.
 """
 
+import html
 import re
 from dataclasses import dataclass, field
 from datetime import date
@@ -29,6 +30,7 @@ PASSAGES = 5  # note passages found by a search, all cited by page
 MAX_NOTE = 3500  # characters of one note given to the LLM, about a full page
 MAX_NAMED = 4  # notes given for their heading, before the others found
 MAX_LINES = 10  # lines given for their words
+MAX_LINE = 200  # characters of one of them
 LINES = "Lignes du document sur ce sujet"  # the heading of those lines
 MAX_NOTES = 9000  # characters of a whole search result, to stay within the LLM's context
 
@@ -289,6 +291,16 @@ def named_notes(
     return list(named.values())[:MAX_NAMED]
 
 
+def plain_line(line: str, words: str) -> str:
+    """A line of a page without the marks of a table. The OCR can join a whole table in one
+    line: only what follows the words is then kept."""
+    line = re.sub(r"[\s|]+", " ", html.unescape(line)).strip()
+    found = re.search(words, line, re.IGNORECASE)
+    if len(line) <= MAX_LINE or found is None:
+        return line[:MAX_LINE]
+    return line[found.start() : found.start() + MAX_LINE]
+
+
 def lines_about(session: Session, document_id: int, words: str) -> list[Passage]:
     """The lines of the statements, then of the notes, with these words: the dividends paid
     are a line of the cash flow statement, which no note repeats."""
@@ -300,12 +312,15 @@ def lines_about(session: Session, document_id: int, words: str) -> list[Passage]
     left, passages = MAX_LINES, []
     for page in pages:
         kept = [
-            line.strip()
+            plain_line(line, words)
             for line in with_years(page.text.replace("\r", "")).split("\n")
             if re.search(words, line, re.IGNORECASE)
         ][:left]
         if kept:
             left -= len(kept)
+            years = [str(column["period_end"])[:4] for column in page.columns or []]
+            if len(years) > 1:
+                kept.append(f"(montants dans l'ordre des colonnes : {', '.join(years)})")
             passages.append(Passage(document_id, page.number, LINES, "\n".join(kept)))
     return passages
 

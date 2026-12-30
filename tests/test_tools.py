@@ -198,7 +198,7 @@ def test_the_notes_and_lines_named_by_the_topic_are_given(session):
     session.flush()
     for heading, text in (("B.4 STOCKS", "Moins : Provisions 951 101"), ("B.5", "Clients")):
         session.add(NoteChunk(document_id=document.id, page_number=21, heading=heading, text=text))
-    cash_flow = "Dividendes versés aux actionnaires (29 405 593)\nCapital 5 000"
+    cash_flow = "| Dividendes versés aux actionnaires | | (29 405 593) |\n| Capital | | 5 000 |"
     for number, kind, text in (
         (1, "other", "Dividendes versés"),
         (5, "cash_flow_statement", cash_flow),
