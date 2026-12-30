@@ -153,6 +153,19 @@ def test_a_page_title_repeated_in_every_header_cell_is_left_out():
     )
 
 
+def test_a_header_merged_into_one_cell_is_read_when_there_is_no_other():
+    # Servicom scan: the OCR put the whole header in one cell, repeated on the row.
+    title = "| BILAN (Exprimé en dinars) | BILAN (Exprimé en dinars) |\n|---|---|\n"
+    merged = "Exercices clos le Notes 31/12/2021 31/12/2020"
+    page = f"{title}| {merged} | {merged} |\n| Stocks | 2 585 |"
+    years = columns((REAL, date(2021, 12, 31)), (REAL, date(2020, 12, 31)))
+    assert header_columns(page, None) == years
+    # A title comparing two years does not replace the header of the columns.
+    title = "Comparaison 31/12/2020 et 31/12/2021"
+    page = f"| {title} | {title} | {title} |\n| Actif | 31/12/2021 | 31/12/2020 |"
+    assert header_columns(page, None) == years
+
+
 def test_a_header_row_without_a_shared_title_is_kept_whole():
     # "31 décembre 2024 - Notes" shares nothing with the other cells: nothing is removed.
     page = "| Actif | 31 décembre 2024 - Notes | 31 décembre 2024 | 31 décembre 2023 |"
