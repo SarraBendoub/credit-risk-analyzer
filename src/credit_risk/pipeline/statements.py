@@ -9,6 +9,7 @@ de résultat") and some statements have no title at the top of the page.
 
 import re
 from collections import Counter
+from itertools import pairwise
 
 from credit_risk.statement_types import StatementType, normalize_label
 
@@ -26,6 +27,8 @@ AUDIT_TITLE = re.compile(
     r"|(mesdames,? (et )?)?messieurs les actionnaires)"
 )
 AUDIT_TITLE_LINES = 8
+# "X. EVENEMENTS POSTERIEURS": the last note, printed above the title of the auditor's report.
+NOTE_TITLE = re.compile(r"^[IVX]{1,5}\s*[.\-–)]\s*\S")
 
 TOKEN_WITH_A_DIGIT = re.compile(r"\s+\S*\d.*$")
 
@@ -65,9 +68,22 @@ def shows(label: str, wording: str) -> bool:
     return label == wording or label.startswith(wording + " ") or label.endswith(" " + wording)
 
 
+def row_labels(lines: list[str]) -> set[str]:
+    """Return the labels of the rows, also those printed on two lines.
+
+    A line without any number may be the start of the next line's label ("Flux de
+    trésorerie liés aux activités de", then "financement C.3 1 200").
+    """
+    labels = {row_label(line) for line in lines}
+    for line, following in pairwise(lines):
+        if not any(character.isdigit() for character in line):
+            labels.add(row_label(f"{line} {following}"))
+    return labels
+
+
 def field_counts(lines: list[str], statement_type: StatementType) -> dict[str, int]:
     """Count, for each statement, how many of its fields appear as a row label."""
-    labels = {row_label(line) for line in lines}
+    labels = row_labels(lines)
     counts = {}
     for statement in statement_type.statements:
         found = {
@@ -92,13 +108,19 @@ def is_audit_report(lines: list[str]) -> bool:
     return any(AUDIT_TITLE.match(normalize_label(line)) for line in lines[:AUDIT_TITLE_LINES])
 
 
+def starts_with_a_note(lines: list[str]) -> bool:
+    """Say whether the page opens with the title of a note."""
+    return bool(lines) and bool(NOTE_TITLE.match(lines[0])) and "rapport" not in lines[0].lower()
+
+
 def classify_pages(texts: list[str], statement_type: StatementType) -> list[str]:
     """Return what each page holds: a statement id, "notes" or "other".
 
     1. Each statement is on the page that shows most of its fields (at least
        MIN_FIELDS), and on the following pages that continue it.
     2. The auditor's report, which starts with recognizable words, runs until
-       the next statement page or the end: "other".
+       the next statement page or the end: "other". A page that opens with the last
+       note and holds the start of the report stays with the notes.
     3. Pages before the first statement (cover, contents) are "other"; the
        remaining pages after it are "notes".
     """
@@ -132,6 +154,8 @@ def classify_pages(texts: list[str], statement_type: StatementType) -> list[str]
         if kinds[number] is not None:
             in_audit_report = False
             continue
+        shared = not in_audit_report and starts_with_a_note(lines)
         in_audit_report = in_audit_report or is_audit_report(lines)
-        kinds[number] = OTHER if in_audit_report or number < first_statement else NOTES
+        other = (in_audit_report and not shared) or number < first_statement
+        kinds[number] = OTHER if other else NOTES
     return kinds

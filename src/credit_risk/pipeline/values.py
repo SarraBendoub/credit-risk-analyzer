@@ -29,6 +29,8 @@ NOTE_HEADER = re.compile(r"^notes?$")
 NOTE_REFERENCE = re.compile(
     r"^\(?([a-z]{0,4}[.\-]?\d{1,3}([.\-]\d{1,3})*|\d{1,3} ?(&|et|,) ?\d{1,3})\s?\)?$"
 )
+# "Liquidités et équivalents de liquidités 11": OCR stuck the note number to the label.
+STUCK_NOTE = re.compile(r"\s+\d{1,2}$")
 MIN_AMOUNT_SHARE = 0.5  # share of a column's filled cells that must be amounts
 
 
@@ -247,11 +249,12 @@ def map_table(
     # label prints their total ("Immobilisations financières" then "Autres ...").
     heading_field: str | None = None  # the field the heading just above names
     parts: list[list[Decimal | None]] | None = None  # the amounts of a group so headed
+    first_line = ""  # the row just above, when it has no amount: it can start a label
     for row in rows:
         cells = [row[index] for index in value_columns]
         if not any(cell.text for cell in cells):
             # A title or a section header: it may tell where we are.
-            title = " ".join(cell.text for cell in row if cell.text)
+            title = first_line = " ".join(cell.text for cell in row if cell.text)
             heading_field = finder.find(title)[0] if title else None
             group, parts = None, None
             continue
@@ -266,6 +269,15 @@ def map_table(
         for text in words[:-1]:
             finder.note_section(text)
         label = words[-1] if words and finder.knows(words[-1]) else " ".join(words)
+        without_note = STUCK_NOTE.sub("", label)
+        if not finder.knows(label) and finder.knows(without_note):
+            label = without_note
+        # A label on two lines read as two rows: "Total des capitaux propres avant", then
+        # "résultat de l'exercice" with the amounts, which alone names another field (Elbene).
+        whole = f"{first_line} {label}"
+        if first_line and normalize_label(label) and finder.knows(whole):
+            label = whole
+        first_line = ""
         printed_signs = [row[signs[i]].text if i in signs else "" for i in value_columns]
         # As printed, sign included, for the analyst: "- 3 063 371".
         texts = [

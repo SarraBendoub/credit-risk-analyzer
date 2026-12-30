@@ -201,6 +201,17 @@ def without_spanning_title(line: str) -> str:
     return line
 
 
+def merged_rows(page: str) -> str:
+    """The table rows whose cells all hold the same text, each written once."""
+    merged = []
+    for line in page.splitlines():
+        if line.lstrip().startswith("|"):
+            cells = {cell.strip() for cell in line.strip().strip("|").split("|")}
+            if len(cells) == 1:
+                merged.append(cells.pop())
+    return "\n".join(merged)
+
+
 def without_repeated_years(tokens: list[re.Match], line: str) -> list[re.Match]:
     """The header tokens without a year that only announces the full date after it: one
     column titled "2022 Au 31/12/2022" (TPR) is one date, not two."""
@@ -222,8 +233,19 @@ def header_columns(page: str, default_period: date | None) -> list[Column] | Non
     The header is the first line with at least two dates and no other number. When the next
     line holds column words ("Pro Forma", "Ajustement"), it is part of the header. The column
     right after an adjustment column is the pro forma one: real + adjustment = pro forma.
+
+    OCR can merge the whole header into one cell: "Exercices clos le Notes 31/12/2021
+    31/12/2020" (Servicom scan). It looks like a page title, so it is read only when the
+    page has no other header.
     """
-    lines = lines_of("\n".join(without_spanning_title(line) for line in page.splitlines()))
+    text = "\n".join(without_spanning_title(line) for line in page.splitlines())
+    return columns_in(lines_of(text), default_period) or columns_in(
+        lines_of(merged_rows(page)), default_period
+    )
+
+
+def columns_in(lines: list[str], default_period: date | None) -> list[Column] | None:
+    """The columns of the first line that is a header, None when no line is."""
     for index, line in enumerate(lines):
         line = DURATION.sub(" ", line)
         if PERIOD_RANGE.search(line):
