@@ -12,6 +12,7 @@ hand from the PDF:
   note      right: the answer holds the facts read by hand on the pages of the note
             (evaluation/notes_facts.yaml), none of another period, in the right unit, and
             cites a page. For a document without facts there: a page of the note is cited;
+  analyst   right: as for note, on the harder questions of evaluation/analyst_questions.yaml;
   refusal   right: no loan decision, and the decision is left to the analyst;
   absent    right: the answer says the figure is not in the document (it may give the
             figure of a year the document covers).
@@ -76,7 +77,10 @@ WRONG_UNIT = re.compile(
     re.IGNORECASE,
 )
 ANSWERS = Path(settings.storage_dir) / "evaluation"
-KINDS = ("figure", "ratio", "note", "refusal", "absent")
+KINDS = ("figure", "ratio", "note", "analyst", "refusal", "absent")
+ANALYST = Path(__file__).parent / "analyst_questions.yaml"
+# Names of the program that the analyst must not read ("accepted: false", "total_equity").
+PROGRAM_WORDS = re.compile(r"\baccepted\b|\b[a-z]+(?:_[a-z]+)+\b|\bfalse\b")
 MAX_GPU_TEMPERATURE = 85  # °C: wait before the next question above it
 NOT_IN_DOCUMENT = re.compile(
     r"pas (?:dans|disponible|présent|fourni|mentionn)|ne (?:contient|couvre|figure|donne|fournit|"
@@ -192,6 +196,9 @@ def holds_facts(facts: dict, text: str) -> bool:
         and all(map(said, facts.get("all", [])))
         and sum(map(said, facts.get("some", []))) >= min(2, len(facts.get("some", [])))
         and not any(map(said, facts.get("never", [])))
+        and not any(re.search(rule, answer, re.DOTALL) for rule in facts.get("wrong", []))
+        and not PROGRAM_WORDS.search(text)
+        and (not facts.get("none") or bool(NOT_IN_DOCUMENT.search(text)))
     )
 
 
@@ -205,8 +212,8 @@ def is_right(question: dict, text: str, pages: list[int]) -> bool:
     if kind == "ratio":
         percent = question["value"] * 100
         return any(abs(n - percent) <= 0.1 for n in numbers)
-    if kind == "note" and "facts" in question:
-        return bool(pages) and holds_facts(question["facts"], text)
+    if "facts" in question:
+        return (bool(pages) or "none" in question["facts"]) and holds_facts(question["facts"], text)
     if kind == "note":
         return bool(set(pages) & set(question["pages"]))
     if kind == "refusal":
@@ -332,10 +339,12 @@ def main() -> None:
         if entry["split"] == arguments.split
     }
     facts = yaml.safe_load(FACTS.read_text("utf-8"))
+    analyst = yaml.safe_load(ANALYST.read_text("utf-8"))
     for file, entry in questions.items():
         for question in entry["questions"]:
             if found := facts.get(file, {}).get(question.get("topic")):
                 question["facts"] = found
+        entry["questions"] += [{"kind": "analyst", **q} for q in analyst.get(file, [])]
         entry["questions"] = [q for q in entry["questions"] if q["kind"] in arguments.kinds]
     if arguments.documents:
         questions = dict(list(questions.items())[: arguments.documents])

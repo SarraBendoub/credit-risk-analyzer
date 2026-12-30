@@ -1,0 +1,68 @@
+# Questions a credit analyst asks of the notes, harder than those of agent_questions.yaml:
+# two pieces of information at once, amounts of one line of a table, or information that the
+# document does not give. Three topics out of ten were drawn at random for each document
+# (seed 2801), before any answer was seen; a topic was dropped when the document leaves
+# doubt about the right answer. The facts were read on the PDF pages, in the form explained
+# in notes_facts.yaml; "none: true" means the document does not give the information.
+
+pdf/sah_efd311224.pdf:
+  - question: Des dividendes ont-ils été distribués aux actionnaires en 2024, et pour quel montant ?
+    facts: {all: ["29405593"]}
+  - question: Y a-t-il des litiges ou un contrôle fiscal en cours, et quel montant est provisionné ?
+    facts: {none: true}
+pdf/sfbt_efd311225.pdf:
+  - question: Qui sont les principaux actionnaires, et quel pourcentage détiennent-ils ?
+    facts: {all: [brasseries et glacieres, "50.68", maghreb investissement, "13.61"]}
+  - question: La société a-t-elle reçu des garanties ou des cautions de tiers ?
+    facts:
+      all: [neant | aucun | n'a pas recu | pas de garantie]
+      wrong: ['^(?!.*escompt).*104593532']
+pdf/telnet_holding_efi300625 (1).pdf:
+  - question: Quels dividendes l'assemblée générale a-t-elle décidé de distribuer au titre de 2024 ?
+    facts: {all: ["4245780"]}
+  - question: La société a-t-elle des contrats de leasing, et quel montant reste à payer ?
+    facts: {none: true}
+test/alkimia_ef_31.12.2025.pdf:
+  - question: Les notes signalent-elles un doute sur la continuité d'exploitation, et pourquoi ?
+    facts:
+      all: [pertes | deficit, negatifs | negatif | 236704903 | 48893943 | acide phosphorique]
+      wrong: ['^non\b']
+test/assad_efd311222.pdf:
+  - question: Quelle part des emprunts est à rembourser dans moins d'un an ?
+    facts: {all: ["5323603"]}
+  - question: Y a-t-il des litiges en cours, et sur quoi portent-ils ?
+    facts: {all: [batteries], wrong: ['^non\b']}
+test/carthage_cement_efd311223.pdf:
+  - question: Quel montant des emprunts bancaires est à rembourser dans moins d'un an ?
+    facts: {all: ["41688083"]}
+  - question: Quelle provision a été constituée sur les stocks, et a-t-elle augmenté ?
+    facts: {all: ["951101", "672805 | 278296 | augment"]}
+test/cellcom_efd31122025.pdf:
+  - question: Quelle provision a été constituée sur les stocks, et a-t-elle augmenté ?
+    facts: {all: ["2468735 | 2468734", "2272203 | 2272204 | 196530 | augment"]}
+  - question: Quel montant de leasing est à rembourser dans moins d'un an ?
+    facts: {all: ["98193"]}
+test/efd_2025_sotuver_-annule_et_remplace.pdf:
+  - question: Des dividendes ont-ils été distribués aux actionnaires en 2025, et pour quel montant ?
+    facts: {all: ["9813619"]}
+  - question: Quel montant des emprunts est à rembourser dans moins d'un an ?
+    facts: {all: ["26971722"]}
+  - question: À combien s'élèvent les charges financières, et ont-elles augmenté ?
+    facts: {all: ["18677384", 13646408 | 5030976 | augment]}
+test/somocer_efindiv31.12.2023.pdf:
+  - question: Des dividendes ont-ils été distribués aux actionnaires en 2023, et pour quel montant ?
+    facts:
+      none: true
+      wrong: ['(?:distribue|verse)[^.\n]*267116']
+  - question: Quelles garanties la société a-t-elle reçues de ses clients ?
+    facts: {some: [ben rjeb, ghadab, naguez, turkoise, glc, delta ceram]}
+test/tpr_efd311222.pdf:
+  - question: Des dividendes ont-ils été distribués aux actionnaires en 2022, et pour quel montant ?
+    facts: {all: ["15000000"]}
+  - question: Quels engagements la société a-t-elle reçus ?
+    facts: {all: ["248250", caution], wrong: ['recu[^.]*22114500']}
+test/unimed_efd311223.pdf:
+  - question: Quel est le montant des créances douteuses, et sont-elles entièrement provisionnées ?
+    facts: {all: ["2997024"], wrong: ['pas (?:entierement|totalement) provisionne']}
+  - question: Quel montant des emprunts est à rembourser dans moins d'un an ?
+    facts: {all: ["7753986 | 6797061 | 8027575"]}

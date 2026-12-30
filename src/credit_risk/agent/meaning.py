@@ -1,0 +1,168 @@
+"""What an amount of the notes is, beyond its value: a guarantee given or received, a debt to
+the banks or to the State, an event or the absence of information.
+
+A small LLM copies the right number and says the wrong thing about it: the discounted bills
+of a company given as its mortgages, a guarantee received given as granted. The code reads
+the side of each commitment in the note, writes it beside the line for the LLM, and refuses
+an answer that says the contrary.
+"""
+
+import json
+import re
+
+from credit_risk.agent.sources import (
+    ANY_NUMBER,
+    PAGE,
+    SENTENCE,
+    digits_of,
+    is_amount,
+    numbers_of,
+)
+
+GIVEN, RECEIVED, MUTUAL = "engagement donné", "engagement reçu", "engagement réciproque"
+SIDES = [
+    (re.compile(r"engagements?\s+(?:hors bilan\s+)?donn", re.IGNORECASE), GIVEN),
+    (re.compile(r"engagements?\s+(?:hors bilan\s+)?re[cç]u", re.IGNORECASE), RECEIVED),
+    (re.compile(r"engagements?\s+r[ée]ciproque", re.IGNORECASE), MUTUAL),
+]
+NOTHING = re.compile(r"\bn[ée]ant\b", re.IGNORECASE)
+NOTHING_TWICE = re.compile(r"\bn[ée]ant\b(?:\s+n[ée]ant\b)+", re.IGNORECASE)
+ESCOMPTE = re.compile(r"escompt", re.IGNORECASE)
+SAID_RECEIVED = re.compile(r"\bre[cç]ue?s?\b|\breceived\b|bénéfici|en faveur de la société", re.I)
+SAID_DISCOUNTED = re.compile(r"escompt|discounted", re.IGNORECASE)
+GUARANTEE = re.compile(r"garanti|hypoth|nantissement|guarantee|mortgage", re.IGNORECASE)
+STATE_DEBT = re.compile(
+    r"dettes?\s+(?:envers|fiscales?)[^\n]*(?:[ée]tat|fiscal)|reconnaissances? de dettes? fiscales?"
+    r"|\bcnss\b",
+    re.IGNORECASE,
+)
+SAID_STATE = re.compile(r"\b[ée]tat\b|\bcnss\b|fiscal|\bstate\b|\btax", re.IGNORECASE)
+NOT_REFLECTED = re.compile(r"ne\s+refl[èe]tent\s+pas\s+les\s+[ée]v[èée]nements", re.IGNORECASE)
+NO_EVENT = re.compile(
+    r"\baucun(?:e)?\s+(?:fait|[ée]v[èée]nement)|pas (?:d'|d.)[ée]v[èée]nement"
+    r"|no (?:significant )?event|(?:^|\n)\s*non\b",
+    re.IGNORECASE,
+)
+SAID_NOTHING_HAPPENED = re.compile(
+    r"\baucun|n['’]a pas (?:enregistr|connu)|n['’]ont pas|pas (?:eu|surven)|sans [ée]v[èée]nement",
+    re.IGNORECASE,
+)
+LATER = re.compile(r"post[ée]rieur", re.IGNORECASE)
+ABOUT_LATER = re.compile(
+    r"apr[èe]s\s+la\s+(?:fin|cl[ôo]ture)|post[ée]rieur|surven|after the", re.IGNORECASE
+)
+
+
+def is_commitments(text: str) -> bool:
+    """Whether the note has the table of commitments, with at least two of its sides."""
+    return len({side for wording, side in SIDES if wording.search(text)}) >= 2
+
+
+def with_sides(text: str) -> str:
+    """The note with the side of each commitment beside its line: "Cautions 248 250
+    [engagement reçu]", and "Néant" written once per line."""
+    if not is_commitments(text):
+        return text
+    side, lines = None, []
+    for line in text.split("\n"):
+        line = NOTHING_TWICE.sub("Néant", line)
+        found = next((name for wording, name in SIDES if wording.search(line)), None)
+        if found:
+            side = found
+        elif side and (NOTHING.search(line) or any(map(is_amount, numbers_of(line)))):
+            line = f"{line.rstrip()} [{side}]"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def passages(results: list[str]) -> list[dict]:
+    found = []
+    for result in results:
+        try:
+            items = json.loads(result)
+        except ValueError:  # an error message, not facts
+            continue
+        if isinstance(items, list):
+            found += [item for item in items if isinstance(item, dict) and "text" in item]
+    return found
+
+
+def amounts_in(text: str) -> dict[str, str]:
+    """The amounts as printed in a sentence of the answer, without page numbers."""
+    printed = re.findall(ANY_NUMBER, PAGE.sub(" ", text))
+    return {digits_of(number): number for number in printed if is_amount(digits_of(number))}
+
+
+def meaning_problems(answer: str, results: list[str]) -> list[str]:
+    """Why an answer says of its amounts what the notes do not say."""
+    notes = passages(results)
+    sides: dict[str, set[str]] = {}
+    discounted, elsewhere = set(), set()
+    with_state = False
+    for note in notes:
+        for line in note["text"].split("\n"):
+            numbers = {number for number in numbers_of(line) if is_amount(number)}
+            side = next((s for s in (GIVEN, RECEIVED, MUTUAL) if f"[{s}]" in line), "")
+            if re.match(r"\s*total\b", line, re.IGNORECASE):
+                continue  # the total repeats the amount of its only line
+            for number in numbers:
+                sides.setdefault(number, set()).add(side)
+            (discounted if ESCOMPTE.search(line) else elsewhere).update(numbers)
+        with_state = with_state or bool(
+            re.search(r"emprunt", f"{note.get('heading')}", re.IGNORECASE)
+            and STATE_DEBT.search(note["text"])
+        )
+    discounted -= elsewhere
+    problems = []
+    heading = ""  # "Engagements reçus :" above a list says the side of its lines
+    for sentence in SENTENCE.split(answer)[::2]:
+        if sentence.strip().rstrip("*").endswith(":"):
+            heading = sentence
+        about = f"{heading} {sentence}"
+        for number, printed in amounts_in(sentence).items():
+            if sides.get(number) == {RECEIVED} and not SAID_RECEIVED.search(about):
+                problems.append(
+                    f"{printed} est un engagement reçu par la société, pas donné : dis-le."
+                )
+            if (
+                number in discounted
+                and GUARANTEE.search(about)
+                and not SAID_DISCOUNTED.search(sentence)
+            ):
+                problems.append(
+                    f"{printed} correspond à des effets escomptés, pas à une garantie : dis-le."
+                )
+    if with_state and not SAID_STATE.search(answer):
+        problems.append(
+            "La note des emprunts contient aussi des dettes envers l'État ou la CNSS, qui ne sont "
+            "pas dues aux banques : donne à part les emprunts bancaires de la note."
+        )
+    later = [note for note in notes if LATER.search(f"{note.get('heading')}")]
+    if later and ABOUT_LATER.search(answer) and NO_EVENT.search(answer):
+        text = " ".join(note["text"] for note in later)
+        if NOT_REFLECTED.search(text):
+            problems.append(
+                "Le document ne dit pas qu'il n'y a aucun événement : il dit que les états "
+                "financiers ne reflètent pas les événements postérieurs. Écris exactement cela."
+            )
+        elif not SAID_NOTHING_HAPPENED.search(text):
+            problems.append(
+                "La note sur les événements postérieurs décrit un fait : ne dis pas « aucun », "
+                "donne sa date et ce qui a été décidé."
+            )
+    return list(dict.fromkeys(problems))
+
+
+def without_program_words(answer: str, labels: dict[str, str]) -> str:
+    """The answer without the names of the program: "(accepted: false)" is "(non vérifié)"
+    and "total_equity" is its label."""
+    answer = re.sub(
+        r"[\"'`]?\baccepted\b[\"'`]?\s*[:=]\s*[\"'`]?false\b[\"'`]?", "non vérifié", answer
+    )
+    answer = re.sub(r"[\"'`]?\baccepted\b[\"'`]?\s*[:=]\s*[\"'`]?true\b[\"'`]?", "vérifié", answer)
+    answer = re.sub(r"non vérifiée?s?\s*\(non vérifié\)", "non vérifié", answer)
+    for name in sorted(labels, key=len, reverse=True):
+        if "_" in name:
+            answer = re.sub(rf"\s*\([`\"]?{name}[`\"]?\)", "", answer)  # beside its label
+            answer = re.sub(rf"[`\"]?\b{name}\b[`\"]?", labels[name], answer)
+    return answer

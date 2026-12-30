@@ -26,6 +26,7 @@ from langgraph.graph.message import add_messages
 from sqlalchemy.orm import Session
 
 from credit_risk.agent import tools
+from credit_risk.agent.meaning import meaning_problems, without_program_words
 from credit_risk.agent.sources import SENTENCE, corrected, numbers_of, source_problems
 from credit_risk.agent.vocabulary import for_the_llm, for_the_search, topics_of
 from credit_risk.db.models import Company, Document
@@ -273,6 +274,7 @@ def problems_of(
         )  # fmt: skip
     if not invented:
         problems += source_problems(answer, results or [])
+        problems += meaning_problems(answer, results or [])
     if RECOMMENDS.search(answer):
         problems.append(
             "La réponse recommande une décision de crédit : décris la situation, la décision "
@@ -313,6 +315,20 @@ def written(content: str, results: list[str]) -> str:
     and the amounts get the unit and the page of their source."""
     text = re.sub(r"\[((?:19|20)\d\d)\]", r"(\1)", answer_text(content))
     return corrected(text, results)
+
+
+def with_signs(answer: str, negative: set[str]) -> str:
+    """The answer with a minus before the negative numbers given as positive."""
+    parts = SENTENCE.split(answer)
+    for index in range(0, len(parts), 2):
+        for number in without_their_sign(parts[index], negative):
+            parts[index] = NUMBER.sub(
+                lambda match, number=number: (
+                    f"-{match.group()}" if normalized(match.group()) == number else match.group()
+                ),
+                parts[index],
+            )
+    return "".join(parts)
 
 
 def passages_in(results: list[str]) -> list[tuple]:
@@ -428,6 +444,7 @@ class DocumentAgent:
         self.tools = {tool.name: tool for tool in tool_set(session, self.document, embed_question)}
         self.llm = llm
         fields = statement_type_of(session, self.document).fields
+        self.labels = {name: about.label for name, about in fields.items()}
         self.expenses = frozenset(name for name, about in fields.items() if about.expense)
         self.with_tools = llm.bind_tools(list(self.tools.values()))
         self.graph = self.build()
@@ -516,11 +533,19 @@ class DocumentAgent:
 
     def check(self, state: State) -> dict:
         draft = written(state["messages"][-1].content or "", state["results"])
+        draft = without_program_words(draft, self.labels)
         asked = [m.content for m in state["messages"][:2]]  # the instructions and the question
         known = known_numbers([*state["results"], *asked])
         problems = problems_of(draft, known, state["results"], self.expenses)
         if problems and state["attempts"] + 1 >= ATTEMPTS:
-            kept = without_invented(draft, known)
+            signed = with_signs(draft, negative_numbers(state["results"], self.expenses))
+            if not problems_of(signed, known, state["results"], self.expenses):
+                return {
+                    "attempts": state["attempts"] + 1,
+                    "problems": [],
+                    "messages": [AIMessage(signed)],
+                }
+            kept = without_invented(signed, known)
             if kept and not problems_of(kept, known, state["results"], self.expenses):
                 note = CUT.get(state["language"], CUT["fr"])
                 return {
@@ -568,6 +593,7 @@ class DocumentAgent:
             checked = not state["problems"]
             refused = NO_ANSWER.get(language, NO_ANSWER["fr"])
             text = written(final.content or "", state["results"]) if checked else refused
+            text = without_program_words(text, self.labels)
             searched = any(call["name"] == "search_notes" for call in state["calls"])
             if (
                 searched

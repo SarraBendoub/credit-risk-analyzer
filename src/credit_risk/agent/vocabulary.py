@@ -16,6 +16,7 @@ class Topic:
     name: str  # the note's name, given to the LLM
     searched: str  # its usual words, given to the search only
     fields: tuple[str, ...] = ()  # the figures of the statements that answer it too
+    remark: str = ""  # how to read this note, given to the LLM: accounting, never an answer
 
 
 TOPICS = [
@@ -25,9 +26,37 @@ TOPICS = [
         "emprunts et concours bancaires",
         "emprunts bancaires, échéances à plus d'un an et à moins d'un an, concours bancaires",
         ("long_term_borrowings", "bank_overdrafts_and_other_financial_liabilities"),
+        "Le poste Emprunts du bilan est la part à plus d'un an et peut contenir des dettes qui "
+        "ne sont pas dues aux banques (État, CNSS, leasing) : la note le détaille. La part à "
+        "moins d'un an est dans le poste « Concours bancaires et autres passifs financiers », "
+        "plus large que les seuls concours bancaires.",
     ),
     Topic(
-        r"(?<!par les )\bactionnaires?|filiales?|administrateurs?|dirigeants?"
+        r"(?:principaux|quels sont les|qui sont les).*actionnaires|actionnariat"
+        r"|(?:répartition|structure) du capital|main shareholders",
+        "structure du capital",
+        "capital social réparti entre les actionnaires, nombre d'actions, pourcentage",
+    ),
+    Topic(
+        r"dividendes?|dividend",
+        "capitaux propres et affectation du résultat",
+        "distribution de dividendes, affectation du résultat, capitaux propres",
+        remark="Les dividendes à recevoir ou encaissés viennent des filiales : ce ne sont pas "
+        "ceux que la société distribue à ses actionnaires. Une distribution est une sortie : "
+        "elle peut être imprimée en négatif.",
+    ),
+    Topic(
+        r"charges? financi|intérêts|financial (?:charges|expenses)",
+        "charges financières nettes",
+        "charges financières nettes, intérêts des emprunts",
+    ),
+    Topic(
+        r"continuité d.exploitation|going concern",
+        "continuité d'exploitation",
+        "continuité d'exploitation, pertes, capitaux propres négatifs",
+    ),
+    Topic(
+        r"(?:opérations?|transactions?|soldes?|prêts?|avances?).*\bactionnaires?|filiales?|administrateurs?|dirigeants?"
         r"|sociétés? du groupe|parties? liées?|shareholder|subsidiar|related part",
         "parties liées (actionnaires, dirigeants et sociétés du groupe)",
         "parties liées, transactions et soldes avec les sociétés du groupe",
@@ -37,16 +66,21 @@ TOPICS = [
         r"|collateral",
         "engagements hors bilan",
         "engagements hors bilan, garanties données, hypothèques, nantissements, cautions",
+        remark="Un engagement donné est accordé par la société ; un engagement reçu lui est "
+        "accordé par d'autres : ne les mélange pas. « Néant » veut dire aucun. Les effets "
+        "escomptés ne sont pas une garantie.",
     ),
     Topic(
         r"après (?:la )?(?:fin|clôture)|postérieur|depuis la clôture|subsequent"
         r"|after the (?:year|period|closing)",
         "événements postérieurs à la clôture (décisions d'assemblée générale comprises)",
         "événements postérieurs à la date de clôture",
+        remark="Une décision d'assemblée générale est un événement : décris-la. Si la note dit "
+        "que les états financiers ne reflètent pas les événements postérieurs, réponds que le "
+        "document ne précise pas s'il y en a eu.",
     ),
     Topic(
-        r"fonds apportés|(?:évolu|vari|mouvement).*capitaux propres|réserves?\b|dividendes?"
-        r"|dividend",
+        r"fonds apportés|(?:évolu|vari|mouvement).*capitaux propres|réserves?\b",
         "capitaux propres",
         "capitaux propres, capital social, réserves, résultats reportés, dividendes",
     ),
@@ -80,6 +114,7 @@ MAX_TOPICS = 2  # a question on everything needs no added words
 
 
 def topics_of(question: str) -> list[Topic]:
+    """The topics of the question; none when there are too many to help."""
     found = [topic for topic in TOPICS if re.search(topic.asked, question, re.IGNORECASE)]
     return found if len(found) <= MAX_TOPICS else []
 
@@ -89,5 +124,9 @@ def for_the_search(question: str) -> str:
 
 
 def for_the_llm(question: str) -> str:
-    names = " ; ".join(topic.name for topic in topics_of(question))
-    return f"{question}\n(Notes concernées : {names}.)" if names else question
+    topics = topics_of(question)
+    if not topics:
+        return question
+    names = " ; ".join(topic.name for topic in topics)
+    remarks = "".join(f"\n({topic.remark})" for topic in topics if topic.remark)
+    return f"{question}\n(Notes concernées : {names}.){remarks}"

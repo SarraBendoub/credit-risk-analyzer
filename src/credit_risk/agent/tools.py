@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from credit_risk.agent import search
 from credit_risk.agent.dated import with_years
+from credit_risk.agent.meaning import with_sides
 from credit_risk.db.models import Document, ExtractedValue, NoteChunk
 from credit_risk.figures import ratio_fields, real_figures
 from credit_risk.pipeline.ratios import calculate_ratios, relative_change, to_dinars
@@ -243,7 +244,7 @@ def search_notes(
         place = (hit.page_number, hit.heading)
         if place in found:
             continue
-        text = with_years(whole_note(session, document_id, hit))
+        text = with_sides(with_years(whole_note(session, document_id, hit)))
         if found and size + len(text) > MAX_NOTES:
             continue
         size += len(text)
