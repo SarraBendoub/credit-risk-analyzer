@@ -105,6 +105,7 @@ statements:
         fields:
           - id: share_capital
             label: Capital social
+            synonyms: [Capital]
           - id: reserves
             label: Réserves
             synonyms:
@@ -143,6 +144,8 @@ statements:
               - Capitaux propres part du groupe
               - Total des capitaux propres avant affectation du résultat
               - Total capitaux propres avant affectation
+              - Total des capitaux propres avant affectation résultat
+              - Total des capitaux propres consolidés avant affectation
               - Capitaux propres avant affectation
               - Total des capitaux propres après résultat de l'exercice
               - Total des capitaux propres après résultat de la période
@@ -162,7 +165,7 @@ statements:
             optional: true
           - id: provisions
             label: Provisions
-            synonyms: [Provisions pour risques et charges]
+            synonyms: [Provisions pour risques et charges, Provision pour risques et charges]
             optional: true
           - id: other_non_current_liabilities
             label: Autres passifs non courants
@@ -212,7 +215,11 @@ statements:
         fields:
           - id: revenue
             label: Revenus
-            synonyms: [Chiffre d'affaires, Revenus nets]
+            synonyms:
+              - Chiffre d'affaires
+              - Revenus nets
+              - Total des revenus
+              - Ventes, travaux et services
           - id: other_operating_income
             label: Autres produits d'exploitation
             optional: true
@@ -231,6 +238,9 @@ statements:
             synonyms:
               - Variation de stock de produits finis
               - Variation de stock de produits finis et encours
+              - Variation des stocks de produits finis
+              - Variation des stocks de produits finis et des encours
+              - Variation des stocks de produits finis et encours
               - Variations des stocks d'encours et produits finis
             optional: true
           - id: purchases_consumed
@@ -326,6 +336,7 @@ statements:
               - Résultat après modifications comptables
               - Résultat après modif. comptables
               - Résultat net de l'exercice après modifications comptables
+              - Résultat net de l'exercice après modification comptable
 
   - id: cash_flow_statement
     name: Cash flow statement

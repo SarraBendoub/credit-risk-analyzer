@@ -495,3 +495,21 @@ def test_a_total_missing_in_one_column_is_not_taken():
         ["", "2", "752 951 284", ""],
     )
     assert values_of(mapping) == {"financial_assets": Decimal("724387854")}
+
+
+def test_a_label_read_as_two_rows_is_joined_when_the_whole_is_known():
+    # Elbene: the second line alone names another field, the net income in equity.
+    rows = table(
+        ["Notes", "2024", "2023"],
+        ["Total des capitaux propres avant", "", ""],
+        ["résultat de l'exercice", "26 882 546", "7 856 992"],
+        ["Résultat net de l'exercice", "(24 476 773)", "(9 984 308)"],
+        ["Passifs", "", ""],
+        ["Total des passifs", "105 840 884", "78 622 965"],  # a title is not part of a label
+    )
+    mapping = map_statements([(3, LIABILITIES, [rows], TWO_YEARS)], NON_FINANCIAL)
+    assert values_of(mapping) == {
+        "equity_before_net_income": Decimal("26882546"),
+        "equity_net_income": Decimal("-24476773"),
+        "total_liabilities": Decimal("105840884"),
+    }

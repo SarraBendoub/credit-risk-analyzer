@@ -76,6 +76,25 @@ Each document in scope gets a summary; the figures come from the pipeline, all t
 
 On the 13 held-out test documents, measured once with qwen3:4b: 85% kept on the first try, 100% after the retry, no digit and no recommendation written by the LLM, 94% of alerts named, 75% of values named, 86 seconds per summary.
 
+## Repair of the tables Docling misread
+
+**Question:** the agent's wrong answers on figures came from amounts missing from the extraction. Do the repairs from the character positions, and the wordings added to the dictionary, find them without adding a wrong one?
+
+Measured with `evaluation/evaluate_values.py`, dictionary only (no LLM), on the tables Docling gave before and after the repairs.
+
+| | Development, before | Development, after | Test, before | Test, after |
+|---|---|---|---|---|
+| Key amounts right | 101 of 104 | **103 of 104** | 57 of 68 | **65 of 68** |
+| Key amounts wrong | 0 | 0 | 0 | 0 |
+| Ratio fields found | 247 of 264 | 250 of 264 | 141 of 168 | 152 of 168 |
+| Checks passed | 203 of 214 | 211 of 222 | 126 of 131 | 139 of 143 |
+
+**The test documents are no longer held out here:** the defects were found and repaired on them. The gain shows that these defects are fixed, not what a new document would score; that needs new PDFs.
+
+Every stored amount of these documents was also compared before and after, not only the key ones: 91 were added, none was lost, and 8 changed. All 8 were wrong before: a gross amount kept instead of the net one (Servicom's receivables, Siphat's inventories and financial assets) and equity before net income taken for the net income (Elbene). « 0 wrong » above covers the 5 key amounts only, so it did not show them. The amounts added were compared with the text of the PDF, or with the OCR text for a scan.
+
+**Limits:** what is still missing is Alkimia's total assets (columns not found), GIF's total assets and revenue (amounts the OCR misread) and Elbene's revenue ("Ventes de produits", not added because it can be one part of the revenue). Some amounts other than the key ones are still wrong or gross: AMS's total liabilities of the previous year, read as 75, and Office Plast, which prints no net amount. The accounting checks flag them.
+
 ## Pages whose tables Docling reads
 
 Reading the tables of every page took most of the processing time, while statement pages are about 10% of the pages. On the 19 digital development documents, with Docling on the GPU:
