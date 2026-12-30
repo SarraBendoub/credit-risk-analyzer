@@ -244,6 +244,8 @@ flowchart LR
 
 The tools are plain functions (`agent/tools.py`); every fact they return carries its document and page. A wrong argument (an unknown field, ratio or period) gives the LLM a message listing what it can ask instead.
 
+An analyst's words are not always those of the notes ("protections accordées aux prêteurs" for "engagements hors bilan"). For the usual topics (`agent/vocabulary.py`), the code adds the accounting words to the search, always gives the notes with a matching heading and the lines of the document with certain words, and reminds the LLM how to read the note. Code also checks the meaning of an answer (`agent/meaning.py`), for example a commitment received given as one granted.
+
 Unlike the report, the agent also uses figures the analyst has not accepted yet, so that it helps during the review: each such figure, and each ratio using one, is marked as not verified, and the answer must say so. The report stays limited to accepted figures.
 
 The agent only answers from tool results and cites the page of every fact it uses. It never calculates figures itself: amounts, ratios and changes reach it already written by code (decision 003). Every agent run is traced in MLflow.
