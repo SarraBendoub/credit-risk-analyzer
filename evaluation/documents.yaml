@@ -265,7 +265,7 @@
   values: {total_assets: 874050799, current_liabilities_total: 273387266, total_equity: 258331719, revenue: 431588146, net_income: 55193147}
 
 - file: test/cellcom_efd31122025.pdf
-  split: test
+  split: development
   scope: in
   scanned: none
   statements: {assets: [2], liabilities: [3], income: [4], cash_flow: [5]}

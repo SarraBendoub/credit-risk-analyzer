@@ -132,6 +132,13 @@ def amount_columns(rows: list[list[Cell]]) -> list[int]:
     return found
 
 
+def holds_large_amounts(rows: list[list[Cell]], index: int) -> bool:
+    """Whether a column holds money for sure: at least 3 amounts of 1,000 or more, which
+    note numbers never are."""
+    texts = [row[index].text for row in rows if is_amount(row[index].text)]
+    return sum(abs(parse_amount(text)) >= 1000 for text in texts) >= 3
+
+
 LONE_DASH = re.compile(r"^[-−–—]$")
 # "3 063 371 -": a dash stuck after an amount belongs to the next column, as its sign or
 # as its zero; the next amount of the row is then unclear.
@@ -220,6 +227,12 @@ def map_table(
         signs = sign_columns(rows, value_columns)
         value_columns = [index for index in value_columns if index not in signs.values()]
     if len(value_columns) > len(columns):
+        extra = value_columns[: -len(columns)]
+        if any(holds_large_amounts(rows, index) for index in extra):
+            # Not notes but a period the header reading missed: dropping it would give
+            # every amount to the wrong year (Cellcom). No value rather than a wrong one.
+            mapping.unmatched.append(UnmatchedRow(page, "", [], NO_COLUMNS))
+            return
         value_columns = value_columns[-len(columns) :]
     if len(value_columns) != len(columns):
         mapping.unmatched.append(UnmatchedRow(page, "", [], NO_COLUMNS))
