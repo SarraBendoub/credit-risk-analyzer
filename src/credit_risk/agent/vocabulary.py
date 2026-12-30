@@ -15,6 +15,7 @@ class Topic:
     asked: str  # what an analyst writes, in French or in English
     name: str  # the note's name, given to the LLM
     searched: str  # its usual words, given to the search only
+    fields: tuple[str, ...] = ()  # the figures of the statements that answer it too
 
 
 TOPICS = [
@@ -23,6 +24,7 @@ TOPICS = [
         r"|crédits? bancaires?|échéancier|calendrier|\bow(?:e|es|ed)\b|\bloans?\b|borrowing",
         "emprunts et concours bancaires",
         "emprunts bancaires, échéances à plus d'un an et à moins d'un an, concours bancaires",
+        ("long_term_borrowings", "bank_overdrafts_and_other_financial_liabilities"),
     ),
     Topic(
         r"(?<!par les )\bactionnaires?|filiales?|administrateurs?|dirigeants?"

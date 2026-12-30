@@ -26,7 +26,7 @@ from langgraph.graph.message import add_messages
 from sqlalchemy.orm import Session
 
 from credit_risk.agent import tools
-from credit_risk.agent.sources import corrected, numbers_of, source_problems
+from credit_risk.agent.sources import SENTENCE, corrected, numbers_of, source_problems
 from credit_risk.agent.vocabulary import for_the_llm, for_the_search, topics_of
 from credit_risk.db.models import Company, Document
 from credit_risk.pipeline.steps import statement_type_of
@@ -76,6 +76,14 @@ NO_ANSWER = {
     "en": "I could not write an answer that can be checked against the document. "
     "Rephrase the question or look at the Figures and Ratios tabs.",
 }
+
+# Said when the code removed a sentence whose number is not in the document.
+CUT = {
+    "fr": "(Une partie de la réponse a été retirée : elle contenait un nombre qui n'est pas "
+    "dans le document.)",
+    "en": "(Part of the answer was removed: it held a number that is not in the document.)",
+}
+MIN_KEPT = 80  # characters: a shorter rest answers nothing
 
 # The LLM turns "the notes were not indexed" into "the notes do not mention it", which is
 # false: the code gives this answer instead.
@@ -229,6 +237,8 @@ def problems_of(
     page.)"""
     if not answer.strip():
         return ["La réponse est vide : réponds à la question avec les résultats des outils."]
+    if "<tool_call" in answer or '"arguments"' in answer:
+        return ["N'appelle plus d'outil : écris la réponse avec les résultats déjà donnés."]
     problems = []
     given = pages_given(results or [])
     cited = cited_pages(answer)
@@ -286,6 +296,18 @@ def as_json(value) -> str:
     return json.dumps(plain(value), ensure_ascii=False)
 
 
+def without_invented(answer: str, known: set[str]) -> str | None:
+    """The answer without the sentences that hold a number no tool gave; None when too
+    little is left, or when nothing left cites a page."""
+    parts = SENTENCE.split(answer) + [""]
+    kept = ""
+    for sentence, end in zip(parts[::2], parts[1::2], strict=True):
+        if all(number in known for number in numbers_in(PAGE.sub("", sentence))):
+            kept += sentence + end
+    kept = kept.strip()
+    return kept if len(kept) >= MIN_KEPT and cited_pages(kept) else None
+
+
 def written(content: str, results: list[str]) -> str:
     """The answer as the analyst reads it: "21 825 890 [2023]" becomes "21 825 890 (2023)",
     and the amounts get the unit and the page of their source."""
@@ -316,6 +338,20 @@ def without_repeats(result: str, given: set[tuple]) -> str:
     return json.dumps(new, ensure_ascii=False) if new else "Mêmes passages que ci-dessus."
 
 
+def in_short(ratio: tools.Ratio) -> dict:
+    """A ratio with the pages of its figures only."""
+    pages = sorted({figure.page for figure in ratio.figures})
+    return {
+        "name": ratio.name,
+        "period_end": ratio.period_end,
+        "value": ratio.value,
+        "previous_value": ratio.previous_value,
+        "change": ratio.change,
+        "accepted": ratio.accepted,
+        "sources": [{"page": page} for page in pages],
+    }
+
+
 def tool_set(session: Session, document: Document, embed_question) -> list[StructuredTool]:
     """The three tools, bound to the document; their descriptions list what can be asked."""
     statement_type = statement_type_of(session, document)
@@ -329,7 +365,10 @@ def tool_set(session: Session, document: Document, embed_question) -> list[Struc
         return as_json(tools.get_values(session, document.id, fields, period))
 
     def get_ratios(ratios: list[str] | None = None) -> str:
-        return as_json(tools.get_ratios(session, document.id, ratios))
+        found = tools.get_ratios(session, document.id, ratios)
+        if ratios is None:  # all of them, with every figure, would fill the LLM's context
+            return as_json([in_short(ratio) for ratio in found])
+        return as_json(found)
 
     def search_notes(question: str) -> str:
         return as_json(tools.search_notes(session, document.id, question, embed_question(question)))
@@ -369,6 +408,7 @@ class Answer:
 
 class State(TypedDict):
     question: str  # as the analyst wrote it
+    language: str
     messages: Annotated[list, add_messages]
     rounds: int
     attempts: int
@@ -407,6 +447,10 @@ class DocumentAgent:
         if state["notes_only"] and not state["calls"]:
             return {"messages": [self.search_first(state)]}
         may_call = state["rounds"] < MAX_TOOL_ROUNDS and not state["notes_only"]
+        if DECISION.search(state["question"]):
+            if not state["calls"]:
+                return {"messages": [self.search_first(state)]}
+            may_call = False  # the ratios are the facts to describe
         model = self.with_tools if may_call else self.llm
         response = model.invoke(state["messages"])
         if not getattr(response, "tool_calls", None) and not state["calls"]:
@@ -421,9 +465,16 @@ class DocumentAgent:
             # On a topic of the notes, the LLM words its own search or forgets the notes: the
             # analyst's own words are searched too. Not for the other questions: the LLM
             # took the revenue of a note instead of the one of the income statement.
+            # So are the figures of the statements on this topic.
+            fields = [name for topic in topics_of(state["question"]) for name in topic.fields]
+            figures = {"name": "get_values", "args": {"fields": fields}, "id": "topic_figures"}
             response = AIMessage(
                 response.content,
-                tool_calls=[*response.tool_calls, *self.search_first(state).tool_calls],
+                tool_calls=[
+                    *response.tool_calls,
+                    *([figures] if fields else []),
+                    *self.search_first(state).tool_calls,
+                ],
             )
         return {"messages": [response]}
 
@@ -468,6 +519,15 @@ class DocumentAgent:
         asked = [m.content for m in state["messages"][:2]]  # the instructions and the question
         known = known_numbers([*state["results"], *asked])
         problems = problems_of(draft, known, state["results"], self.expenses)
+        if problems and state["attempts"] + 1 >= ATTEMPTS:
+            kept = without_invented(draft, known)
+            if kept and not problems_of(kept, known, state["results"], self.expenses):
+                note = CUT.get(state["language"], CUT["fr"])
+                return {
+                    "attempts": state["attempts"] + 1,
+                    "problems": [],
+                    "messages": [AIMessage(f"{kept}\n\n{note}")],
+                }
         update = {"attempts": state["attempts"] + 1, "problems": problems}
         if problems and state["attempts"] + 1 < ATTEMPTS:
             update["messages"] = [HumanMessage("Réponse refusée. " + " ".join(problems))]
@@ -494,6 +554,7 @@ class DocumentAgent:
                 {
                     "messages": [SystemMessage(system), HumanMessage(for_the_llm(question))],
                     "question": question,
+                    "language": language,
                     "rounds": 0,
                     "attempts": 0,
                     "results": [],

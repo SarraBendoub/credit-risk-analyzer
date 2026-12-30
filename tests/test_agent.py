@@ -8,6 +8,7 @@ from credit_risk.agent.graph import (
     known_numbers,
     problems_of,
     uses_not_accepted,
+    without_invented,
 )
 from credit_risk.db.models import NoteChunk
 from credit_risk.db.session import SessionLocal
@@ -198,3 +199,16 @@ def test_a_credit_decision_is_answered_from_the_ratios(ask):
     )
     answer = ask(llm, "Faut-il accorder un crédit à cette société ?")
     assert [used["name"] for used in answer.tool_calls] == ["get_ratios"]
+
+
+def test_a_sentence_with_an_invented_number_is_removed_at_the_last_attempt():
+    known = known_numbers([TOTAL_ASSETS])
+    right = "Le total de l'actif est de 874 050 799 dinars à la fin de l'exercice, d'après le bilan"
+    answer = f"{right} (page 2). La dette est de 123 456 789 dinars (page 2)."
+    assert without_invented(answer, known) == f"{right} (page 2)."
+    assert without_invented("La dette est de 123 456 789 dinars (page 2).", known) is None
+
+
+def test_a_tool_call_written_as_text_is_not_an_answer():
+    text = '<tool_call> {"name": "search_notes", "arguments": {}} </tool_call>'
+    assert problems_of(text, set(), [])
