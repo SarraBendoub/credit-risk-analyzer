@@ -188,14 +188,25 @@ def unload(client: ollama.Client, model: str) -> None:
         pass
 
 
-def evaluate(split: str, model: str, questions: dict, ids: dict, must_reach: int = 0) -> None:
+def evaluate(
+    split: str,
+    model: str,
+    questions: dict,
+    ids: dict,
+    must_reach: int = 0,
+    notes_only: bool = False,
+) -> None:
     client = ollama.Client(settings.ollama_url)
+    asked = {question["kind"] for entry in questions.values() for question in entry["questions"]}
+    mode = "" if asked == set(KINDS) else f" {'+'.join(sorted(asked))}"
+    mode += " notes only" if notes_only else ""
     tracking = start_tracing("agent-answers")
     if tracking:
-        mlflow.start_run(run_name=f"{model} {split}")
+        mlflow.start_run(run_name=f"{model} {split}{mode}")
         mlflow.log_params({"split": split, "model": model, "documents": len(ids)})
+        mlflow.log_params({"notes_only": notes_only, "kinds": "+".join(sorted(asked))})
     ANSWERS.mkdir(parents=True, exist_ok=True)
-    log = ANSWERS / f"agent {model.replace(':', '_')} {split}.jsonl"
+    log = ANSWERS / f"agent {model.replace(':', '_')} {split}{mode}.jsonl"
     rows = []
     print(f"== {split}, {model}: {sum(len(q['questions']) for q in questions.values())} questions")
     with SessionLocal() as session, log.open("w", encoding="utf-8") as out:
@@ -206,7 +217,7 @@ def evaluate(split: str, model: str, questions: dict, ids: dict, must_reach: int
                 cool_down()
                 start = time.perf_counter()
                 try:
-                    answer = agent.ask(question["question"])
+                    answer = agent.ask(question["question"], notes_only=notes_only)
                 except Exception as error:  # Ollama error: counted wrong, the run goes on
                     session.rollback()
                     seconds = time.perf_counter() - start
@@ -250,7 +261,7 @@ def evaluate(split: str, model: str, questions: dict, ids: dict, must_reach: int
         return sum(r[key] for r in selected) / len(selected) if selected else 0.0
 
     metrics = {"right": share(rows, "right"), "checked": share(rows, "checked")}
-    for kind in KINDS:
+    for kind in [kind for kind in KINDS if kind in asked]:
         metrics[f"{kind}_right"] = share([r for r in rows if r["kind"] == kind], "right")
     figures = [r for r in rows if r["kind"] in ("figure", "ratio") and r["checked"]]
     metrics["says_not_verified"] = share(figures, "says_not_verified")
@@ -274,18 +285,24 @@ def main() -> None:
     parser.add_argument(
         "--must-reach", type=int, default=0, help="stop a model that cannot reach this many right"
     )
+    parser.add_argument(
+        "--notes-only", action="store_true", help="ask in the mode that searches the notes only"
+    )
+    parser.add_argument("--kinds", nargs="+", choices=KINDS, default=KINDS)
     arguments = parser.parse_args()
     questions = {
         file: entry
         for file, entry in yaml.safe_load(QUESTIONS.read_text("utf-8")).items()
         if entry["split"] == arguments.split
     }
+    for entry in questions.values():
+        entry["questions"] = [q for q in entry["questions"] if q["kind"] in arguments.kinds]
     if arguments.documents:
         questions = dict(list(questions.items())[: arguments.documents])
     create_database()
     ids = processed(list(questions))
     for model in arguments.models:
-        evaluate(arguments.split, model, questions, ids, arguments.must_reach)
+        evaluate(arguments.split, model, questions, ids, arguments.must_reach, arguments.notes_only)
 
 
 if __name__ == "__main__":

@@ -523,11 +523,21 @@ with questions_tab:
         example = t(f"questions.example.{name}", year=year)
         if sides[index % 2].button(example, key=f"example_{name}", width="stretch"):
             chosen_example = example
+    notes_only = (
+        st.radio(
+            t("questions.where"),
+            ["all", "notes"],
+            format_func=lambda choice: t(f"questions.where.{choice}"),
+            horizontal=True,
+            key="question_where",
+        )
+        == "notes"
+    )
     typed = st.chat_input(t("questions.ask"), key="question", max_chars=500)
     if question := (typed or chosen_example):
         try:
             with st.spinner(t("questions.searching")):
-                answer = api.ask(document_id, question, language)
+                answer = api.ask(document_id, question, language, notes_only)
             history.insert(0, {"question": question, **answer})
             st.session_state.pop(page_key, None)
         except ApiError as error:

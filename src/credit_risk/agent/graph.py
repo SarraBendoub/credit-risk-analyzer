@@ -318,6 +318,7 @@ class State(TypedDict):
     results: list[str]
     calls: list[dict]
     problems: list[str]
+    notes_only: bool
 
 
 class DocumentAgent:
@@ -346,15 +347,23 @@ class DocumentAgent:
         return graph.compile()
 
     def think(self, state: State) -> dict:
-        model = self.with_tools if state["rounds"] < MAX_TOOL_ROUNDS else self.llm
+        if state["notes_only"] and not state["calls"]:
+            return {"messages": [self.search_first(state)]}
+        may_call = state["rounds"] < MAX_TOOL_ROUNDS and not state["notes_only"]
+        model = self.with_tools if may_call else self.llm
         response = model.invoke(state["messages"])
         if not getattr(response, "tool_calls", None) and not state["calls"]:
             # An answer without consulting the document ("not mentioned", or a refusal with
             # nothing to support it): the code searches the notes with the question first.
-            question = state["messages"][1].content
-            call = {"name": "search_notes", "args": {"question": question}, "id": "search_first"}
-            response = AIMessage("", tool_calls=[call])
+            response = self.search_first(state)
         return {"messages": [response]}
+
+    @staticmethod
+    def search_first(state: State) -> AIMessage:
+        """A search of the notes with the question itself, decided by the code."""
+        question = state["messages"][1].content
+        call = {"name": "search_notes", "args": {"question": question}, "id": "search_first"}
+        return AIMessage("", tool_calls=[call])
 
     @staticmethod
     def after_think(state: State) -> str:
@@ -395,7 +404,9 @@ class DocumentAgent:
     def after_check(state: State) -> str:
         return "think" if state["problems"] and state["attempts"] < ATTEMPTS else END
 
-    def ask(self, question: str, language: str = "fr") -> Answer:
+    def ask(self, question: str, language: str = "fr", notes_only: bool = False) -> Answer:
+        """The checked answer to a question. With `notes_only` the code searches the notes
+        with the question and the LLM answers from the passages found, without other tools."""
         company_id = self.document.company_id
         company = self.session.get(Company, company_id) if company_id else None
         system = INSTRUCTIONS.format(
@@ -413,6 +424,7 @@ class DocumentAgent:
                     "results": [],
                     "calls": [],
                     "problems": [],
+                    "notes_only": notes_only,
                 },
                 {"recursion_limit": 4 * (MAX_TOOL_ROUNDS + ATTEMPTS) + 4},
             )

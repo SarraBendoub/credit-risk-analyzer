@@ -197,6 +197,7 @@ class ReportOut(BaseModel):
 class QuestionIn(BaseModel):
     question: str = Field(min_length=3, max_length=500)
     language: Literal["en", "fr"] = "fr"
+    notes_only: bool = False  # answer from the notes, without the figures and ratios
 
 
 class AnswerOut(BaseModel):

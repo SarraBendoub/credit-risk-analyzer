@@ -627,7 +627,8 @@ def ask_question(document_id: int, asked: QuestionIn, session: SessionDependency
     stands alone: the agent does not see the ones before. Nothing is saved."""
     require_review(get_document(session, document_id))
     try:
-        answer = question_agent(session, document_id).ask(asked.question, asked.language)
+        agent = question_agent(session, document_id)
+        answer = agent.ask(asked.question, asked.language, asked.notes_only)
     except (ConnectionError, httpx.HTTPError, ollama.ResponseError) as error:
         raise HTTPException(503, "The local LLM does not answer: is Ollama running?") from error
     return AnswerOut(

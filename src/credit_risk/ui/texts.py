@@ -161,6 +161,9 @@ TEXTS: dict[str, dict[str, str]] = {
             "and cites the page. Write a full question each time: it does not remember the "
             "ones before. It can be wrong: check the page. It never decides on a loan."
         ),
+        "questions.where": "Search in",
+        "questions.where.all": "Whole document",
+        "questions.where.notes": "Notes only",
         "questions.ask": "Your question on this document",
         "questions.searching": "The local LLM is looking in the document…",
         "questions.not_verified": "⚠ Uses figures you have not accepted yet.",
@@ -392,6 +395,9 @@ TEXTS: dict[str, dict[str, str]] = {
             "il ne se souvient pas des précédentes. Il peut se tromper : vérifiez la page. Il ne "
             "décide jamais d'un crédit."
         ),
+        "questions.where": "Chercher dans",
+        "questions.where.all": "Tout le document",
+        "questions.where.notes": "Notes seulement",
         "questions.ask": "Votre question sur ce document",
         "questions.searching": "Le LLM local cherche dans le document…",
         "questions.not_verified": "⚠ Utilise des chiffres que vous n'avez pas encore acceptés.",

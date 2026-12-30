@@ -42,9 +42,9 @@ def ask(reviewed_document):
     embedding model (the notes are searched by words)."""
     with SessionLocal() as session:
 
-        def run(llm: ScriptedLLM, question: str = "Quel est le total du bilan ?"):
+        def run(llm: ScriptedLLM, question: str = "Quel est le total du bilan ?", **options):
             return DocumentAgent(session, reviewed_document, llm, lambda question: None).ask(
-                question
+                question, **options
             )
 
         yield run
@@ -170,3 +170,14 @@ def test_the_code_tells_when_a_figure_is_not_accepted():
     ]
     assert not uses_not_accepted("Les stocks sont de 5 000 000 (page 2).", results)
     assert uses_not_accepted("Les créances sont de 7 000 000 (page 2).", results)
+
+
+def test_notes_only_searches_the_notes_without_asking_the_llm(ask, reviewed_document):
+    text = "Une hypothèque de premier rang garantit le crédit."
+    with SessionLocal() as session:
+        session.add(NoteChunk(document_id=reviewed_document, page_number=2, text=text))
+        session.commit()
+    llm = ScriptedLLM(AIMessage("Une hypothèque garantit le crédit (page 2)."))
+    answer = ask(llm, "Quelles hypothèques garantissent le crédit ?", notes_only=True)
+    assert [call["name"] for call in answer.tool_calls] == ["search_notes"]
+    assert (answer.pages, answer.checked, len(llm.seen)) == ([2], True, 1)

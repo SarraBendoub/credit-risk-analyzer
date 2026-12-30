@@ -509,14 +509,14 @@ def test_a_question_is_answered_with_its_pages_and_kept(screen, reviewed_documen
     answer = Answer("Le total est de 874 050 799 dinars (page 2).", [2], not_verified=True)
     asked = []
 
-    def ask(question, language):
-        asked.append((question, language))
+    def ask(question, language, notes_only):
+        asked.append((question, language, notes_only))
         return answer
 
     monkeypatch.setattr(main, "question_agent", lambda *_: SimpleNamespace(ask=ask))
     screen.button(key="example_revenue").click().run()
     assert not screen.exception
-    assert asked == [("What is the revenue for 2023?", "en")]
+    assert asked == [("What is the revenue for 2023?", "en", False)]
     tab = screen.tabs[5]
     assert answer.text in [message.value for message in tab.markdown]
     assert any("not accepted" in caption.value for caption in tab.caption)
@@ -524,8 +524,9 @@ def test_a_question_is_answered_with_its_pages_and_kept(screen, reviewed_documen
 
     screen.button(key="cited_1_2").click().run()  # the page opens, nothing is asked again
     assert not screen.exception and len(asked) == 1
+    screen.radio(key="question_where").set_value("notes").run()
     screen.chat_input(key="question").set_value("Quel est le total du bilan ?").run()
     assert not screen.exception
-    assert asked[1][0] == "Quel est le total du bilan ?"
+    assert asked[1] == ("Quel est le total du bilan ?", "en", True)
     history = screen.session_state[f"questions_{reviewed_document}"]
     assert [item["question"] for item in history] == [asked[1][0], asked[0][0]]
