@@ -98,6 +98,7 @@ TOPICS = [
         remark="La provision constituée est le montant déduit du total brut des stocks ; la "
         "dotation est seulement ce qui y a été ajouté dans l'année.",
         headings=r"(?<!variation des )(?<!variation de )\bstocks?\b",
+        lines=r"provisions?\b.*\bstocks?\b",
     ),
     Topic(
         r"clients?\b|créances|impayés|receivable",
