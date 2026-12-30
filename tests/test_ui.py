@@ -255,8 +255,12 @@ def test_a_file_uploaded_twice_names_the_document_already_there():
 def test_the_scanned_list_does_not_show_digital_documents(screen, reviewed_document):
     assert screen.sidebar.radio[0].value == DIGITAL_DOCUMENTS  # the document's own list
     screen.sidebar.radio[0].set_value(SCANNED_DOCUMENTS).run()
-    listed = next(box for box in screen.sidebar.selectbox if box.label == "Document").options
-    assert not any(option.startswith(f"#{reviewed_document} ") for option in listed)
+    assert not screen.exception
+    # no list at all when the database has no scanned document
+    listed = [box for box in screen.sidebar.selectbox if box.label == "Document"]
+    assert not any(
+        option.startswith(f"#{reviewed_document} ") for box in listed for option in box.options
+    )
 
 
 def test_the_first_tab_shows_what_docling_read(screen):

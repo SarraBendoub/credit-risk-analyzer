@@ -13,12 +13,13 @@ So a page is read again with Egret only when Heron found no table on a page full
 numbers.
 
 The table structure model sometimes loops on a table and never ends a row; Docling then
-keeps the whole table as a single cell (Servicom's income statement). The other layout
-model and the fast structure model read such a table with numbers cut in two or columns
-shifted, so the table of that page is rebuilt from the positions of its characters
-instead (word_tables.py), as is a page full of numbers where neither layout model finds a
-table (Somocer's income statement). The characters also split a label that Docling merged across
-two printed rows ("Total des actifs courants TOTAL DES ACTIFS").
+keeps the whole table as a single cell (Servicom's income statement). The other layout model
+and the fast structure model read such a table with numbers cut in two or columns shifted,
+so the table of that page is rebuilt from the positions of its characters instead
+(word_tables.py), as is a page full of numbers where neither layout model finds a table
+(Somocer's income statement), or where Docling skipped printed rows (Sotipapier). The
+characters also split a label that Docling merged across two printed rows ("Total des actifs
+courants TOTAL DES ACTIFS").
 
 Docling reads the tables of the statement pages only (read_pages): the pages are first
 classified from the text layer of the PDF, which is how page classification is measured.
@@ -43,8 +44,11 @@ from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling_core.types.doc import BoundingBox, DoclingDocument, TableItem
 
 from credit_risk.pipeline.word_tables import (
+    holds_stuck_signs,
+    loses_rows,
     page_characters,
     split_merged_labels,
+    split_merged_rows,
     table_from_characters,
 )
 
@@ -152,19 +156,21 @@ def consecutive_runs(numbers: Iterable[int]) -> list[tuple[int, int]]:
 
 def finish_page(pdf_path: str, number: int, page: PageContent) -> PageContent:
     """Repair what Docling missed on a page: no table found (by either layout model), a
-    table collapsed into one cell, labels merged across two rows."""
+    table collapsed into one cell, printed rows skipped, labels merged across two rows."""
     if needs_fallback(page):
         retry = get_converter("fallback").convert(pdf_path, page_range=(number, number))
         retried = document_to_pages(retry.document)[number]
         if retried.tables:
             page = retried
-    if collapsed(page) or needs_fallback(page):
-        rebuilt = table_from_characters(page_characters(pdf_path, number))
+    characters = page_characters(pdf_path, number)
+    unusable = collapsed(page) or needs_fallback(page) or holds_stuck_signs(page.tables)
+    if unusable or loses_rows(page.tables, characters):
+        rebuilt = table_from_characters(characters)
         if rebuilt:
             page.tables = [rebuilt]
     if page.tables:
-        characters = page_characters(pdf_path, number)
         for table in page.tables:
+            split_merged_rows(table, characters)
             split_merged_labels(table, characters)
     return page
 

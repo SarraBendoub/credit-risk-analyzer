@@ -6,7 +6,14 @@ import pytest
 
 from credit_risk.pipeline.metadata import REAL, Column
 from credit_risk.pipeline.values import map_statements, table_rows
-from credit_risk.pipeline.word_tables import Box, split_merged_labels, table_from_characters
+from credit_risk.pipeline.word_tables import (
+    Box,
+    holds_stuck_signs,
+    loses_rows,
+    split_merged_labels,
+    split_merged_rows,
+    table_from_characters,
+)
 from credit_risk.statement_types import get_statement_type
 
 WIDTH = 4.0  # width of one character
@@ -185,3 +192,177 @@ def test_no_label_is_made_up_when_no_line_sits_at_the_amounts():
     ]}  # fmt: skip
     assert split_merged_labels(table, characters) == []
     assert cells_of(table)[1][0] == ""
+
+
+def test_a_label_on_two_lines_around_its_amounts_is_joined():
+    table = income_statement(
+        line(220, (95, "Total des capitaux propres avant")),
+        line(226, (338, "9"), ends_at(COLUMN_2024, "59 250 392"),
+             ends_at(COLUMN_2023, "68 889 298")),
+        line(232, (95, "affectation")),
+    )  # fmt: skip
+    assert cells_of(table)[FIRST_ROW:] == [
+        ["Total des capitaux propres avant affectation", "9", "59 250 392", "68 889 298"],
+    ]
+
+
+def test_a_title_above_an_unlabelled_row_is_not_joined_to_it():
+    table = income_statement(
+        line(220, (95, "Actifs courants")),
+        line(240, ends_at(COLUMN_2024, "59 250 392"), ends_at(COLUMN_2023, "68 889 298")),
+        line(260, (95, "Stocks")),
+    )  # fmt: skip
+    assert ["", "", "59 250 392", "68 889 298"] in cells_of(table)
+
+
+def test_a_page_whose_printed_rows_are_missing_is_noticed():
+    characters = [
+        character
+        for k, amount in enumerate(["11 111 111", "22 222 222", "33 333 333", "44 444 444"])
+        for character in line(100 + 20 * k, (95, "Total"), ends_at(COLUMN_2024, amount))
+    ]
+
+    def table(*amounts: str) -> dict:
+        return {"cells": [docling_cell(k, 1, text, []) for k, text in enumerate(amounts)]}
+
+    assert loses_rows([table("11 111 111")], characters)
+    # one or two rows outside the table can be a header or a remark, not lost rows
+    assert not loses_rows([table("11 111 111", "22 222 222")], characters)
+
+
+def test_minus_signs_at_the_end_of_the_column_before_are_noticed():
+    def table(*texts: str) -> dict:
+        return {"cells": [docling_cell(k, 1, text, []) for k, text in enumerate(texts)]}
+
+    assert holds_stuck_signs([table("- 32 857 030 -", "3 063 371 -", "66 053 862 -")])
+    assert not holds_stuck_signs([table("- 32 857 030", "3 063 371", "-")])
+
+
+def test_two_totals_merged_with_their_amounts_are_split():
+    # Adwya
+    characters = [
+        *line(600, (95, "Total des actifs courants"), ends_at(COLUMN_2024, "81 194 997")),
+        *line(620, (95, "Total des actifs"), ends_at(COLUMN_2024, "126 860 050")),
+        *line(640, (95, "Notes"), ends_at(COLUMN_2024, "12 345")),
+    ]
+    table = {"rows": 2, "columns": 3, "cells": [
+        docling_cell(0, 0, "Total des actifs courants Total des actifs", [95, 600, 210, 628]),
+        docling_cell(0, 2, "81 194 997 126 860 050", [380, 600, 440, 628]),
+        docling_cell(1, 0, "Notes", [95, 640, 120, 648]),
+        docling_cell(1, 2, "12 345", [410, 640, 440, 648]),
+    ]}  # fmt: skip
+    assert split_merged_rows(table, characters) == 1
+    assert cells_of(table) == [
+        ["Total des actifs courants", "", "81 194 997"],
+        ["Total des actifs", "", "126 860 050"],
+        ["Notes", "", "12 345"],
+    ]
+
+
+def test_a_deduction_merged_with_the_net_row_below_is_split():
+    # Servicom: read as one row, the receivables kept their gross amount without a warning.
+    characters = [
+        *line(400, (95, "Clients et comptes rattachés"), ends_at(COLUMN_2024, "10 643 190")),
+        *line(412, (95, "Moins: provisions"), ends_at(COLUMN_2024, "(10 214 049)")),
+        *line(424, (338, "8"), ends_at(COLUMN_2024, "429 141")),
+    ]
+    table = {"rows": 2, "columns": 3, "cells": [
+        docling_cell(0, 0, "Clients et comptes rattachés", [95, 400, 210, 408]),
+        docling_cell(0, 2, "10 643 190", [390, 400, 440, 408]),
+        docling_cell(1, 0, "Moins: provisions", [95, 412, 170, 420]),
+        docling_cell(1, 1, "8", [338, 424, 342, 432]),
+        docling_cell(1, 2, "(10 214 049) 429 141", [380, 412, 440, 432]),
+    ]}  # fmt: skip
+    assert split_merged_rows(table, characters) == 1
+    assert cells_of(table)[1:] == [
+        ["Moins: provisions", "", "(10 214 049)"],
+        ["", "8", "429 141"],
+    ]
+    mapping = map_statements(
+        [(2, "balance_sheet_assets", [table], [Column(REAL, date(2024, 12, 31))])],
+        get_statement_type("non_financial"),
+    )
+    assert [(v.field, v.value) for v in mapping.values] == [("trade_receivables", Decimal(429141))]
+
+
+def test_a_label_on_the_row_below_its_amounts_goes_back_to_them():
+    # Siphat: the gross amount and the deduction in one row, the deduction's label below
+    characters = [
+        *line(256, (95, "Immobilisations corporelles"), ends_at(COLUMN_2024, "63 583 726")),
+        *line(268, (95, "Moins : amortissements"), ends_at(COLUMN_2024, "(57 142 461)")),
+        *line(282, (338, "2"), ends_at(COLUMN_2024, "6 441 265")),
+    ]
+    table = {"rows": 2, "columns": 3, "cells": [
+        docling_cell(0, 0, "Immobilisations corporelles", [95, 256, 210, 264]),
+        docling_cell(0, 2, "63 583 726 (57 142 461)", [380, 256, 440, 276]),
+        docling_cell(1, 0, "Moins : amortissements", [95, 268, 190, 276]),
+        docling_cell(1, 1, "2", [338, 282, 342, 290]),
+        docling_cell(1, 2, "6 441 265", [390, 282, 440, 290]),
+    ]}  # fmt: skip
+    assert split_merged_rows(table, characters) == 1
+    assert cells_of(table) == [
+        ["Immobilisations corporelles", "", "63 583 726"],
+        ["Moins : amortissements", "", "(57 142 461)"],
+        ["", "2", "6 441 265"],
+    ]
+
+
+def test_signs_of_two_rows_in_one_cell_go_to_their_rows():
+    # Servicom's cash: "- -" beside the closing cash is also the sign of the opening cash.
+    characters = [
+        *line(698, (95, "Variation"), (364, "-"), ends_at(COLUMN_2024, "32 106")),
+        *line(727, (95, "Ouverture"), (364, "-"), ends_at(COLUMN_2024, "798 636")),
+        *line(741, (95, "Clôture"), (364, "-"), ends_at(COLUMN_2024, "830 742")),
+    ]
+    table = {"rows": 2, "columns": 3, "cells": [
+        docling_cell(0, 0, "Variation Ouverture", [95, 698, 140, 735]),
+        docling_cell(0, 1, "-", [364, 698, 368, 706]),
+        docling_cell(0, 2, "32 106 798 636", [400, 698, 440, 735]),
+        docling_cell(1, 0, "Clôture", [95, 741, 130, 749]),
+        docling_cell(1, 1, "- -", [364, 727, 368, 749]),
+        docling_cell(1, 2, "830 742", [400, 741, 440, 749]),
+    ]}  # fmt: skip
+    assert split_merged_rows(table, characters) == 1
+    assert cells_of(table) == [
+        ["Variation", "-", "32 106"],
+        ["Ouverture", "-", "798 636"],
+        ["Clôture", "-", "830 742"],
+    ]
+
+
+def test_a_wrapped_label_with_one_amount_is_not_split():
+    characters = [
+        *line(300, (95, "Encaissements provenant de la cession")),
+        *line(312, (95, "d'immobilisations"), ends_at(COLUMN_2024, "48 500")),
+    ]
+    table = {"rows": 1, "columns": 3, "cells": [
+        docling_cell(0, 0, "Encaissements provenant de la cession d'immobilisations",
+                     [95, 300, 300, 320]),
+        docling_cell(0, 2, "48 500", [410, 312, 440, 320]),
+    ]}  # fmt: skip
+    before = cells_of(table)
+    assert split_merged_rows(table, characters) == 0
+    assert cells_of(table) == before
+
+
+REPAIRED = [
+    ("adwya_efd311221.pdf", 2, "Total des actifs", "126 860 050"),
+    ("sotipapier_efd311225.pdf", 3, "Total des capitaux propres avant", "59 250 392"),
+    ("siphat_efd311219.pdf", 2, "", "6 441 265"),
+    ("servicom_efd311221.pdf", 2, "", "429 141"),
+]
+
+
+@pytest.mark.real_pdfs
+@pytest.mark.parametrize(("name", "number", "label", "amount"), REPAIRED)
+def test_merged_or_skipped_rows_of_real_statements_are_repaired(name, number, label, amount):
+    path = Path("data/test") / name
+    if not path.is_file():
+        pytest.skip("the evaluation PDFs are not available")
+    from credit_risk.pipeline.digital import read_pdf
+
+    page = read_pdf(str(path), number, number)[number]
+    rows = [row for table in page.tables for row in cells_of(table) if amount in row]
+    assert len(rows) == 1
+    assert rows[0][0].startswith(label)
+    assert bool(rows[0][0]) == bool(label)  # a net row has no label of its own
