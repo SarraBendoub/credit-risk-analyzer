@@ -7,6 +7,7 @@ changes formatted), so that the LLM copies them and never calculates (decision 0
 A wrong argument raises ToolError, whose message is given back to the LLM.
 """
 
+import re
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -16,15 +17,19 @@ from sqlalchemy.orm import Session
 from credit_risk.agent import search
 from credit_risk.agent.dated import with_years
 from credit_risk.agent.meaning import with_sides
-from credit_risk.db.models import Document, ExtractedValue, NoteChunk
+from credit_risk.db.models import Document, ExtractedValue, NoteChunk, Page
 from credit_risk.figures import ratio_fields, real_figures
 from credit_risk.pipeline.ratios import calculate_ratios, relative_change, to_dinars
+from credit_risk.pipeline.statements import NOTES, OTHER
 from credit_risk.pipeline.steps import statement_type_of
 from credit_risk.report.texts import amount_text, change_text, ratio_text
 from credit_risk.ui.texts import FRENCH
 
 PASSAGES = 5  # note passages found by a search, all cited by page
 MAX_NOTE = 3500  # characters of one note given to the LLM, about a full page
+MAX_NAMED = 4  # notes given for their heading, before the others found
+MAX_LINES = 10  # lines given for their words
+LINES = "Lignes du document sur ce sujet"  # the heading of those lines
 MAX_NOTES = 9000  # characters of a whole search result, to stay within the LLM's context
 
 
@@ -221,7 +226,12 @@ def notes_indexed(session: Session, document_id: int) -> bool:
 
 
 def search_notes(
-    session: Session, document_id: int, question: str, vector: list[float] | None
+    session: Session,
+    document_id: int,
+    question: str,
+    vector: list[float] | None,
+    headings: str = "",
+    lines: str = "",
 ) -> list[Passage]:
     """The notes that best answer the question, with their page; `vector` is the question's
     embedding (None: search by words).
@@ -239,17 +249,65 @@ def search_notes(
             "not that the information is missing."
         )
     found: dict[tuple[int, str | None], Passage] = {}
-    size = 0
-    for hit in search.search_notes(session, document_id, question, vector, PASSAGES):
+    if lines:
+        found = {(p.page, p.heading): p for p in lines_about(session, document_id, lines)}
+    size = sum(len(passage.text) for passage in found.values())
+    hits = search.search_notes(session, document_id, question, vector, PASSAGES)
+    if headings:
+        hits = named_notes(session, document_id, question, vector, headings) + hits
+    for hit in hits:
         place = (hit.page_number, hit.heading)
         if place in found:
             continue
-        text = with_sides(with_years(whole_note(session, document_id, hit)))
+        text = with_sides(with_years(whole_note(session, document_id, hit)), hit.heading)
         if found and size + len(text) > MAX_NOTES:
             continue
         size += len(text)
         found[place] = Passage(document_id, hit.page_number, hit.heading, text)
     return list(found.values())
+
+
+def named_notes(
+    session: Session, document_id: int, question: str, vector: list[float] | None, headings: str
+) -> list[search.Hit]:
+    """The notes whose heading names the topic, the closest to the question first. The
+    search by meaning alone missed the short note "Stocks" that holds the provision."""
+    ranked = search.search_notes(session, document_id, question, vector, search.CANDIDATES)
+    seen = {hit.chunk_id for hit in ranked}
+    others = session.scalars(
+        select(NoteChunk).where(NoteChunk.document_id == document_id).order_by(NoteChunk.id)
+    )
+    ranked += [
+        search.Hit(chunk.id, chunk.page_number, chunk.heading, chunk.text, 0.0)
+        for chunk in others
+        if chunk.id not in seen
+    ]
+    named: dict[tuple[int, str], search.Hit] = {}
+    for hit in ranked:
+        if hit.heading and re.search(headings, hit.heading, re.IGNORECASE):
+            named.setdefault((hit.page_number, hit.heading), hit)
+    return list(named.values())[:MAX_NAMED]
+
+
+def lines_about(session: Session, document_id: int, words: str) -> list[Passage]:
+    """The lines of the statements, then of the notes, with these words: the dividends paid
+    are a line of the cash flow statement, which no note repeats."""
+    pages = session.scalars(
+        select(Page).where(Page.document_id == document_id).order_by(Page.number)
+    ).all()
+    pages = [page for page in pages if page.text and page.statement_type not in (None, OTHER)]
+    pages.sort(key=lambda page: page.statement_type == NOTES)
+    left, passages = MAX_LINES, []
+    for page in pages:
+        kept = [
+            line.strip()
+            for line in with_years(page.text.replace("\r", "")).split("\n")
+            if re.search(words, line, re.IGNORECASE)
+        ][:left]
+        if kept:
+            left -= len(kept)
+            passages.append(Passage(document_id, page.number, LINES, "\n".join(kept)))
+    return passages
 
 
 def whole_note(session: Session, document_id: int, hit: search.Hit) -> str:

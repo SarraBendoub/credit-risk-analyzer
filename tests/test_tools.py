@@ -5,8 +5,15 @@ import pytest
 from conftest import PERIOD
 from sqlalchemy import select
 
-from credit_risk.agent.tools import ToolError, get_ratios, get_values, ratio_change, search_notes
-from credit_risk.db.models import Document, ExtractedValue, NoteChunk
+from credit_risk.agent.tools import (
+    LINES,
+    ToolError,
+    get_ratios,
+    get_values,
+    ratio_change,
+    search_notes,
+)
+from credit_risk.db.models import Document, ExtractedValue, NoteChunk, Page
 from credit_risk.db.session import SessionLocal
 
 LAST_YEAR = date(2022, 12, 31)
@@ -183,3 +190,31 @@ def test_the_whole_note_is_given_not_the_piece_found(session):
 def test_notes_never_indexed_are_not_an_empty_answer(reviewed_document):
     with SessionLocal() as session, pytest.raises(ToolError, match="not indexed"):
         search_notes(session, reviewed_document, "garanties", None)
+
+
+def test_the_notes_and_lines_named_by_the_topic_are_given(session):
+    document = Document(file_path="b.pdf", file_hash="named-note", status="awaiting_review")
+    session.add(document)
+    session.flush()
+    for heading, text in (("B.4 STOCKS", "Moins : Provisions 951 101"), ("B.5", "Clients")):
+        session.add(NoteChunk(document_id=document.id, page_number=21, heading=heading, text=text))
+    cash_flow = "Dividendes versés aux actionnaires (29 405 593)\nCapital 5 000"
+    for number, kind, text in (
+        (1, "other", "Dividendes versés"),
+        (5, "cash_flow_statement", cash_flow),
+    ):
+        session.add(
+            Page(
+                document_id=document.id,
+                number=number,
+                is_scanned=False,
+                text=text,
+                statement_type=kind,
+            )
+        )
+    session.flush()
+    found = search_notes(session, document.id, "hypothèques", None, r"\bstocks\b", "dividendes")
+    assert [(p.page, p.heading, p.text) for p in found] == [
+        (5, LINES, "Dividendes versés aux actionnaires (29 405 593)"),
+        (21, "B.4 STOCKS", "Moins : Provisions 951 101"),
+    ]

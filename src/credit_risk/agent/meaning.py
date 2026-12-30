@@ -19,6 +19,7 @@ from credit_risk.agent.sources import (
     numbers_of,
 )
 
+OVERDRAFTS = "bank_overdrafts_and_other_financial_liabilities"
 GIVEN, RECEIVED, MUTUAL = "engagement donné", "engagement reçu", "engagement réciproque"
 SIDES = [
     (re.compile(r"engagements?\s+(?:hors bilan\s+)?donn", re.IGNORECASE), GIVEN),
@@ -58,15 +59,21 @@ def is_commitments(text: str) -> bool:
     return len({side for wording, side in SIDES if wording.search(text)}) >= 2
 
 
-def with_sides(text: str) -> str:
+def side_of(text: str) -> str | None:
+    return next((side for wording, side in SIDES if wording.search(text)), None)
+
+
+def with_sides(text: str, heading: str | None = None) -> str:
     """The note with the side of each commitment beside its line: "Cautions 248 250
-    [engagement reçu]", and "Néant" written once per line."""
-    if not is_commitments(text):
+    [engagement reçu]", and "Néant" written once per line. A note can hold one side only,
+    told by its heading ("Engagements reçus")."""
+    side = side_of(heading or "")
+    if side is None and not is_commitments(text):
         return text
-    side, lines = None, []
+    lines = []
     for line in text.split("\n"):
         line = NOTHING_TWICE.sub("Néant", line)
-        found = next((name for wording, name in SIDES if wording.search(line)), None)
+        found = side_of(line)
         if found:
             side = found
         elif side and (NOTHING.search(line) or any(map(is_amount, numbers_of(line)))):
@@ -151,6 +158,59 @@ def meaning_problems(answer: str, results: list[str]) -> list[str]:
                 "donne sa date et ce qui a été décidé."
             )
     return list(dict.fromkeys(problems))
+
+
+DENIAL = re.compile(
+    r"^\s*non\b|\baucune?\b|n.est pas (?:pr[ée]sent|pr[ée]cis|mentionn|disponible|fourni|indiqu)"
+    r"|^\s*no\b",
+    re.IGNORECASE,
+)
+
+
+def denial_problems(answer: str, results: list[str], lines_heading: str) -> list[str]:
+    """An answer that finds nothing when lines of the document name the subject. The lines
+    can be about something else: this is asked once, never a reason to refuse for good."""
+    lines = [note["text"] for note in passages(results) if note.get("heading") == lines_heading]
+    if not lines or not DENIAL.search(answer):
+        return []
+    return [
+        "Le document parle de ce sujet : « " + " » ; « ".join(lines)[:600] + " ». Relis ces lignes "
+        "(un tiret veut dire zéro) et corrige la réponse si elles la contredisent."
+    ]
+
+
+def with_wide_overdrafts(answer: str, results: list[str]) -> str:
+    """The balance sheet total "Concours bancaires et autres passifs financiers" called by its
+    whole name, when a note gives a smaller amount for the bank overdrafts alone."""
+    totals: set[str] = set()
+    for result in results:
+        try:
+            found = json.loads(result)
+        except ValueError:
+            continue
+        figures = found.get("figures", []) if isinstance(found, dict) else []
+        totals |= {digits_of(f["printed"]) for f in figures if f.get("field") == OVERDRAFTS}
+    alone = {
+        number
+        for note in passages(results)
+        for line in note["text"].split("\n")
+        if re.match(r"\s*(?:total des )?concours bancaires\s*:?\s*[\d(-]", line, re.IGNORECASE)
+        for number in numbers_of(line)
+        if is_amount(number)
+    }
+    if not totals or not alone - totals:
+        return answer
+    parts = SENTENCE.split(answer)
+    for index in range(0, len(parts), 2):
+        amounts = amounts_in(parts[index]).keys()
+        if amounts & totals and not amounts & (alone - totals):
+            parts[index] = re.sub(
+                r"(concours bancaires)(?! et autres)",
+                r"\1 et autres passifs financiers",
+                parts[index],
+                flags=re.IGNORECASE,
+            )
+    return "".join(parts)
 
 
 def without_program_words(answer: str, labels: dict[str, str]) -> str:

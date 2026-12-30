@@ -26,7 +26,13 @@ from langgraph.graph.message import add_messages
 from sqlalchemy.orm import Session
 
 from credit_risk.agent import tools
-from credit_risk.agent.meaning import meaning_problems, without_program_words
+from credit_risk.agent.meaning import (
+    OVERDRAFTS,
+    denial_problems,
+    meaning_problems,
+    with_wide_overdrafts,
+    without_program_words,
+)
 from credit_risk.agent.sources import SENTENCE, corrected, numbers_of, source_problems
 from credit_risk.agent.vocabulary import for_the_llm, for_the_search, topics_of
 from credit_risk.db.models import Company, Document
@@ -36,7 +42,7 @@ from credit_risk.tracing import llm_span
 
 MAX_TOOL_ROUNDS = 2  # rounds of tool calls before the LLM must answer
 # The two parts of the debt to banks, always given together.
-BANK_DEBT = {"long_term_borrowings", "bank_overdrafts_and_other_financial_liabilities"}
+BANK_DEBT = {"long_term_borrowings", OVERDRAFTS}
 ATTEMPTS = 2  # the answer, and one more after a refusal by the checks
 
 # A loan decision taken by the agent; "je ne recommande pas" and "la décision revient à
@@ -84,6 +90,7 @@ CUT = {
     "dans le document.)",
     "en": "(Part of the answer was removed: it held a number that is not in the document.)",
 }
+MIN_ANSWER = 25  # characters
 MIN_KEPT = 80  # characters: a shorter rest answers nothing
 
 # The LLM turns "the notes were not indexed" into "the notes do not mention it", which is
@@ -240,6 +247,8 @@ def problems_of(
         return ["La réponse est vide : réponds à la question avec les résultats des outils."]
     if "<tool_call" in answer or '"arguments"' in answer:
         return ["N'appelle plus d'outil : écris la réponse avec les résultats déjà donnés."]
+    if len(answer.strip()) < MIN_ANSWER and not re.search(r"\d", answer):
+        return ["Réponds par une phrase complète, avec la page."]  # "Néant.", "Non vérifié."
     problems = []
     given = pages_given(results or [])
     cited = cited_pages(answer)
@@ -314,7 +323,7 @@ def written(content: str, results: list[str]) -> str:
     """The answer as the analyst reads it: "21 825 890 [2023]" becomes "21 825 890 (2023)",
     and the amounts get the unit and the page of their source."""
     text = re.sub(r"\[((?:19|20)\d\d)\]", r"(\1)", answer_text(content))
-    return corrected(text, results)
+    return corrected(with_wide_overdrafts(text, results), results)
 
 
 def with_signs(answer: str, negative: set[str]) -> str:
@@ -443,6 +452,7 @@ class DocumentAgent:
         self.document = tools.document_of(session, document_id)
         self.tools = {tool.name: tool for tool in tool_set(session, self.document, embed_question)}
         self.llm = llm
+        self.embed_question = embed_question
         fields = statement_type_of(session, self.document).fields
         self.labels = {name: about.label for name, about in fields.items()}
         self.expenses = frozenset(name for name, about in fields.items() if about.expense)
@@ -488,7 +498,8 @@ class DocumentAgent:
             response = AIMessage(
                 response.content,
                 tool_calls=[
-                    *response.tool_calls,
+                    # The search of the code finds what the one of the LLM does.
+                    *(c for c in response.tool_calls if c["name"] != "search_notes"),
                     *([figures] if fields else []),
                     *self.search_first(state).tool_calls,
                 ],
@@ -505,6 +516,20 @@ class DocumentAgent:
         call = {"name": "search_notes", "args": {"question": question}, "id": "search_first"}
         return AIMessage("", tool_calls=[call])
 
+    def search_topics(self, searched: str, question: str) -> str:
+        """The notes found for the question, and those its topics name for sure."""
+        topics = topics_of(question)
+        return as_json(
+            tools.search_notes(
+                self.session,
+                self.document.id,
+                searched,
+                self.embed_question(searched),
+                "|".join(topic.headings for topic in topics if topic.headings),
+                "|".join(topic.lines for topic in topics if topic.lines),
+            )
+        )
+
     @staticmethod
     def after_think(state: State) -> str:
         last = state["messages"][-1]
@@ -516,7 +541,10 @@ class DocumentAgent:
         for call in state["messages"][-1].tool_calls:
             calls.append({"name": call["name"], "args": call["args"]})
             try:
-                result = self.tools[call["name"]].invoke(call["args"])
+                if call["id"] == "search_first":
+                    result = self.search_topics(call["args"]["question"], state["question"])
+                else:
+                    result = self.tools[call["name"]].invoke(call["args"])
             except tools.ToolError as error:
                 result = f"Erreur : {error}"
             except Exception as error:  # a malformed call: the LLM is told and may retry
@@ -537,6 +565,8 @@ class DocumentAgent:
         asked = [m.content for m in state["messages"][:2]]  # the instructions and the question
         known = known_numbers([*state["results"], *asked])
         problems = problems_of(draft, known, state["results"], self.expenses)
+        if state["attempts"] + 1 < ATTEMPTS:
+            problems += denial_problems(draft, state["results"], tools.LINES)
         if problems and state["attempts"] + 1 >= ATTEMPTS:
             signed = with_signs(draft, negative_numbers(state["results"], self.expenses))
             if not problems_of(signed, known, state["results"], self.expenses):

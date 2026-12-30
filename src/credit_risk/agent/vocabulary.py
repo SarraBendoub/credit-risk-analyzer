@@ -17,6 +17,8 @@ class Topic:
     searched: str  # its usual words, given to the search only
     fields: tuple[str, ...] = ()  # the figures of the statements that answer it too
     remark: str = ""  # how to read this note, given to the LLM: accounting, never an answer
+    headings: str = ""  # the notes with this heading are always given
+    lines: str = ""  # the lines of the statements and notes with these words are always given
 
 
 TOPICS = [
@@ -30,6 +32,8 @@ TOPICS = [
         "ne sont pas dues aux banques (État, CNSS, leasing) : la note le détaille. La part à "
         "moins d'un an est dans le poste « Concours bancaires et autres passifs financiers », "
         "plus large que les seuls concours bancaires.",
+        headings=r"emprunts|concours bancaires|passifs financiers",
+        lines=r"moins d.un\s+an\b",
     ),
     Topic(
         r"(?:principaux|quels sont les|qui sont les).*actionnaires|actionnariat"
@@ -44,6 +48,7 @@ TOPICS = [
         remark="Les dividendes à recevoir ou encaissés viennent des filiales : ce ne sont pas "
         "ceux que la société distribue à ses actionnaires. Une distribution est une sortie : "
         "elle peut être imprimée en négatif.",
+        lines=r"(?:distribu|vers[ée]).*dividende|dividendes?.*(?:distribu|vers[ée])",
     ),
     Topic(
         r"charges? financi|intérêts|financial (?:charges|expenses)",
@@ -68,7 +73,8 @@ TOPICS = [
         "engagements hors bilan, garanties données, hypothèques, nantissements, cautions",
         remark="Un engagement donné est accordé par la société ; un engagement reçu lui est "
         "accordé par d'autres : ne les mélange pas. « Néant » veut dire aucun. Les effets "
-        "escomptés ne sont pas une garantie.",
+        "escomptés ne sont pas une garantie. Nomme les banques qui ont reçu les garanties.",
+        headings=r"engagements?\b|hors bilan",
     ),
     Topic(
         r"après (?:la )?(?:fin|clôture)|postérieur|depuis la clôture|subsequent"
@@ -78,6 +84,7 @@ TOPICS = [
         remark="Une décision d'assemblée générale est un événement : décris-la. Si la note dit "
         "que les états financiers ne reflètent pas les événements postérieurs, réponds que le "
         "document ne précise pas s'il y en a eu.",
+        headings=r"post[ée]rieur",
     ),
     Topic(
         r"fonds apportés|(?:évolu|vari|mouvement).*capitaux propres|réserves?\b",
@@ -88,6 +95,7 @@ TOPICS = [
         r"\bstocks?\b|matières premières|marchandises|inventor",
         "stocks",
         "stocks, règles d'évaluation, provisions pour dépréciation des stocks",
+        headings=r"(?<!variation des )(?<!variation de )\bstocks?\b",
     ),
     Topic(
         r"clients?\b|créances|impayés|receivable",
@@ -98,6 +106,8 @@ TOPICS = [
         r"litiges?|procès|tribuna|contentieux|litigation",
         "provisions pour risques et charges",
         "provisions pour risques et charges, litiges",
+        lines=r"litige|contentieux|contr[ôo]le fiscal|redressement fiscal|action (?:p[ée]nale|en "
+        r"justice)|proc[èe]s\b(?!-)",
     ),
     Topic(
         r"leasing|crédit[- ]bail",

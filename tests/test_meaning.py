@@ -2,7 +2,13 @@
 
 import json
 
-from credit_risk.agent.meaning import meaning_problems, with_sides, without_program_words
+from credit_risk.agent.meaning import (
+    denial_problems,
+    meaning_problems,
+    with_sides,
+    with_wide_overdrafts,
+    without_program_words,
+)
 
 COMMITMENTS = """Engagements donnés :
 Garanties réelles Néant Néant Néant
@@ -68,4 +74,27 @@ def test_the_names_of_the_program_are_not_shown():
     answer = "Le total_equity est de 5 DT (accepted: false) ; capitaux propres (total_equity)."
     assert without_program_words(answer, labels) == (
         "Le Total des capitaux propres est de 5 DT (non vérifié) ; capitaux propres."
+    )
+
+
+def test_a_note_named_after_one_side():
+    text = with_sides("Cautions 248 250", "X. 4 Engagements reçus")
+    assert text == "Cautions 248 250 [engagement reçu]"
+
+
+def test_an_answer_that_finds_nothing_is_shown_the_lines_on_the_subject():
+    lines = result("Dividendes versés aux actionnaires (29 405 593)", "Lignes")
+    assert denial_problems("Non, aucun dividende n'a été distribué.", lines, "Lignes")
+    assert not denial_problems("29 405 593 DT ont été distribués.", lines, "Lignes")
+    assert not denial_problems("Non.", result("Dividendes", "Autre note"), "Lignes")
+
+
+def test_the_balance_sheet_total_is_not_the_bank_overdrafts_alone():
+    field = "bank_overdrafts_and_other_financial_liabilities"
+    figure = {"figures": [{"field": field, "printed": "102 395 227", "page": 3}]}
+    results = [json.dumps(figure), *result("Concours bancaires 10 879 997", "NOTE 17")]
+    answer = "102 395 227 DT de concours bancaires ;\n10 879 997 DT de concours bancaires"
+    assert with_wide_overdrafts(answer, results) == (
+        "102 395 227 DT de concours bancaires et autres passifs financiers ;\n"
+        "10 879 997 DT de concours bancaires"
     )
