@@ -58,7 +58,8 @@ class Ratio:
     reason: str | None  # why there is no value
     previous_period: date | None
     previous_value: str | None
-    change: str | None  # relative change from the previous period
+    # From the previous period: in points for a percentage ("-2,9 points"), else relative.
+    change: str | None
     missing: list[str]
     warnings: list[str]
     figures: list[Figure]  # the figures the ratio uses, with their page
@@ -127,6 +128,19 @@ def get_values(
     return Values(found, missing)
 
 
+def ratio_change(now: float | None, before: float | None, unit: str, language: str) -> str | None:
+    """The change of a ratio, as text. A percentage changes in points: from 46,7 % to
+    43,8 % is -2,9 points; "-6,3 %" beside two percentages was read as points by the LLM.
+    The points are the difference of the values shown, so that the answer adds up."""
+    if now is None or before is None:
+        return None
+    if unit == "percent":
+        points = f"{round(now * 100, 1) - round(before * 100, 1):+.1f} points"
+        return points.replace(".", ",") if language == FRENCH else points
+    change = relative_change(now, before)
+    return None if change is None else change_text(change, language)
+
+
 def get_ratios(
     session: Session,
     document_id: int,
@@ -184,11 +198,7 @@ def get_ratios(
                     previous_value=(
                         None if before is None else ratio_text(before, about.unit, language)
                     ),
-                    change=(
-                        None
-                        if (change := relative_change(now, before)) is None
-                        else change_text(change, language)
-                    ),
+                    change=ratio_change(now, before, about.unit, language),
                     missing=list(calculated.missing),
                     warnings=list(calculated.warnings),
                     figures=used,

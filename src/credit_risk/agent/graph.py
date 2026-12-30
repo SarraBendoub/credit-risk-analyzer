@@ -55,6 +55,7 @@ DATE = re.compile(
     re.IGNORECASE,
 )
 MINUS_BEFORE = re.compile(r"(?<![\w)])[-\u2212\u2013]\s?$")
+POINTS = re.compile(rf"({NUMBER.pattern})\s*points?\b", re.IGNORECASE)
 SAID_NEGATIVE = re.compile(r"\bpertes?\b|déficit|négati|\bloss|negative|deficit", re.IGNORECASE)
 PAGE = re.compile(r"\bpages?\s+(\d+(?:\s*(?:,|et|and|-|à)\s*\d+)*)", re.IGNORECASE)
 NO_ANSWER = {
@@ -190,6 +191,13 @@ def problems_of(
         problems.append(
             "Ces nombres ne viennent d'aucun outil : " + ", ".join(invented)
             + ". Recopie les nombres des outils, ne calcule pas."
+        )  # fmt: skip
+    given_points = {normalized(n) for result in results or [] for n in POINTS.findall(result)}
+    points = sorted({normalized(n) for n in POINTS.findall(answer)} - given_points)
+    if points and not invented:
+        problems.append(
+            "Ces évolutions ne sont pas en points : " + ", ".join(points)
+            + ". Recopie l'évolution avec son unité."
         )  # fmt: skip
     unsigned = without_their_sign(without_pages, negative_numbers(results or [], expenses))
     if unsigned:

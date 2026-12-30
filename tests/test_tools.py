@@ -5,7 +5,7 @@ import pytest
 from conftest import PERIOD
 from sqlalchemy import select
 
-from credit_risk.agent.tools import ToolError, get_ratios, get_values, search_notes
+from credit_risk.agent.tools import ToolError, get_ratios, get_values, ratio_change, search_notes
 from credit_risk.db.models import Document, ExtractedValue, NoteChunk
 from credit_risk.db.session import SessionLocal
 
@@ -146,3 +146,17 @@ def test_notes_search_returns_passages_with_their_page(session):
     assert (passage.page, passage.heading) == (21, "X. ENGAGEMENTS HORS BILAN")
     assert passage.document_id == session.info["document_id"]
     assert "hypothèque" in passage.text
+
+
+@pytest.mark.parametrize(
+    ("now", "before", "unit", "text"),
+    [
+        (0.4376, 0.4672, "percent", "-2,9 points"),  # 43,8 % and 46,7 % as shown
+        (-0.10, 0.05, "percent", "-15,0 points"),
+        (1.5, 1.2, "ratio", "+25,0 %"),
+        (1.5, None, "percent", None),
+        (1.5, 0, "ratio", None),
+    ],
+)
+def test_a_percentage_changes_in_points(now, before, unit, text):
+    assert ratio_change(now, before, unit, "fr") == text

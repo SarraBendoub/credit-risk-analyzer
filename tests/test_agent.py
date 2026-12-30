@@ -129,3 +129,14 @@ def test_a_negative_amount_is_never_given_as_positive(answer, refused):
     problems = problems_of(answer, known_numbers([LOSS]), [LOSS], frozenset({"cost_of_sales"}))
     assert bool(problems) == refused
     assert not refused or "48893943" in problems[0]
+
+
+def test_a_change_in_percent_is_not_given_in_points():
+    ratio = (
+        '[{"ratio": "equity_ratio", "value": "43,8 %", "previous_value": "46,7 %", '
+        '"change": "-2,9 points", "page": 3}, {"ratio": "current_ratio", "change": "-6,3 %"}]'
+    )
+    known = known_numbers([ratio])
+    assert problems_of("L'autonomie baisse de 2,9 points (page 3).", known, [ratio]) == []
+    [problem] = problems_of("L'autonomie baisse de 6,3 points (page 3).", known, [ratio])
+    assert "6.3" in problem
