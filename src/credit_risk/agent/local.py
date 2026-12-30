@@ -1,6 +1,8 @@
 """The agent with the local models of the settings: the application and the evaluation build
 it here, so that what is measured is what the analyst uses."""
 
+from functools import cache
+
 import ollama
 from langchain_ollama import ChatOllama
 from sqlalchemy.orm import Session
@@ -26,10 +28,16 @@ def local_llm(model: str) -> ChatOllama:
     )
 
 
+@cache
+def ollama_client(url: str) -> ollama.Client:
+    """One client for all the questions: making one takes seconds on Windows."""
+    return ollama.Client(url)
+
+
 def embed_question(question: str) -> list[float] | None:
     """The question's embedding, or None without the model: the notes are then searched by
     their words."""
-    vectors = notes.embed([question], ollama.Client(settings.ollama_url), settings.embedding_model)
+    vectors = notes.embed([question], ollama_client(settings.ollama_url), settings.embedding_model)
     return vectors[0] if vectors else None
 
 
