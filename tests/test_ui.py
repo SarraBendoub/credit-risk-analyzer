@@ -231,6 +231,10 @@ def test_an_amount_not_read_shows_the_reason(screen, reviewed_document):
     assert any("was not read by the pipeline (unknown label)" in w for w in warnings)
 
 
+def test_the_required_figures_not_found_are_named(screen):
+    assert any("Not found automatically: Revenue." in warning.value for warning in screen.warning)
+
+
 def test_the_processing_tab_has_no_correction_and_no_validation(screen):
     labels = [button.label for button in screen.tabs[2].button]
     assert not {"Save the correction", "Add the value", "Validate the document"} & set(labels)
