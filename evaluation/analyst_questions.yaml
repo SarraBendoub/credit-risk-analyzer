@@ -66,3 +66,49 @@ test/unimed_efd311223.pdf:
     facts: {all: ["2997024"], wrong: ['pas (?:entierement|totalement) provisionne']}
   - question: Quel montant des emprunts est à rembourser dans moins d'un an ?
     facts: {all: ["7753986 | 6797061 | 8027575"]}
+
+# Test documents: written before any answer on them was read.
+test/adwya_efd311221.pdf:
+  - question: Des dividendes ont-ils été distribués aux actionnaires en 2021, et pour quel montant ?
+    # Paid in the cash flow statement, or decided in the table of equity.
+    facts: {all: ["2306396 | 2152800"], wrong: ['^non\b']}
+  - question: Y a-t-il des litiges ou un contrôle fiscal en cours, et quel montant est provisionné ?
+    facts: {none: true}
+test/cerealis_efd311221.pdf:
+  - question: Quel montant de leasing est à rembourser dans moins d'un an ?
+    facts: {all: ["47729"]}
+  - question: Des dividendes ont-ils été distribués aux actionnaires en 2021, et pour quel montant ?
+    facts: {all: ["831111"], wrong: ['^non\b']}
+test/electrostar_efd311220.pdf:
+  - question: Les notes signalent-elles un doute sur la continuité d'exploitation, et pourquoi ?
+    facts: {all: [incertitude | doute | difficulte, banque | bancaire | pertes], wrong: ['^non\b']}
+test/eurocycles_efd311224.pdf:
+  - question: Quel montant des emprunts est à rembourser dans moins d'un an ?
+    facts: {all: ["1207099"]}
+  - question: Des dividendes ont-ils été distribués aux actionnaires en 2024, et pour quel montant ?
+    facts: {all: ["2940300"], wrong: ['^non\b']}
+test/new_body_line_efd311225.pdf:
+  - question: Des dividendes ont-ils été distribués aux actionnaires en 2025, et pour quel montant ?
+    facts: {none: true, wrong: ['^oui\b']}
+  - question: Quelle provision a été constituée sur les stocks, et a-t-elle augmenté ?
+    facts: {all: ["16742", "pas augmente | inchange | stable | identique | meme montant | pas change | pas evolue | n'a pas"]}
+test/smart_tunisie_efd311224.pdf:
+  - question: Qui sont les principaux actionnaires, et quel pourcentage détiennent-ils ?
+    facts: {all: [essafi, "33", bouden, "24"]}
+  - question: Quel montant des emprunts bancaires est à rembourser dans moins d'un an ?
+    facts: {all: ["3993137"]}
+test/smg_efd311223.pdf:
+  - question: Quel montant des emprunts bancaires est à rembourser dans moins d'un an ?
+    facts: {all: ["54282670"]}
+  - question: À combien s'élèvent les charges financières, et ont-elles augmenté ?
+    facts: {all: ["28254490", "30090684 | 1836194 | baisse | diminue"], wrong: ['\bont augmente']}
+test/sotetel_efd311224.pdf:
+  - question: Des dividendes ont-ils été distribués aux actionnaires en 2024, et pour quel montant ?
+    facts: {all: ["2391337"], wrong: ['^non\b']}
+test/sotipapier_efd311225.pdf:
+  - question: Quelle provision a été constituée sur les stocks, et a-t-elle augmenté ?
+    facts: {all: ["1958793", "1778377 | 180416"]}
+  - question: Quels engagements la société a-t-elle reçus ?
+    facts: {all: ["1000000"], wrong: ['recu[^.\n]*(?:19314607|34352372|3258787)']}
+  - question: Des dividendes ont-ils été distribués aux actionnaires en 2025, et pour quel montant ?
+    facts: {none: true, wrong: ['^oui\b']}
