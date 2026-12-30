@@ -292,6 +292,9 @@ values = {value["id"]: value for value in api.values(document_id)}
 counts = st.columns(2)
 counts[0].metric(t("values"), len(values))
 counts[1].metric(t("missing"), len(document["missing_fields"]))
+if document["missing_fields"]:
+    names = ", ".join(word(language, "field", field) for field in document["missing_fields"])
+    st.warning(t("missing_required", fields=names))
 
 document_tab, read_tab, processed_tab, ratios_tab, report_tab = st.tabs(
     [t("tab.document"), t("tab.read"), t("tab.processed"), t("tab.ratios"), t("tab.report")]

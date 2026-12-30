@@ -51,6 +51,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "processing_failed": "Processing failed. The error is recorded in the job's steps.",
         "values": "Values",
         "missing": "Required fields missing",
+        "missing_required": (
+            "Not found automatically: {fields}. Look for them in the PDF: the ratios that use "
+            "them are not calculated."
+        ),
         # Tabs
         "tab.document": "Document",
         "tab.read": "1 · Read by Docling",
@@ -249,6 +253,10 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "values": "Valeurs",
         "missing": "Champs obligatoires manquants",
+        "missing_required": (
+            "Non trouvés automatiquement : {fields}. Cherchez-les dans le PDF : les ratios qui "
+            "les utilisent ne sont pas calculés."
+        ),
         # Tabs
         "tab.document": "Document",
         "tab.read": "1 · Lu par Docling",

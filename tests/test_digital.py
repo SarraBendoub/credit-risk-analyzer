@@ -13,6 +13,7 @@ from docling_core.types.doc import (
     TableData,
 )
 
+from credit_risk.pipeline import digital
 from credit_risk.pipeline.digital import PageContent, document_to_pages, needs_fallback
 
 PAGE_HEIGHT = 842
@@ -94,3 +95,17 @@ def test_page_with_a_table_does_not_need_the_fallback():
 def test_page_of_text_does_not_need_the_fallback():
     text = "Notes aux états financiers. Le capital social s'élève à 268 125 000 dinars."
     assert not needs_fallback(PageContent(text=text))
+
+
+def test_a_page_where_no_layout_model_finds_a_table_is_rebuilt(monkeypatch):
+    class NoTable:
+        def convert(self, path, page_range):
+            return type("Result", (), {"document": None})
+
+    rebuilt = {"rows": 0, "columns": 0, "cells": []}
+    page = PageContent(text=BALANCE_SHEET_TEXT)
+    monkeypatch.setattr(digital, "get_converter", lambda layout: NoTable())
+    monkeypatch.setattr(digital, "document_to_pages", lambda document: {4: page})
+    monkeypatch.setattr(digital, "page_characters", lambda path, number: [])
+    monkeypatch.setattr(digital, "table_from_characters", lambda characters: rebuilt)
+    assert digital.finish_page("statement.pdf", 4, page).tables == [rebuilt]
