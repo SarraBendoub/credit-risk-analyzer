@@ -10,10 +10,11 @@ A wrong argument raises ToolError, whose message is given back to the LLM.
 from dataclasses import dataclass, field
 from datetime import date
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from credit_risk.agent import search
-from credit_risk.db.models import Document, ExtractedValue
+from credit_risk.db.models import Document, ExtractedValue, NoteChunk
 from credit_risk.figures import ratio_fields, real_figures
 from credit_risk.pipeline.ratios import calculate_ratios, relative_change, to_dinars
 from credit_risk.pipeline.steps import statement_type_of
@@ -208,6 +209,13 @@ def get_ratios(
     return result
 
 
+def notes_indexed(session: Session, document_id: int) -> bool:
+    """Whether the document has note passages to search: none when it was processed before
+    the notes were indexed, or when no notes page was recognised."""
+    found = select(NoteChunk.id).where(NoteChunk.document_id == document_id).limit(1)
+    return session.scalar(found) is not None
+
+
 def search_notes(
     session: Session, document_id: int, question: str, vector: list[float] | None
 ) -> list[Passage]:
@@ -216,6 +224,12 @@ def search_notes(
     document_of(session, document_id)
     if not question.strip():
         raise ToolError("The question is empty.")
+    if not notes_indexed(session, document_id):
+        # An empty result would read as "nothing in the notes".
+        raise ToolError(
+            "The notes of this document were not indexed: say that they could not be searched, "
+            "not that the information is missing."
+        )
     return [
         Passage(document_id, hit.page_number, hit.heading, hit.text)
         for hit in search.search_notes(session, document_id, question, vector, PASSAGES)

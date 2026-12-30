@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from credit_risk.agent.graph import DocumentAgent
 from credit_risk.agent.local import local_agent
+from credit_risk.agent.tools import notes_indexed
 from credit_risk.api.schemas import (
     AnswerOut,
     CellChoiceIn,
@@ -633,6 +634,7 @@ def ask_question(document_id: int, asked: QuestionIn, session: SessionDependency
         text=answer.text,
         checked=answer.checked,
         not_verified=answer.not_verified,
+        notes_searchable=notes_indexed(session, document_id),
         pages=answer.pages,
         seconds=round(answer.seconds, 2),
         model=settings.agent_model,

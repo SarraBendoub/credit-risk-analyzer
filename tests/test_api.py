@@ -476,7 +476,7 @@ def test_a_question_gets_a_checked_answer_with_its_pages(reviewed_document, monk
     body = {"question": "Quel est le total du bilan ?"}
     answer = client.post(f"/documents/{reviewed_document}/questions", json=body).json()
     assert (answer["text"], answer["pages"], answer["checked"]) == (text, [2], True)
-    assert answer["not_verified"]
+    assert answer["not_verified"] and not answer["notes_searchable"]
 
 
 def test_a_question_without_the_llm_says_so(reviewed_document, monkeypatch):

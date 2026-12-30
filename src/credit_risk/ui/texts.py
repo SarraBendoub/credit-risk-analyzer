@@ -164,6 +164,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "questions.ask": "Your question on this document",
         "questions.searching": "The local LLM is looking in the document…",
         "questions.not_verified": "⚠ Uses figures you have not accepted yet.",
+        "questions.no_notes": (
+            "The notes of this document are not indexed: the agent cannot search them. Delete the "
+            "document and upload it again to index them (accepted figures are lost)."
+        ),
         "questions.page": "See page {number}",
         "questions.example.revenue": "What is the revenue for {year}?",
         "questions.example.equity": "What is the return on equity in {year}?",
@@ -391,6 +395,11 @@ TEXTS: dict[str, dict[str, str]] = {
         "questions.ask": "Votre question sur ce document",
         "questions.searching": "Le LLM local cherche dans le document…",
         "questions.not_verified": "⚠ Utilise des chiffres que vous n'avez pas encore acceptés.",
+        "questions.no_notes": (
+            "Les notes de ce document ne sont pas indexées : l'agent ne peut pas y chercher. "
+            "Supprimez le document et déposez-le à nouveau pour les indexer (les chiffres "
+            "acceptés sont perdus)."
+        ),
         "questions.page": "Voir la page {number}",
         "questions.example.revenue": "Quel est le chiffre d'affaires de {year} ?",
         "questions.example.equity": "Quelle est la rentabilité des capitaux propres en {year} ?",
@@ -494,7 +503,6 @@ WORDS: dict[str, dict[str, str]] = {
         "status.queued": "queued",
         "status.processing": "processing",
         "status.awaiting_review": "awaiting review",
-        "status.validated": "validated",
         "status.failed": "failed",
         # Document kind
         "doc_kind.digital": "digital PDF",
@@ -603,7 +611,6 @@ WORDS: dict[str, dict[str, str]] = {
         "status.queued": "en attente",
         "status.processing": "en cours de traitement",
         "status.awaiting_review": "à vérifier",
-        "status.validated": "validé",
         "status.failed": "échec",
         "doc_kind.digital": "PDF numérique",
         "doc_kind.scanned": "scanné",

@@ -201,11 +201,13 @@ class QuestionIn(BaseModel):
 
 class AnswerOut(BaseModel):
     """The agent's answer. `checked` is False when no draft passed the checks: the text then
-    says so. `not_verified`: it uses a figure the analyst has not accepted."""
+    says so. `not_verified`: it uses a figure the analyst has not accepted. `notes_searchable`:
+    False when the document has no indexed notes, so the answer cannot rely on them."""
 
     text: str
     checked: bool
     not_verified: bool
+    notes_searchable: bool
     pages: list[int]
     seconds: float
     model: str

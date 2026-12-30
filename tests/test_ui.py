@@ -520,6 +520,7 @@ def test_a_question_is_answered_with_its_pages_and_kept(screen, reviewed_documen
     tab = screen.tabs[5]
     assert answer.text in [message.value for message in tab.markdown]
     assert any("not accepted" in caption.value for caption in tab.caption)
+    assert any("not indexed" in warning.value for warning in tab.warning)
 
     screen.button(key="cited_1_2").click().run()  # the page opens, nothing is asked again
     assert not screen.exception and len(asked) == 1

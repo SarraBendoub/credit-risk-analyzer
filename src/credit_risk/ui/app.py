@@ -518,9 +518,10 @@ with questions_tab:
     year = (document["period_end"] or "")[:4]
     examples = ("revenue", "equity", "guarantees", "related_parties")
     chosen_example = None
-    for column, name in zip(st.columns(len(examples)), examples, strict=True):
+    sides = st.columns(2)
+    for index, name in enumerate(examples):
         example = t(f"questions.example.{name}", year=year)
-        if column.button(example, key=f"example_{name}", width="stretch"):
+        if sides[index % 2].button(example, key=f"example_{name}", width="stretch"):
             chosen_example = example
     typed = st.chat_input(t("questions.ask"), key="question", max_chars=500)
     if question := (typed or chosen_example):
@@ -539,6 +540,8 @@ with questions_tab:
                 st.write(item["text"])
             else:
                 st.warning(item["text"])
+            if not item["notes_searchable"]:
+                st.warning(t("questions.no_notes"))
             if item["not_verified"]:
                 st.caption(t("questions.not_verified"))
             for cited in item["pages"]:

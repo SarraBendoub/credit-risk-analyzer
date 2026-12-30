@@ -160,3 +160,8 @@ def test_notes_search_returns_passages_with_their_page(session):
 )
 def test_a_percentage_changes_in_points(now, before, unit, text):
     assert ratio_change(now, before, unit, "fr") == text
+
+
+def test_notes_never_indexed_are_not_an_empty_answer(reviewed_document):
+    with SessionLocal() as session, pytest.raises(ToolError, match="not indexed"):
+        search_notes(session, reviewed_document, "garanties", None)
