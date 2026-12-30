@@ -72,6 +72,7 @@ def test_refused_twice_the_analyst_gets_no_answer(ask):
         "Le crédit peut être accordé : le total est de 874 050 799 (page 2).",
         "Le total est de 874 050 799 dinars (page 7).",  # a page no tool gave
         "Le total est de 874 050 799 dinars.",  # a figure without its page
+        "",
     ],
 )
 def test_a_recommendation_or_a_page_not_given_is_refused(ask, draft):

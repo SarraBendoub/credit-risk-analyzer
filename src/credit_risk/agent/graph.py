@@ -170,6 +170,8 @@ def problems_of(
     answer with figures but no page cited, a negative number given as positive, or a loan
     recommendation. (An answer without figures, such as "not in the document", needs no
     page.)"""
+    if not answer.strip():
+        return ["La réponse est vide : réponds à la question avec les résultats des outils."]
     problems = []
     given = pages_given(results or [])
     cited = cited_pages(answer)
