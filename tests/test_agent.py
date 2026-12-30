@@ -212,3 +212,8 @@ def test_a_sentence_with_an_invented_number_is_removed_at_the_last_attempt():
 def test_a_tool_call_written_as_text_is_not_an_answer():
     text = '<tool_call> {"name": "search_notes", "arguments": {}} </tool_call>'
     assert problems_of(text, set(), [])
+
+
+def test_two_amounts_copied_as_one_are_refused():
+    known = {"2441", "1397", "25"}
+    assert problems_of("Des ventes de 2 441 1397 DT (page 25).", known, ['{"page": 25}'])

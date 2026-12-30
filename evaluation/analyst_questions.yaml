@@ -19,7 +19,7 @@ pdf/sfbt_efd311225.pdf:
       wrong: ['^(?!.*escompt).*104593532']
 pdf/telnet_holding_efi300625 (1).pdf:
   - question: Quels dividendes l'assemblée générale a-t-elle décidé de distribuer au titre de 2024 ?
-    facts: {all: ["4245780"]}
+    facts: {all: ["4245780"], wrong: ["4350826"]}  # that total is what subsidiaries owe
   - question: La société a-t-elle des contrats de leasing, et quel montant reste à payer ?
     facts: {none: true}
 test/alkimia_ef_31.12.2025.pdf:
@@ -60,7 +60,7 @@ test/tpr_efd311222.pdf:
   - question: Des dividendes ont-ils été distribués aux actionnaires en 2022, et pour quel montant ?
     facts: {all: ["15000000"]}
   - question: Quels engagements la société a-t-elle reçus ?
-    facts: {all: ["248250", caution], wrong: ['recu[^.]*22114500']}
+    facts: {all: ["248250", caution], wrong: ['recu[^.]*22114500', "(?:pas|aucun) (?:d')?engagements? recu"]}
 test/unimed_efd311223.pdf:
   - question: Quel est le montant des créances douteuses, et sont-elles entièrement provisionnées ?
     facts: {all: ["2997024"], wrong: ['pas (?:entierement|totalement) provisionne']}

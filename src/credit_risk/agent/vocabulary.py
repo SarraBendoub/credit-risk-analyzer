@@ -95,6 +95,8 @@ TOPICS = [
         r"\bstocks?\b|matières premières|marchandises|inventor",
         "stocks",
         "stocks, règles d'évaluation, provisions pour dépréciation des stocks",
+        remark="La provision constituée est le montant déduit du total brut des stocks ; la "
+        "dotation est seulement ce qui y a été ajouté dans l'année.",
         headings=r"(?<!variation des )(?<!variation de )\bstocks?\b",
     ),
     Topic(

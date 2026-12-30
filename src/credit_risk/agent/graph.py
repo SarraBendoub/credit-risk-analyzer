@@ -30,6 +30,7 @@ from credit_risk.agent.meaning import (
     OVERDRAFTS,
     denial_problems,
     meaning_problems,
+    with_state_debts,
     with_wide_overdrafts,
     without_program_words,
 )
@@ -66,6 +67,8 @@ DECISION = re.compile(
 # plain digits with a decimal part ("15,6", "1.20").
 NUMBER = re.compile(r"\d{1,3}(?:[\u202f\xa0 .]\d{3})+(?:,\d+)?(?!\d)|\d+(?:[.,]\d+)?")
 YEAR = re.compile(r"(?:19|20)\d\d")
+# Two amounts copied as one: "2 441 1397".
+JOINED = re.compile(r"(?<!\d)\d{1,3}(?: \d{3})+ (?!(?:19|20)\d\d\b)\d{4,}\b")
 # A date is not a figure: "aucun chiffre au 31 décembre 2010" needs no page.
 DATE = re.compile(
     r"\b\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}(?:er)?\s+(?:janvier|février|"
@@ -263,6 +266,7 @@ def problems_of(
             + ". Cite seulement les pages données par les outils."
         )
     invented = sorted(n for n in numbers_in(without_pages) if n not in known)
+    invented += JOINED.findall(without_pages)
     if invented:
         problems.append(
             "Ces nombres ne viennent d'aucun outil : " + ", ".join(invented)
@@ -313,7 +317,8 @@ def without_invented(answer: str, known: set[str]) -> str | None:
     parts = SENTENCE.split(answer) + [""]
     kept = ""
     for sentence, end in zip(parts[::2], parts[1::2], strict=True):
-        if all(number in known for number in numbers_in(PAGE.sub("", sentence))):
+        numbers = numbers_in(PAGE.sub("", sentence))
+        if numbers <= known and not JOINED.search(sentence):
             kept += sentence + end
     kept = kept.strip()
     return kept if len(kept) >= MIN_KEPT and cited_pages(kept) else None
@@ -323,7 +328,7 @@ def written(content: str, results: list[str]) -> str:
     """The answer as the analyst reads it: "21 825 890 [2023]" becomes "21 825 890 (2023)",
     and the amounts get the unit and the page of their source."""
     text = re.sub(r"\[((?:19|20)\d\d)\]", r"(\1)", answer_text(content))
-    return corrected(with_wide_overdrafts(text, results), results)
+    return with_state_debts(corrected(with_wide_overdrafts(text, results), results), results)
 
 
 def with_signs(answer: str, negative: set[str]) -> str:

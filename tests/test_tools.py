@@ -10,8 +10,10 @@ from credit_risk.agent.tools import (
     ToolError,
     get_ratios,
     get_values,
+    plain_line,
     ratio_change,
     search_notes,
+    with_columns,
 )
 from credit_risk.db.models import Document, ExtractedValue, NoteChunk, Page
 from credit_risk.db.session import SessionLocal
@@ -218,3 +220,12 @@ def test_the_notes_and_lines_named_by_the_topic_are_given(session):
         (5, LINES, "Dividendes versés aux actionnaires (29 405 593)"),
         (21, "B.4 STOCKS", "Moins : Provisions 951 101"),
     ]
+
+
+def test_a_statement_line_has_the_year_of_each_amount():
+    years = ["2023", "2022"]
+    assert (
+        with_columns("Dividendes - (240 000)", years) == "Dividendes : - [2023] ; (240 000) [2022]"
+    )
+    assert with_columns("Dividendes 5 000", years).endswith("(colonnes dans l'ordre : 2023, 2022)")
+    assert plain_line("| Dividendes | - | &lt;240 000&gt; |", "divid") == "Dividendes - (240 000)"

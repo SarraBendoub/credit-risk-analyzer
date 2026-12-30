@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from credit_risk.agent import search
-from credit_risk.agent.dated import with_years
+from credit_risk.agent.dated import split_row, with_years
 from credit_risk.agent.meaning import with_sides
 from credit_risk.db.models import Document, ExtractedValue, NoteChunk, Page
 from credit_risk.figures import ratio_fields, real_figures
@@ -295,10 +295,20 @@ def plain_line(line: str, words: str) -> str:
     """A line of a page without the marks of a table. The OCR can join a whole table in one
     line: only what follows the words is then kept."""
     line = re.sub(r"[\s|]+", " ", html.unescape(line)).strip()
+    line = re.sub(r"<\s*(\d[\d .,]*?)\s*>", r"(\1)", line)  # "<240 000>" is negative
     found = re.search(words, line, re.IGNORECASE)
     if len(line) <= MAX_LINE or found is None:
         return line[:MAX_LINE]
     return line[found.start() : found.start() + MAX_LINE]
+
+
+def with_columns(line: str, years: list[str]) -> str:
+    """A row of a statement with the year of each amount, when it has one per column."""
+    row = split_row(line, len(years))
+    if row is None or len(set(years)) != len(years):
+        return f"{line} (colonnes dans l'ordre : {', '.join(years)})"
+    label, amounts = row
+    return f"{label} : " + " ; ".join(f"{a} [{y}]" for a, y in zip(amounts, years, strict=True))
 
 
 def lines_about(session: Session, document_id: int, words: str) -> list[Passage]:
@@ -320,7 +330,7 @@ def lines_about(session: Session, document_id: int, words: str) -> list[Passage]
             left -= len(kept)
             years = [str(column["period_end"])[:4] for column in page.columns or []]
             if len(years) > 1:
-                kept.append(f"(montants dans l'ordre des colonnes : {', '.join(years)})")
+                kept = [with_columns(line, years) for line in kept]
             passages.append(Passage(document_id, page.number, LINES, "\n".join(kept)))
     return passages
 

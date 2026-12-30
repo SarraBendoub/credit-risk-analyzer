@@ -105,7 +105,6 @@ def meaning_problems(answer: str, results: list[str]) -> list[str]:
     notes = passages(results)
     sides: dict[str, set[str]] = {}
     discounted, elsewhere = set(), set()
-    with_state = False
     for note in notes:
         for line in note["text"].split("\n"):
             numbers = {number for number in numbers_of(line) if is_amount(number)}
@@ -115,10 +114,6 @@ def meaning_problems(answer: str, results: list[str]) -> list[str]:
             for number in numbers:
                 sides.setdefault(number, set()).add(side)
             (discounted if ESCOMPTE.search(line) else elsewhere).update(numbers)
-        with_state = with_state or bool(
-            re.search(r"emprunt", f"{note.get('heading')}", re.IGNORECASE)
-            and STATE_DEBT.search(note["text"])
-        )
     discounted -= elsewhere
     problems = []
     heading = ""  # "Engagements reçus :" above a list says the side of its lines
@@ -139,11 +134,6 @@ def meaning_problems(answer: str, results: list[str]) -> list[str]:
                 problems.append(
                     f"{printed} correspond à des effets escomptés, pas à une garantie : dis-le."
                 )
-    if with_state and not SAID_STATE.search(answer):
-        problems.append(
-            "La note des emprunts contient aussi des dettes envers l'État ou la CNSS, qui ne sont "
-            "pas dues aux banques : donne à part les emprunts bancaires de la note."
-        )
     later = [note for note in notes if LATER.search(f"{note.get('heading')}")]
     if later and ABOUT_LATER.search(answer) and NO_EVENT.search(answer):
         text = " ".join(note["text"] for note in later)
@@ -170,13 +160,41 @@ DENIAL = re.compile(
 def denial_problems(answer: str, results: list[str], lines_heading: str) -> list[str]:
     """An answer that finds nothing when lines of the document name the subject. The lines
     can be about something else: this is asked once, never a reason to refuse for good."""
-    lines = [note["text"] for note in passages(results) if note.get("heading") == lines_heading]
-    if not lines or not DENIAL.search(answer):
+    if not DENIAL.search(answer):
+        return []
+    notes = passages(results)
+    lines = [note["text"] for note in notes if note.get("heading") == lines_heading]
+    if re.search(r"re[cç]ue?s?\b", answer, re.IGNORECASE):
+        lines += [
+            line
+            for note in notes
+            for line in note["text"].split("\n")
+            if f"[{RECEIVED}]" in line and any(map(is_amount, numbers_of(line)))
+        ]
+    if not lines:
         return []
     return [
         "Le document parle de ce sujet : « " + " » ; « ".join(lines)[:600] + " ». Relis ces lignes "
         "(un tiret veut dire zéro) et corrige la réponse si elles la contredisent."
     ]
+
+
+def with_state_debts(answer: str, results: list[str]) -> str:
+    """The answer on the loans with one more sentence, written by the code, when the note of
+    the loans also holds debts to the State and the answer does not say it."""
+    pages = [
+        note["page"]
+        for note in passages(results)
+        if re.search(r"emprunt", f"{note.get('heading')}", re.IGNORECASE)
+        and STATE_DEBT.search(note["text"])
+    ]
+    about_loans = re.search(r"emprunt", answer, re.IGNORECASE) and amounts_in(answer)
+    if not pages or not about_loans or SAID_STATE.search(answer):
+        return answer
+    return (
+        f"{answer.rstrip()}\n\nÀ noter : le poste Emprunts comprend aussi des dettes envers l'État "
+        f"ou la CNSS, qui ne sont pas dues aux banques (page {min(pages)})."
+    )
 
 
 def with_wide_overdrafts(answer: str, results: list[str]) -> str:

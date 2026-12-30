@@ -6,6 +6,7 @@ from credit_risk.agent.meaning import (
     denial_problems,
     meaning_problems,
     with_sides,
+    with_state_debts,
     with_wide_overdrafts,
     without_program_words,
 )
@@ -48,10 +49,10 @@ def test_discounted_bills_are_not_a_guarantee():
 def test_a_debt_to_the_state_among_the_loans_is_told():
     note = "Emprunts bancaires 18 030 693\nAutres dettes envers l'Etat 40 833 580"
     results = result(note, "IV.11 Emprunts")
-    assert meaning_problems("La société doit 59 319 168 DT aux banques (page 18).", results)
-    assert not meaning_problems(
-        "18 030 693 DT aux banques et 40 833 580 DT à l'État (page 18).", results
-    )
+    told = with_state_debts("Les emprunts sont de 59 319 168 DT (page 24).", results)
+    assert "dettes envers l'État" in told and told.endswith("(page 24).")
+    already = "Emprunts : 18 030 693 DT, et 40 833 580 DT dus à l'État (page 24)."
+    assert with_state_debts(already, results) == already
 
 
 def test_statements_that_do_not_reflect_later_events_do_not_say_there_is_none():
@@ -98,3 +99,10 @@ def test_the_balance_sheet_total_is_not_the_bank_overdrafts_alone():
         "102 395 227 DT de concours bancaires et autres passifs financiers ;\n"
         "10 879 997 DT de concours bancaires"
     )
+
+
+def test_a_commitment_received_is_not_denied():
+    results = result(with_sides(COMMITMENTS))
+    assert denial_problems("La société n'a aucun engagement reçu.", results, "Lignes")
+    nothing = result(with_sides("Engagements donnés\nAval 5 000\nEngagements reçus\nAval Néant"))
+    assert not denial_problems("La société n'a aucun engagement reçu.", nothing, "Lignes")
