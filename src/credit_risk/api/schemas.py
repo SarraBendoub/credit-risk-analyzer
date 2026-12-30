@@ -8,7 +8,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class DocumentSummary(BaseModel):
@@ -192,3 +192,20 @@ class ReportOut(BaseModel):
     language: str
     summary_by: str
     created_at: datetime
+
+
+class QuestionIn(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+    language: Literal["en", "fr"] = "fr"
+
+
+class AnswerOut(BaseModel):
+    """The agent's answer. `checked` is False when no draft passed the checks: the text then
+    says so. `not_verified`: it uses a figure the analyst has not accepted."""
+
+    text: str
+    checked: bool
+    not_verified: bool
+    pages: list[int]
+    seconds: float
+    model: str

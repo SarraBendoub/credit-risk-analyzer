@@ -51,7 +51,8 @@ YEAR = re.compile(r"(?:19|20)\d\d")
 # A date is not a figure: "aucun chiffre au 31 décembre 2010" needs no page.
 DATE = re.compile(
     r"\b\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}(?:er)?\s+(?:janvier|février|"
-    r"mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b",
+    r"mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre|january|"
+    r"february|march|april|may|june|july|august|september|october|november|december)\b",
     re.IGNORECASE,
 )
 MINUS_BEFORE = re.compile(r"(?<![\w)])[-\u2212\u2013]\s?$")
@@ -145,6 +146,30 @@ def negative_numbers(results: list[str], expenses: frozenset[str]) -> set[str]:
         except ValueError:  # an error message, not facts
             continue
     return {number for number, seen in signs.items() if seen == {True}}
+
+
+def uses_not_accepted(answer: str, results: list[str]) -> bool:
+    """Whether the answer gives a figure or a ratio the analyst has not accepted. Told by
+    code, as the LLM sometimes forgets to say it."""
+    waiting: set[str] = set()
+
+    def read(item) -> None:
+        if isinstance(item, list):
+            for one in item:
+                read(one)
+        elif isinstance(item, dict):
+            if item.get("accepted") is False:
+                for key in ("printed", "dinars", "value", "previous_value"):
+                    waiting.update(numbers_in(str(item.get(key) or "")))
+            for value in item.values():
+                read(value)
+
+    for result in results:
+        try:
+            read(json.loads(result))
+        except ValueError:  # an error message, not facts
+            continue
+    return bool(numbers_in(DATE.sub("", PAGE.sub("", answer))) & waiting)
 
 
 def without_their_sign(answer: str, negative: set[str]) -> list[str]:
@@ -271,6 +296,7 @@ class Answer:
     problems: list[str] = field(default_factory=list)  # of the last refused draft
     attempts: int = 0
     checked: bool = True  # False: no draft passed the checks, text is NO_ANSWER
+    not_verified: bool = False  # it uses a figure or ratio the analyst has not accepted
     seconds: float = 0.0
 
 
@@ -390,6 +416,7 @@ class DocumentAgent:
                 problems=state["problems"],
                 attempts=state["attempts"],
                 checked=checked,
+                not_verified=checked and uses_not_accepted(text, state["results"]),
                 seconds=time.perf_counter() - start,
             )
             if span is not None:

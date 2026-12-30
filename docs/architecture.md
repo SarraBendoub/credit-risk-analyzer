@@ -216,6 +216,7 @@ A REST API. Request and response formats are validated with Pydantic.
 | `PUT /documents/{id}/figures` | The analyst chooses the table cell (page, table, row, column) that gives a figure for a period; its amount is read by the number parser; the checks run again |
 | `GET /documents/{id}/ratios` | The ratios of each real period, calculated on request from the current figures: value, name, family, unit, meaning, formula, the fields it needs, the figures found with their page, printed text and whether they are accepted, missing fields, warnings, formula version |
 | `POST /documents/{id}/summary` | A summary draft of the local LLM, values put in by code, with the problems of a refused draft; not saved |
+| `POST /documents/{id}/questions` | The agent's checked answer to one question, with the pages it cites and whether it uses figures not accepted yet; each question stands alone, nothing is saved |
 | `POST /documents/{id}/reports` | Make the PDF report from the accepted figures and the summary kept by the analyst; refused for documents out of scope |
 | `GET /documents/{id}/reports` | The reports made for a document |
 | `GET /reports/{id}/file` | A report's PDF |
@@ -246,6 +247,8 @@ The tools are plain functions (`agent/tools.py`); every fact they return carries
 Unlike the report, the agent also uses figures the analyst has not accepted yet, so that it helps during the review: each such figure, and each ratio using one, is marked as not verified, and the answer must say so. The report stays limited to accepted figures.
 
 The agent only answers from tool results and cites the page of every fact it uses. It never calculates figures itself: amounts, ratios and changes reach it already written by code (decision 003). Every agent run is traced in MLflow.
+
+Code checks each answer before the analyst sees it (`agent/graph.py`): every number and page comes from a tool result, a negative figure of the statements keeps its sign, a change is given in its unit, and no loan decision is recommended. A refused answer is asked again once, then the analyst is told that no checked answer could be written. The **Questions** tab shows the answers with their pages and, told by code, whether they use figures not accepted yet. Questions are independent: the agent has no memory of the ones before, which is how it was measured. The application and the evaluation build the agent in one place (`agent/local.py`).
 
 ## 9. Quality: evaluation and monitoring
 

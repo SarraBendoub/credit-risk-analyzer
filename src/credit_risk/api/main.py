@@ -5,13 +5,17 @@ from io import BytesIO
 from pathlib import Path
 from typing import Annotated, Literal
 
+import httpx
 import ollama
 import pypdfium2 as pdfium
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from credit_risk.agent.graph import DocumentAgent
+from credit_risk.agent.local import local_agent
 from credit_risk.api.schemas import (
+    AnswerOut,
     CellChoiceIn,
     CellOut,
     DocumentOut,
@@ -20,6 +24,7 @@ from credit_risk.api.schemas import (
     PageContent,
     PageSummary,
     Progress,
+    QuestionIn,
     RatioInput,
     RatioOut,
     ReportIn,
@@ -604,6 +609,34 @@ def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
                 )
             )
     return result
+
+
+# --- Questions -----------------------------------------------------------------------
+
+
+def question_agent(session: Session, document_id: int) -> DocumentAgent:
+    """The agent that answers questions; replaced in the tests."""
+    start_tracing()  # each question is traced in MLflow
+    return local_agent(session, document_id)
+
+
+@app.post("/documents/{document_id}/questions")
+def ask_question(document_id: int, asked: QuestionIn, session: SessionDependency) -> AnswerOut:
+    """The agent's answer to one question on the document, checked by code. Each question
+    stands alone: the agent does not see the ones before. Nothing is saved."""
+    require_review(get_document(session, document_id))
+    try:
+        answer = question_agent(session, document_id).ask(asked.question, asked.language)
+    except (ConnectionError, httpx.HTTPError, ollama.ResponseError) as error:
+        raise HTTPException(503, "The local LLM does not answer: is Ollama running?") from error
+    return AnswerOut(
+        text=answer.text,
+        checked=answer.checked,
+        not_verified=answer.not_verified,
+        pages=answer.pages,
+        seconds=round(answer.seconds, 2),
+        model=settings.agent_model,
+    )
 
 
 # --- Report --------------------------------------------------------------------------

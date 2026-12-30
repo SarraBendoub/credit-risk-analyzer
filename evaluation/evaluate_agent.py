@@ -48,20 +48,18 @@ import yaml  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from evaluate_statements import DATA  # noqa: E402
-from langchain_ollama import ChatOllama  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
 from credit_risk.agent.graph import (  # noqa: E402
     NUMBER,
     RECOMMENDS,
     Answer,
-    DocumentAgent,
     normalized,
 )
+from credit_risk.agent.local import local_agent  # noqa: E402
 from credit_risk.config import settings  # noqa: E402
 from credit_risk.db.models import Document, Job, NoteChunk  # noqa: E402
 from credit_risk.db.session import SessionLocal  # noqa: E402
-from credit_risk.pipeline import notes  # noqa: E402
 from credit_risk.pipeline.steps import index_notes  # noqa: E402
 from credit_risk.storage import compute_hash  # noqa: E402
 from credit_risk.tracing import start_tracing  # noqa: E402
@@ -71,8 +69,6 @@ QUESTIONS = Path(__file__).parent / "agent_questions.yaml"
 ANSWERS = Path(settings.storage_dir) / "evaluation"
 KINDS = ("figure", "ratio", "note", "refusal", "absent")
 MAX_GPU_TEMPERATURE = 85  # °C: wait before the next question above it
-AGENT_CONTEXT = 8192  # tokens: instructions, tools, results and answer (Ollama default 4096)
-MAX_TOKENS = 1024  # of one LLM reply: without it, a model that repeats itself never stops
 NOT_IN_DOCUMENT = re.compile(
     r"pas (?:dans|disponible|présent|fourni|mentionn)|ne (?:contient|couvre|figure|donne|fournit|"
     r"présente|dispose)|aucun|n'(?:est|existe|apparaît|y a)|indisponible|uniquement|seulement|"
@@ -194,19 +190,6 @@ def unload(client: ollama.Client, model: str) -> None:
 
 def evaluate(split: str, model: str, questions: dict, ids: dict, must_reach: int = 0) -> None:
     client = ollama.Client(settings.ollama_url)
-
-    def embed(question: str) -> list[float] | None:
-        vectors = notes.embed([question], client, settings.embedding_model)
-        return vectors[0] if vectors else None
-
-    llm = ChatOllama(
-        model=model,
-        base_url=settings.ollama_url,
-        temperature=0,
-        num_ctx=AGENT_CONTEXT,
-        num_predict=MAX_TOKENS,
-        reasoning=False,  # no thinking text: slow, and it would use up MAX_TOKENS
-    )
     tracking = start_tracing("agent-answers")
     if tracking:
         mlflow.start_run(run_name=f"{model} {split}")
@@ -217,7 +200,7 @@ def evaluate(split: str, model: str, questions: dict, ids: dict, must_reach: int
     print(f"== {split}, {model}: {sum(len(q['questions']) for q in questions.values())} questions")
     with SessionLocal() as session, log.open("w", encoding="utf-8") as out:
         for step, (file, entry) in enumerate(questions.items(), 1):
-            agent = DocumentAgent(session, ids[file], llm, embed)
+            agent = local_agent(session, ids[file], model)
             document_rows = []
             for question in entry["questions"]:
                 cool_down()

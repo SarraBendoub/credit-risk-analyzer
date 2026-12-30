@@ -1,7 +1,8 @@
 """Review screen: upload a statement, follow its processing, then check the work: the whole
 PDF with what was found about it, what Docling read on each page, then each statement table
 after processing, next to its PDF page, then the ratios: the analyst accepts the line
-proposed for each figure or chooses another one. In English or French.
+proposed for each figure or chooses another one; then the report, and questions to the agent.
+In English or French.
 
 Run with: streamlit run src/credit_risk/ui/app.py (the API must be running).
 """
@@ -296,8 +297,11 @@ if document["missing_fields"]:
     names = ", ".join(word(language, "field", field) for field in document["missing_fields"])
     st.warning(t("missing_required", fields=names))
 
-document_tab, read_tab, processed_tab, ratios_tab, report_tab = st.tabs(
-    [t("tab.document"), t("tab.read"), t("tab.processed"), t("tab.ratios"), t("tab.report")]
+document_tab, read_tab, processed_tab, ratios_tab, report_tab, questions_tab = st.tabs(
+    [
+        t(f"tab.{name}")
+        for name in ("document", "read", "processed", "ratios", "report", "questions")
+    ]
 )
 pages = api.pages(document_id)
 
@@ -505,3 +509,41 @@ with report_tab:
                 key="download_report",
             )
             st.pdf(content, height=800)
+
+# --- Questions to the agent ----------------------------------------------------------------
+with questions_tab:
+    st.caption(t("questions.explained"))
+    history_key, page_key = f"questions_{document_id}", f"question_page_{document_id}"
+    history = st.session_state.setdefault(history_key, [])
+    year = (document["period_end"] or "")[:4]
+    examples = ("revenue", "equity", "guarantees", "related_parties")
+    chosen_example = None
+    for column, name in zip(st.columns(len(examples)), examples, strict=True):
+        example = t(f"questions.example.{name}", year=year)
+        if column.button(example, key=f"example_{name}", width="stretch"):
+            chosen_example = example
+    typed = st.chat_input(t("questions.ask"), key="question", max_chars=500)
+    if question := (typed or chosen_example):
+        try:
+            with st.spinner(t("questions.searching")):
+                answer = api.ask(document_id, question, language)
+            history.insert(0, {"question": question, **answer})
+            st.session_state.pop(page_key, None)
+        except ApiError as error:
+            st.error(str(error))
+    for index, item in enumerate(history):  # the latest first
+        number = len(history) - index
+        st.chat_message("user").write(item["question"])
+        with st.chat_message("assistant"):
+            if item["checked"]:
+                st.write(item["text"])
+            else:
+                st.warning(item["text"])
+            if item["not_verified"]:
+                st.caption(t("questions.not_verified"))
+            for cited in item["pages"]:
+                if st.button(t("questions.page", number=cited), key=f"cited_{number}_{cited}"):
+                    st.session_state[page_key] = (number, cited)
+            opened, cited = st.session_state.get(page_key, (None, None))
+            if opened == number:
+                show_page(document_id, cited)

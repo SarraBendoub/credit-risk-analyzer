@@ -7,9 +7,11 @@ from types import SimpleNamespace
 import pypdfium2 as pdfium
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
 from PIL import Image
 from sqlalchemy import func, select
 
+from credit_risk.agent.graph import DocumentAgent
 from credit_risk.api import main
 from credit_risk.api.main import app
 from credit_risk.config import settings
@@ -443,3 +445,54 @@ def test_a_document_out_of_scope_gets_no_report(reviewed_document):
     response = client.post(f"/documents/{reviewed_document}/reports", json={})
     assert response.status_code == 422
     assert response.json()["detail"].startswith("Out of the scope of version 1 (interim)")
+
+
+def scripted_agent(monkeypatch, llm) -> None:
+    monkeypatch.setattr(
+        main,
+        "question_agent",
+        lambda session, document_id: DocumentAgent(session, document_id, llm, lambda q: None),
+    )
+
+
+class ScriptedLLM:
+    def __init__(self, *replies):
+        self.replies = list(replies)
+
+    def bind_tools(self, tools):
+        return self
+
+    def invoke(self, messages):
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+def test_a_question_gets_a_checked_answer_with_its_pages(reviewed_document, monkeypatch):
+    call = {"name": "get_values", "args": {"fields": ["total_assets"]}, "id": "1"}
+    text = "Le total du bilan est de 874 050 799 dinars (page 2)."
+    scripted_agent(monkeypatch, ScriptedLLM(AIMessage("", tool_calls=[call]), AIMessage(text)))
+    body = {"question": "Quel est le total du bilan ?"}
+    answer = client.post(f"/documents/{reviewed_document}/questions", json=body).json()
+    assert (answer["text"], answer["pages"], answer["checked"]) == (text, [2], True)
+    assert answer["not_verified"]
+
+
+def test_a_question_without_the_llm_says_so(reviewed_document, monkeypatch):
+    scripted_agent(monkeypatch, ScriptedLLM(ConnectionError("refused")))
+    body = {"question": "Quel est le total du bilan ?"}
+    response = client.post(f"/documents/{reviewed_document}/questions", json=body)
+    assert response.status_code == 503
+    assert "Ollama" in response.json()["detail"]
+
+
+def test_a_document_still_processing_gets_no_answer():
+    document_id = upload(make_pdf()).json()["document_id"]
+    body = {"question": "Quel est le total du bilan ?"}
+    assert client.post(f"/documents/{document_id}/questions", json=body).status_code == 409
+
+
+def test_an_empty_question_is_refused(reviewed_document):
+    url = f"/documents/{reviewed_document}/questions"
+    assert client.post(url, json={"question": ""}).status_code == 422

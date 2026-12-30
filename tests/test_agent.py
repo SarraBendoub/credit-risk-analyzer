@@ -1,7 +1,13 @@
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
-from credit_risk.agent.graph import NO_ANSWER, DocumentAgent, known_numbers, problems_of
+from credit_risk.agent.graph import (
+    NO_ANSWER,
+    DocumentAgent,
+    known_numbers,
+    problems_of,
+    uses_not_accepted,
+)
 from credit_risk.db.session import SessionLocal
 
 TOTAL_ASSETS = '{"field": "total_assets", "printed": "874 050 799", "page": 2}'
@@ -46,6 +52,7 @@ def test_an_answer_with_the_tool_figures_and_page_is_given(ask):
     llm = ScriptedLLM(values_call(), AIMessage(RIGHT))
     answer = ask(llm)
     assert (answer.text, answer.pages, answer.checked, answer.attempts) == (RIGHT, [2], True, 1)
+    assert answer.not_verified  # no figure of the document is accepted yet
     assert [call["name"] for call in answer.tool_calls] == ["get_values"]
 
 
@@ -140,3 +147,13 @@ def test_a_change_in_percent_is_not_given_in_points():
     assert problems_of("L'autonomie baisse de 2,9 points (page 3).", known, [ratio]) == []
     [problem] = problems_of("L'autonomie baisse de 6,3 points (page 3).", known, [ratio])
     assert "6.3" in problem
+
+
+def test_the_code_tells_when_a_figure_is_not_accepted():
+    results = [
+        '{"figures": [{"dinars": "5 000 000", "accepted": true}, '
+        '{"dinars": "7 000 000", "accepted": false}]}',
+        "Erreur : champ inconnu",
+    ]
+    assert not uses_not_accepted("Les stocks sont de 5 000 000 (page 2).", results)
+    assert uses_not_accepted("Les créances sont de 7 000 000 (page 2).", results)
