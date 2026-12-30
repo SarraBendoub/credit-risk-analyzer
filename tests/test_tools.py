@@ -162,6 +162,24 @@ def test_a_percentage_changes_in_points(now, before, unit, text):
     assert ratio_change(now, before, unit, "fr") == text
 
 
+def test_the_whole_note_is_given_not_the_piece_found(session):
+    # The table is cut in two passages: the total is in the second one.
+    document = Document(file_path="a.pdf", file_hash="whole-note", status="awaiting_review")
+    session.add(document)
+    session.flush()
+    for text in ("Désignation 2023 2022\nEmprunts Amen Bank 5 000 4 000", "Total 7 000 6 000"):
+        session.add(
+            NoteChunk(document_id=document.id, page_number=9, heading="B-10 Emprunts", text=text)
+        )
+    session.flush()
+    notes = search_notes(session, document.id, "Combien doit-elle à Amen Bank ?", None)
+    assert [note.page for note in notes] == [9]
+    assert notes[0].text.splitlines()[1:] == [
+        "Emprunts Amen Bank : 5 000 [2023] ; 4 000 [2022]",
+        "Total : 7 000 [2023] ; 6 000 [2022]",
+    ]
+
+
 def test_notes_never_indexed_are_not_an_empty_answer(reviewed_document):
     with SessionLocal() as session, pytest.raises(ToolError, match="not indexed"):
         search_notes(session, reviewed_document, "garanties", None)

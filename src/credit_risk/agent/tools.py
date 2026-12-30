@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from credit_risk.agent import search
+from credit_risk.agent.dated import with_years
 from credit_risk.db.models import Document, ExtractedValue, NoteChunk
 from credit_risk.figures import ratio_fields, real_figures
 from credit_risk.pipeline.ratios import calculate_ratios, relative_change, to_dinars
@@ -21,7 +22,9 @@ from credit_risk.pipeline.steps import statement_type_of
 from credit_risk.report.texts import amount_text, change_text, ratio_text
 from credit_risk.ui.texts import FRENCH
 
-PASSAGES = 5  # note passages returned by a search, all cited by page
+PASSAGES = 5  # note passages found by a search, all cited by page
+MAX_NOTE = 3500  # characters of one note given to the LLM, about a full page
+MAX_NOTES = 9000  # characters of a whole search result, to stay within the LLM's context
 
 
 class ToolError(ValueError):
@@ -219,8 +222,12 @@ def notes_indexed(session: Session, document_id: int) -> bool:
 def search_notes(
     session: Session, document_id: int, question: str, vector: list[float] | None
 ) -> list[Passage]:
-    """The passages of the document's notes that best answer the question, with their
-    page; `vector` is the question's embedding (None: search by words)."""
+    """The notes that best answer the question, with their page; `vector` is the question's
+    embedding (None: search by words).
+
+    The search finds passages, which can stop in the middle of a table, before its total or
+    after its header. The LLM is given the whole note around each one, on its page, with the
+    year written beside the amounts."""
     document_of(session, document_id)
     if not question.strip():
         raise ToolError("The question is empty.")
@@ -230,7 +237,31 @@ def search_notes(
             "The notes of this document were not indexed: say that they could not be searched, "
             "not that the information is missing."
         )
-    return [
-        Passage(document_id, hit.page_number, hit.heading, hit.text)
-        for hit in search.search_notes(session, document_id, question, vector, PASSAGES)
-    ]
+    found: dict[tuple[int, str | None], Passage] = {}
+    size = 0
+    for hit in search.search_notes(session, document_id, question, vector, PASSAGES):
+        place = (hit.page_number, hit.heading)
+        if place in found:
+            continue
+        text = with_years(whole_note(session, document_id, hit))
+        if found and size + len(text) > MAX_NOTES:
+            continue
+        size += len(text)
+        found[place] = Passage(document_id, hit.page_number, hit.heading, text)
+    return list(found.values())
+
+
+def whole_note(session: Session, document_id: int, hit: search.Hit) -> str:
+    """The text of the note around a passage, on the same page; the passage alone when the
+    note is too long."""
+    parts = session.execute(
+        select(NoteChunk.id, NoteChunk.text)
+        .where(
+            NoteChunk.document_id == document_id,
+            NoteChunk.page_number == hit.page_number,
+            NoteChunk.heading.is_not_distinct_from(hit.heading),
+        )
+        .order_by(NoteChunk.id)
+    ).all()
+    text = "\n".join(part for _, part in parts)
+    return text if len(text) <= MAX_NOTE else hit.text

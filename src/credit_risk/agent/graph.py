@@ -5,7 +5,8 @@ tools (figures, ratios, notes), built with LangGraph.
 
 The checks are code, not the LLM: every number of the answer must be in the tool results
 (or in the question), a negative amount or ratio is given as negative, the answer cites a
-page, and it recommends no loan decision. A
+page, its amounts have the page, the year and the unit of their source (sources.py), and
+it recommends no loan decision. A
 refused answer is asked again once with the reasons; refused again, the analyst gets a
 plain message that no checked answer could be written, never an unchecked one.
 """
@@ -25,12 +26,16 @@ from langgraph.graph.message import add_messages
 from sqlalchemy.orm import Session
 
 from credit_risk.agent import tools
+from credit_risk.agent.sources import numbers_of, source_problems
+from credit_risk.agent.vocabulary import for_the_llm, for_the_search
 from credit_risk.db.models import Company, Document
 from credit_risk.pipeline.steps import statement_type_of
 from credit_risk.report.summary import answer_text
 from credit_risk.tracing import llm_span
 
 MAX_TOOL_ROUNDS = 2  # rounds of tool calls before the LLM must answer
+# The two parts of the debt to banks, always given together.
+BANK_DEBT = {"long_term_borrowings", "bank_overdrafts_and_other_financial_liabilities"}
 ATTEMPTS = 2  # the answer, and one more after a refusal by the checks
 
 # A loan decision taken by the agent; "je ne recommande pas" and "la décision revient à
@@ -86,15 +91,25 @@ Règles :
    opération ou une explication porte sur les notes : appelle search_notes.
 2. Recopie chaque nombre exactement comme un outil le donne. Ne calcule jamais rien :
    les ratios et leurs évolutions sont déjà calculés par get_ratios.
+   Les montants des notes sont suivis de leur année entre crochets, « 1 000 [2023] » :
+   donne d'abord le montant de l'exercice, dis de quelle année est chaque montant et
+   n'écris pas les crochets. Recopie l'unité (kDT, mDT) seulement si elle suit le nombre
+   dans le document ; sinon les montants sont en dinars tunisiens (DT).
 3. Cite la page de chaque fait, sous la forme (page N), avec une page donnée par un outil.
 4. Un chiffre dont "accepted" vaut false n'est pas encore vérifié par l'analyste :
    écris « non vérifié » à côté.
 5. Si les outils ne donnent pas l'information, dis simplement qu'elle n'est pas dans le
-   document.
+   document. Ne dis jamais « aucun » si un passage en parle : décris ce qu'il dit.
+   La dette envers les banques a deux parties, les emprunts et les concours bancaires :
+   donne les deux montants, sans les additionner.
 6. Tu décris la situation ; tu ne recommandes jamais d'accorder ou de refuser un crédit.
    Si on te le demande, réponds que la décision revient à l'analyste et propose les
    éléments utiles (ratios, notes).
-Réponds en {language}, en quelques phrases."""
+Réponds en {language}. La première phrase répond à la question posée. Donne ensuite les
+éléments les plus importants (types de garanties et banques, sociétés et opérations, totaux
+et échéances), en huit lignes au plus, sans commenter les outils. Pour un tableau, donne le
+total et les plus grands montants, pas chaque ligne. Un tableau vide ou « Néant » est une
+information : dis-le avec sa page."""
 LANGUAGES = {"fr": "français", "en": "anglais"}
 
 
@@ -116,7 +131,7 @@ def known_numbers(texts: list[str]) -> set[str]:
     ("2024-12-31" gives 2024, 12 and 31)."""
     known = set()
     for text in texts:
-        for number in numbers_in(text):
+        for number in numbers_of(text):
             known |= {number, number.replace(".", ""), *re.findall(r"\d+", number)}
     return known
 
@@ -239,6 +254,8 @@ def problems_of(
             "Ces nombres sont négatifs : " + ", ".join(unsigned)
             + ". Recopie leur signe moins."
         )  # fmt: skip
+    if not invented:
+        problems += source_problems(answer, results or [])
     if RECOMMENDS.search(answer):
         problems.append(
             "La réponse recommande une décision de crédit : décris la situation, la décision "
@@ -262,6 +279,34 @@ def as_json(value) -> str:
     return json.dumps(plain(value), ensure_ascii=False)
 
 
+def written(content: str) -> str:
+    """The answer as the analyst reads it: "21 825 890 [2023]" becomes "21 825 890 (2023)"."""
+    return re.sub(r"\[((?:19|20)\d\d)\]", r"(\1)", answer_text(content))
+
+
+def passages_in(results: list[str]) -> list[tuple]:
+    """The note passages of the tool results, as (page, heading)."""
+    found = []
+    for result in results:
+        try:
+            items = json.loads(result)
+        except ValueError:  # an error message
+            continue
+        if isinstance(items, list):
+            found += [(i["page"], i["heading"]) for i in items if "heading" in i]
+    return found
+
+
+def without_repeats(result: str, given: set[tuple]) -> str:
+    """A search result without the passages already given, which would fill the context."""
+    places = passages_in([result])
+    if not places:
+        return result
+    new = [i for i in json.loads(result) if (i["page"], i["heading"]) not in given]
+    given.update(places)
+    return json.dumps(new, ensure_ascii=False) if new else "Mêmes passages que ci-dessus."
+
+
 def tool_set(session: Session, document: Document, embed_question) -> list[StructuredTool]:
     """The three tools, bound to the document; their descriptions list what can be asked."""
     statement_type = statement_type_of(session, document)
@@ -270,6 +315,8 @@ def tool_set(session: Session, document: Document, embed_question) -> list[Struc
 
     def get_values(fields: list[str] | None = None, period_end: str | None = None) -> str:
         period = date.fromisoformat(period_end) if period_end else None
+        if fields and BANK_DEBT & set(fields):  # one part alone understates the debt
+            fields = [*fields, *sorted(BANK_DEBT & set(statement_type.fields) - set(fields))]
         return as_json(tools.get_values(session, document.id, fields, period))
 
     def get_ratios(ratios: list[str] | None = None) -> str:
@@ -291,7 +338,7 @@ def tool_set(session: Session, document: Document, embed_question) -> list[Struc
         ),
         StructuredTool.from_function(
             search_notes,
-            description="Les 5 passages des notes aux états financiers les plus proches de la "
+            description="Les notes aux états financiers les plus proches de la "
             "question, avec leur page (garanties, parties liées, stocks, emprunts...).",
         ),
     ]
@@ -312,6 +359,7 @@ class Answer:
 
 
 class State(TypedDict):
+    question: str  # as the analyst wrote it
     messages: Annotated[list, add_messages]
     rounds: int
     attempts: int
@@ -356,12 +404,19 @@ class DocumentAgent:
             # An answer without consulting the document ("not mentioned", or a refusal with
             # nothing to support it): the code searches the notes with the question first.
             response = self.search_first(state)
+        elif not state["calls"] and tools.notes_indexed(self.session, self.document.id):
+            # The LLM words its own search, or forgets the notes: the analyst's own words
+            # are always searched too.
+            response = AIMessage(
+                response.content,
+                tool_calls=[*response.tool_calls, *self.search_first(state).tool_calls],
+            )
         return {"messages": [response]}
 
     @staticmethod
     def search_first(state: State) -> AIMessage:
         """A search of the notes with the question itself, decided by the code."""
-        question = state["messages"][1].content
+        question = for_the_search(state["question"])
         call = {"name": "search_notes", "args": {"question": question}, "id": "search_first"}
         return AIMessage("", tool_calls=[call])
 
@@ -372,6 +427,7 @@ class DocumentAgent:
 
     def call_tools(self, state: State) -> dict:
         messages, results, calls = [], [], []
+        given = set(passages_in(state["results"]))
         for call in state["messages"][-1].tool_calls:
             calls.append({"name": call["name"], "args": call["args"]})
             try:
@@ -380,6 +436,7 @@ class DocumentAgent:
                 result = f"Erreur : {error}"
             except Exception as error:  # a malformed call: the LLM is told and may retry
                 result = f"Erreur dans l'appel de {call['name']} : {error}"
+            result = without_repeats(result, given)
             results.append(result)
             messages.append(ToolMessage(result, tool_call_id=call["id"]))
         return {
@@ -390,7 +447,7 @@ class DocumentAgent:
         }
 
     def check(self, state: State) -> dict:
-        draft = answer_text(state["messages"][-1].content or "")
+        draft = written(state["messages"][-1].content or "")
         asked = [m.content for m in state["messages"][:2]]  # the instructions and the question
         known = known_numbers([*state["results"], *asked])
         problems = problems_of(draft, known, state["results"], self.expenses)
@@ -418,7 +475,8 @@ class DocumentAgent:
         with llm_span("agent_answer", {"question": question, "document": self.document.id}) as span:
             state = self.graph.invoke(
                 {
-                    "messages": [SystemMessage(system), HumanMessage(question)],
+                    "messages": [SystemMessage(system), HumanMessage(for_the_llm(question))],
+                    "question": question,
                     "rounds": 0,
                     "attempts": 0,
                     "results": [],
@@ -431,7 +489,7 @@ class DocumentAgent:
             final = next(m for m in reversed(state["messages"]) if isinstance(m, AIMessage))
             checked = not state["problems"]
             refused = NO_ANSWER.get(language, NO_ANSWER["fr"])
-            text = answer_text(final.content or "") if checked else refused
+            text = written(final.content or "") if checked else refused
             searched = any(call["name"] == "search_notes" for call in state["calls"])
             if (
                 searched

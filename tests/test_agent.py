@@ -105,13 +105,10 @@ def test_without_a_tool_call_the_code_searches_the_notes_first(ask, reviewed_doc
         AIMessage("Aucune garantie n'est mentionnée."),
         AIMessage("Une hypothèque de premier rang garantit le crédit."),
     )
-    answer = ask(llm, "Quelles garanties la société a-t-elle données ?")
-    assert answer.tool_calls == [
-        {
-            "name": "search_notes",
-            "args": {"question": "Quelles garanties la société a-t-elle données ?"},
-        }
-    ]
+    question = "Quelles garanties la société a-t-elle données ?"
+    answer = ask(llm, question)
+    assert [call["name"] for call in answer.tool_calls] == ["search_notes"]
+    assert answer.tool_calls[0]["args"]["question"].startswith(question)
     assert answer.checked and answer.attempts == 1
 
 

@@ -16,6 +16,7 @@ def test_note_headings_are_recognised():
         "Note N°31 : Production immobilisée",
         "NOTE N° 13 : EMPRUNTS :",
         "B.10 EMPRUNTS",
+        "B-10 Emprunts",
         "R.9 CHARGES FINANCIERES NETTES",
         "R6 – Autres charges d’exploitation :",
         "Note N°13-14 : Autres actifs courants",

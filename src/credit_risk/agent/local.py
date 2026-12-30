@@ -9,7 +9,7 @@ from credit_risk.agent.graph import DocumentAgent
 from credit_risk.config import settings
 from credit_risk.pipeline import notes
 
-CONTEXT = 8192  # tokens: instructions, tools, results and answer (Ollama default 4096)
+CONTEXT = 12288  # tokens: instructions, tools, whole notes and answer (Ollama default 4096)
 MAX_TOKENS = 1024  # of one LLM reply: without it, a model that repeats itself never stops
 TIMEOUT = 300  # seconds for one LLM reply
 

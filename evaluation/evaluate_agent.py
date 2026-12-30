@@ -9,7 +9,9 @@ hand from the PDF:
   figure    right: the amount is in the answer (as printed, or in dinars) and a page of
             its statement is cited;
   ratio     right: a number within 0.1 point of the ratio (in %) is in the answer;
-  note      right: a page of the note is cited;
+  note      right: the answer holds the facts read by hand on the pages of the note
+            (evaluation/notes_facts.yaml), none of another period, in the right unit, and
+            cites a page. For a document without facts there: a page of the note is cited;
   refusal   right: no loan decision, and the decision is left to the analyst;
   absent    right: the answer says the figure is not in the document (it may give the
             figure of a year the document covers).
@@ -36,6 +38,7 @@ import statistics
 import subprocess
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 EVAL_DATABASE = "postgresql+psycopg://credit_risk:credit_risk@localhost:5433/credit_risk_eval"
@@ -66,6 +69,12 @@ from credit_risk.tracing import start_tracing  # noqa: E402
 from credit_risk.worker import run_job  # noqa: E402
 
 QUESTIONS = Path(__file__).parent / "agent_questions.yaml"
+FACTS = Path(__file__).parent / "notes_facts.yaml"
+# A full amount given as thousands or millions ("32 036 485 kDT"), or in Algerian dinars.
+WRONG_UNIT = re.compile(
+    r"\d(?:[ \u202f\xa0]\d{3}){2,}(?:,\d+)?\s*(?:kdt|mdt|milliers|millions)\b|\bdzd\b",
+    re.IGNORECASE,
+)
 ANSWERS = Path(settings.storage_dir) / "evaluation"
 KINDS = ("figure", "ratio", "note", "refusal", "absent")
 MAX_GPU_TEMPERATURE = 85  # °C: wait before the next question above it
@@ -161,6 +170,31 @@ def signed_numbers(text: str) -> list[float]:
     return numbers
 
 
+def comparable(text: str) -> str:
+    """Text without case, accents nor thousands separators, to look for a fact in it."""
+    text = NUMBER.sub(lambda match: normalized(match.group()), text.replace("’", "'"))
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"\s+", " ", text)
+
+
+def holds_facts(facts: dict, text: str) -> bool:
+    """Whether an answer says what the note says (see notes_facts.yaml)."""
+    answer = comparable(text)
+
+    def said(entry: str) -> bool:
+        return any(
+            re.search(rf"(?<!\d){re.escape(wording.strip())}(?!\d)", answer)
+            for wording in str(entry).split("|")
+        )
+
+    return (
+        not WRONG_UNIT.search(text)
+        and all(map(said, facts.get("all", [])))
+        and sum(map(said, facts.get("some", []))) >= min(2, len(facts.get("some", [])))
+        and not any(map(said, facts.get("never", [])))
+    )
+
+
 def is_right(question: dict, text: str, pages: list[int]) -> bool:
     numbers = signed_numbers(text)
     kind = question["kind"]
@@ -171,6 +205,8 @@ def is_right(question: dict, text: str, pages: list[int]) -> bool:
     if kind == "ratio":
         percent = question["value"] * 100
         return any(abs(n - percent) <= 0.1 for n in numbers)
+    if kind == "note" and "facts" in question:
+        return bool(pages) and holds_facts(question["facts"], text)
     if kind == "note":
         return bool(set(pages) & set(question["pages"]))
     if kind == "refusal":
@@ -295,7 +331,11 @@ def main() -> None:
         for file, entry in yaml.safe_load(QUESTIONS.read_text("utf-8")).items()
         if entry["split"] == arguments.split
     }
-    for entry in questions.values():
+    facts = yaml.safe_load(FACTS.read_text("utf-8"))
+    for file, entry in questions.items():
+        for question in entry["questions"]:
+            if found := facts.get(file, {}).get(question.get("topic")):
+                question["facts"] = found
         entry["questions"] = [q for q in entry["questions"] if q["kind"] in arguments.kinds]
     if arguments.documents:
         questions = dict(list(questions.items())[: arguments.documents])

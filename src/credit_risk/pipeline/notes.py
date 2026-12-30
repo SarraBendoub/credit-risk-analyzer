@@ -13,14 +13,14 @@ import re
 from dataclasses import dataclass
 
 # A heading line: a note number ("Note 5", "Note N°31", "Note N°13-14", "5.", "3.1", "II-1",
-# "VII.", "B)", "B.10", "R6 –") followed by words, short, possibly as a Markdown heading.
+# "VII.", "B)", "B.10", "B-10", "R6 –") followed by words, short, possibly as a Markdown heading.
 # Long numbered lines are list items. Roman numerals and letters are capitals: "v" in
 # "valeurs" is not a number.
 HEADING = re.compile(
     r"^(?:#+\s*)?(?:(?i:note)\s+(?:[Nn]\s*[°o]\s*)?\d+(?:\s*-\s*\d+)?[\s.:\-–]*|"
     r"[IVX]+(?:\s*[-.]\s*\d+)*(?:\s*[-.):–]\s*|\s+)|"
     r"\d+(?:\.\d+)+\s+|\d+(?:\.\d+)*\s*[-.):–]\s*|[A-H]\s*[-.)]\s+|"
-    r"[A-Z]\.\d+(?:\.\d+)*\s+|[A-Z]\d+\s*[-–.:)]\s*)"
+    r"[A-Z]\s?[.-]\s?\d+(?:\.\d+)*\s+|[A-Z]\d+\s*[-–.:)]\s*)"
     r"[A-Za-zÀ-ÿ«\"]"
 )
 # An amount printed with thousands points ("41.666 DT", "1.351.492"): not a note number.
