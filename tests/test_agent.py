@@ -3,11 +3,13 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from credit_risk.agent.graph import (
     NO_ANSWER,
+    NOTES_NOT_READ,
     DocumentAgent,
     known_numbers,
     problems_of,
     uses_not_accepted,
 )
+from credit_risk.db.models import NoteChunk
 from credit_risk.db.session import SessionLocal
 
 TOTAL_ASSETS = '{"field": "total_assets", "printed": "874 050 799", "page": 2}'
@@ -87,7 +89,18 @@ def test_a_recommendation_or_a_page_not_given_is_refused(ask, draft):
     assert (answer.text, answer.attempts) == (RIGHT, 2)
 
 
-def test_without_a_tool_call_the_code_searches_the_notes_first(ask):
+def test_notes_never_indexed_are_said_by_the_code(ask):
+    # The LLM turns the tool's message into a false "nothing is mentioned".
+    llm = ScriptedLLM(AIMessage(""), AIMessage("Aucune garantie n'est mentionnée."))
+    answer = ask(llm, "Quelles garanties la société a-t-elle données ?")
+    assert (answer.text, answer.checked) == (NOTES_NOT_READ["fr"], False)
+
+
+def test_without_a_tool_call_the_code_searches_the_notes_first(ask, reviewed_document):
+    with SessionLocal() as session:
+        text = "Une hypothèque de premier rang garantit le crédit."
+        session.add(NoteChunk(document_id=reviewed_document, page_number=2, text=text))
+        session.commit()
     llm = ScriptedLLM(
         AIMessage("Aucune garantie n'est mentionnée."),
         AIMessage("Une hypothèque de premier rang garantit le crédit."),

@@ -66,6 +66,15 @@ NO_ANSWER = {
     "Rephrase the question or look at the Figures and Ratios tabs.",
 }
 
+# The LLM turns "the notes were not indexed" into "the notes do not mention it", which is
+# false: the code gives this answer instead.
+NOTES_NOT_READ = {
+    "fr": "Je ne peux pas répondre : les notes de ce document ne sont pas indexées, je n'ai "
+    "donc pas pu y chercher. L'information peut s'y trouver.",
+    "en": "I cannot answer: the notes of this document are not indexed, so I could not search "
+    "them. The information may be there.",
+}
+
 INSTRUCTIONS = """Tu es l'assistant d'un analyste crédit d'une banque. Tu réponds à ses
 questions sur un seul document : les états financiers de {company}, exercice clos le
 {period}. Tu n'utilises que les résultats des outils.
@@ -295,7 +304,9 @@ class Answer:
     tool_calls: list[dict] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)  # of the last refused draft
     attempts: int = 0
-    checked: bool = True  # False: no draft passed the checks, text is NO_ANSWER
+    # False: no draft passed the checks (NO_ANSWER) or the notes cannot be searched
+    # (NOTES_NOT_READ).
+    checked: bool = True
     not_verified: bool = False  # it uses a figure or ratio the analyst has not accepted
     seconds: float = 0.0
 
@@ -409,6 +420,13 @@ class DocumentAgent:
             checked = not state["problems"]
             refused = NO_ANSWER.get(language, NO_ANSWER["fr"])
             text = answer_text(final.content or "") if checked else refused
+            searched = any(call["name"] == "search_notes" for call in state["calls"])
+            if (
+                searched
+                and not cited_pages(text)
+                and not tools.notes_indexed(self.session, self.document.id)
+            ):
+                checked, text = False, NOTES_NOT_READ.get(language, NOTES_NOT_READ["fr"])
             answer = Answer(
                 text=text,
                 pages=sorted(cited_pages(text)),
