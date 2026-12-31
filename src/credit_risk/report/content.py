@@ -8,6 +8,9 @@ a figure is not in the document at all, the ratio is not calculable.
 Alerts describe facts with no threshold invented for the analyst: negative equity, a net
 loss, a ratio whose divisor is negative, and a ratio that changes strongly from one period
 to the next. The report never recommends approving or rejecting a loan.
+
+A ratio whose previous figures are in the document but not accepted is not compared, and the
+report says so: without it, "no alert" would hide a change nobody looked at.
 """
 
 from dataclasses import dataclass, field
@@ -18,12 +21,14 @@ from credit_risk.pipeline.metadata import CONSOLIDATED, FINANCIAL_SECTOR, INTERI
 from credit_risk.pipeline.ratios import (
     NEGATIVE_DIVISOR,
     calculate_ratios,
+    formula_terms,
+    formula_values,
     needed_fields,
     relative_change,
     to_dinars,
     with_net_income,
 )
-from credit_risk.statement_types import StatementType
+from credit_risk.statement_types import StatementType, formula_names
 
 # Decision 001: version 1 analyses annual statements of one company outside the financial
 # sector. Other documents are read and shown with a warning, but get no report.
@@ -81,6 +86,16 @@ class KeyFigure:
 
 
 @dataclass(frozen=True)
+class Term:
+    """One name of a ratio's formula with its amounts, in dinars when the unit is known."""
+
+    name: str
+    derived: bool  # calculated from other figures, such as financial debt
+    value: float | None
+    previous: float | None
+
+
+@dataclass(frozen=True)
 class RatioLine:
     id: str
     name: str
@@ -90,6 +105,8 @@ class RatioLine:
     value: float | None
     previous: float | None
     warnings: tuple[str, ...] = ()
+    not_compared: bool = False  # its previous figures are printed but not accepted
+    terms: tuple[Term, ...] = ()  # what the formula is made of, in its order
 
     @property
     def change(self) -> float | None:
@@ -114,6 +131,11 @@ class Report:
     ratios: list[RatioLine]
     alerts: list[Alert] = field(default_factory=list)
 
+    @property
+    def not_compared(self) -> list[RatioLine]:
+        """The ratios that could be compared if the previous figures were accepted."""
+        return [ratio for ratio in self.ratios if ratio.not_compared]
+
 
 def accepted_values(figures: dict[str, FigureIn]) -> dict[str, Decimal]:
     """The accepted figures, as printed. A net income line printed but not accepted is
@@ -124,6 +146,13 @@ def accepted_values(figures: dict[str, FigureIn]) -> dict[str, Decimal]:
     return values
 
 
+def waiting_figures(needed: set[str], figures: dict[str, FigureIn]) -> set[str]:
+    """The figures a ratio needs that are in the document but not accepted."""
+    if "net_income" in needed and "net_income" not in figures:
+        needed = needed | {"profit_after_tax"}  # the fallback with_net_income uses
+    return {name for name in needed if name in figures and not figures[name].accepted}
+
+
 def ratio_lines(
     statement_type: StatementType,
     current: dict[str, FigureIn],
@@ -132,23 +161,40 @@ def ratio_lines(
 ) -> list[RatioLine]:
     calculated = calculate_ratios(statement_type, accepted_values(current), unit)
     before = {r.id: r for r in calculate_ratios(statement_type, accepted_values(previous), unit)}
+    printed = {name: figure.value for name, figure in previous.items()}
+    possible = {
+        r.id for r in calculate_ratios(statement_type, printed, unit) if r.value is not None
+    }
     described = {ratio.id: ratio for ratio in statement_type.ratios}
+    amounts = formula_values(statement_type, accepted_values(current), unit)
+    amounts_before = formula_values(statement_type, accepted_values(previous), unit)
     lines = []
     for result in calculated:
         about = described[result.id]
         needed = needed_fields(statement_type, about.formula)
-        if "net_income" in needed and "net_income" not in current:
-            needed |= {"profit_after_tax"}  # the fallback with_net_income uses
-        waiting = {name for name in needed if name in current and not current[name].accepted}
         # A figure waiting for the analyst comes first: an optional one would otherwise
         # count as zero and give a value that was never checked.
-        if waiting:
+        if waiting_figures(needed, current):
             status = NOT_VERIFIED
         elif result.value is not None:
             status = VERIFIED
         else:
             status = NOT_CALCULABLE
-        earlier = before[result.id].value if status == VERIFIED else None
+        # The same rule for the previous period: no value from figures still waiting.
+        waiting_before = bool(waiting_figures(needed, previous))
+        comparable = status == VERIFIED and not waiting_before
+        earlier = before[result.id].value if comparable else None
+        written = formula_names(about.formula)
+        terms = tuple(
+            Term(
+                name,
+                formula is not None,
+                amounts.get(name),
+                None if earlier is None else amounts_before.get(name),
+            )
+            for name, formula in formula_terms(statement_type, about.formula)
+            if name in written
+        )
         lines.append(
             RatioLine(
                 result.id,
@@ -159,6 +205,8 @@ def ratio_lines(
                 result.value + 0.0 if status == VERIFIED else None,  # + 0.0: no "-0"
                 None if earlier is None else earlier + 0.0,
                 result.warnings,
+                status == VERIFIED and waiting_before and result.id in possible,
+                terms if status == VERIFIED else (),
             )
         )
     return lines

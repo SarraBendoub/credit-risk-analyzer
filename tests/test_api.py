@@ -1,3 +1,4 @@
+import json
 import uuid
 from decimal import Decimal
 from io import BytesIO
@@ -487,10 +488,36 @@ def test_a_question_without_the_llm_says_so(reviewed_document, monkeypatch):
     assert "Ollama" in response.json()["detail"]
 
 
+def test_the_steps_of_the_agent_are_told_before_its_answer(reviewed_document, monkeypatch):
+    call = {"name": "get_values", "args": {"fields": ["total_assets"]}, "id": "1"}
+    wrong = AIMessage("Le total du bilan est de 900 000 000 dinars (page 2).")
+    text = "Le total du bilan est de 874 050 799 dinars (page 2)."
+    scripted_agent(
+        monkeypatch, ScriptedLLM(AIMessage("", tool_calls=[call]), wrong, AIMessage(text))
+    )
+    url = f"/documents/{reviewed_document}/questions/followed"
+    response = client.post(url, json={"question": "Quel est le total du bilan ?"})
+    *steps, last = [json.loads(line) for line in response.text.splitlines()]
+    assert [line["step"] for line in steps] == ["choosing", "get_values", "writing", "again"]
+    assert (last["answer"]["text"], last["answer"]["pages"]) == (text, [2])
+
+
+@pytest.mark.parametrize(
+    ("failure", "told"), [(ConnectionError("refused"), "Ollama"), (KeyError("bug"), "API's log")]
+)
+def test_a_followed_question_always_ends(reviewed_document, monkeypatch, failure, told):
+    scripted_agent(monkeypatch, ScriptedLLM(failure))
+    url = f"/documents/{reviewed_document}/questions/followed"
+    response = client.post(url, json={"question": "Quel est le total du bilan ?"})
+    assert told in json.loads(response.text.splitlines()[-1])["error"]
+
+
 def test_a_document_still_processing_gets_no_answer():
     document_id = upload(make_pdf()).json()["document_id"]
     body = {"question": "Quel est le total du bilan ?"}
     assert client.post(f"/documents/{document_id}/questions", json=body).status_code == 409
+    followed = f"/documents/{document_id}/questions/followed"
+    assert client.post(followed, json=body).status_code == 409
 
 
 def test_an_empty_question_is_refused(reviewed_document):

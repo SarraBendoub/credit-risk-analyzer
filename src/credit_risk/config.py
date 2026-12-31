@@ -21,8 +21,9 @@ class Settings(BaseSettings):
     embedding_model: str = "bge-m3"
     storage_dir: str = "storage"
     # Where the review screen reaches the API.
-    api_url: str = "http://localhost:8000"
-    # Language the review screen opens in; the analyst can switch it in the sidebar.
+    # Not "localhost": Windows tries IPv6 first and loses two seconds on each connection.
+    api_url: str = "http://127.0.0.1:8000"
+    # Language the review screen opens in; the analyst can switch it at the top.
     ui_language: Literal["en", "fr"] = "en"
     mlflow_tracking_uri: str = "http://localhost:5000"
     # OCR engine for scanned pages; RapidOCR comes with Docling, the others need installing.

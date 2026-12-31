@@ -13,7 +13,6 @@ TEXTS: dict[str, dict[str, str]] = {
     ENGLISH: {
         # Sidebar
         "language": "Language",
-        "documents": "Documents",
         "upload": "Upload a financial statement (PDF)",
         "process": "Process this file",
         "uploaded": "Uploaded: processing has started.",
@@ -33,6 +32,28 @@ TEXTS: dict[str, dict[str, str]] = {
             "corrections. The PDF on your computer is not touched."
         ),
         "delete": "Delete it",
+        # The screen
+        "choose_document": "Change document",
+        "subtitle": "{period} · {accepted} of {total} figures accepted",
+        "working": "{doing}… {seconds} s",
+        "working_on_both": (
+            "The LLM is also working on something else for this document: one waits for the other."
+        ),
+        "api_unreachable": (
+            "The API does not answer: it is starting, or it is not started. This page opens by "
+            "itself when it is ready."
+        ),
+        "to_look_at": "To look at",
+        "read_toggle": "Show the raw reading of each page (advanced)",
+        "point_at_a_row": "Point at a row: its amounts are highlighted on the PDF page.",
+        "corrected_from": "Read from the PDF: {printed}",
+        "cut_from_the_pdf": (
+            "These lines are cut out of the PDF. Those above the bar are divided by those below."
+        ),
+        "accept_figures": "Accept these figures ({count})",
+        "ratio_accepted": "The figures of this ratio are accepted.",
+        "terms_explained": "What each term means",
+        "change_figure": "Check or change a figure of this ratio",
         # Header and processing
         "scanned_notice": (
             "Scanned document: its pages were read by OCR. Compare each amount and the row it "
@@ -49,7 +70,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "starting": "Starting",
         "step": "Step {number} of {count}: {label}",
         "processing_failed": "Processing failed. The error is recorded in the job's steps.",
-        "values": "Values",
         "missing": "Required fields missing",
         "missing_required": (
             "Not found automatically: {fields}. Look for them in the PDF: the ratios that use "
@@ -58,7 +78,7 @@ TEXTS: dict[str, dict[str, str]] = {
         # Tabs
         "tab.document": "Document",
         "tab.read": "1 · Read by Docling",
-        "tab.processed": "2 · After processing",
+        "tab.verify": "Verify",
         # Document tab
         "whole_pdf": "The whole PDF",
         "pdf_gone": "The PDF of this document is no longer stored.",
@@ -105,9 +125,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "statement_page": "Statement page",
         "statement_option": "Page {number} · {name}",
         "legend": (
-            "Orange: amount the pipeline did not use · Green: corrected by you · Grey: name "
-            "added to a row printed without one · Other amounts: read as printed. "
-            "Compare them with the PDF page."
+            "Dotted underline: amount read, but no ratio or check needs it · Green underline: "
+            "corrected by you · Italic: name added to a row printed without one."
         ),
         "edit.toggle": "Correct the table",
         "edit.explained": (
@@ -116,22 +135,12 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "edit.count": "{count} cell(s) changed, not saved yet.",
         "edit.save": "Save the corrections",
-        "edit.corrected": "Corrected by the analyst: **{text}** · read from the PDF: {printed}",
         "accept_page": "Accept the {count} figure(s) of this page",
         "page_accepted": "The {count} figures of this page are accepted.",
         "report.corrected": "* Corrected by the analyst: the automatic reading was different.",
         "no_table": "No table was found on this page.",
-        "click_amount": "Click an amount in the table: it is framed in blue on the page.",
-        "not_read_cell": (
-            "**{text}** was not read by the pipeline ({reason}). "
-            "If a required field needs it, add it below with page {page}."
-        ),
-        "not_an_amount": '"{text}" is not an amount read by the pipeline.',
-        "value_details": ("**{label}** · {period}{column} · read as **{raw}** · source: {source}"),
-        "other_column": ", {type} column",
         # Ratios tab
-        "tab.ratios": "3 · Ratios",
-        "period": "Period",
+        "tab.ratios": "Ratios",
         "not_calculable": "not calculable",
         "formula": "Formula",
         "calculation": "Calculation",
@@ -167,19 +176,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "choose_other_line": "Click the right cell in the table to take it as {label}.",
         "figure_not_found": "Not found by the pipeline: click its cell in the table.",
         "column.accepted": "Accepted",
-        "ratios_explained": (
-            "Choose a ratio: each figure it needs shows the line proposed by the pipeline "
-            "(dictionary and LLM) in blue in its table. Accept it, or click the right cell and "
-            "take it instead. A figure accepted once is accepted for every ratio that uses it."
-        ),
         "ratios_accepted": "{accepted} of {total} calculable ratios fully accepted",
         "ratio": "Ratio",
-        "figures": "Figures of this ratio",
         "figures_accepted": "{accepted} of {total} figures accepted",
         "figure_explained": (
-            "In blue, the line proposed for this figure. If it is wrong, click the right cell."
+            "Highlighted, the line proposed for this figure. If it is wrong, click the right cell."
         ),
-        "all_ratios": "Calculated ratios",
         # Report
         "tab.questions": "Questions",
         "questions.explained": (
@@ -191,7 +193,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "questions.where.all": "Whole document",
         "questions.where.notes": "Notes only",
         "questions.ask": "Your question on this document",
-        "questions.searching": "The local LLM is looking in the document…",
+        "questions.step.None": "The local LLM is starting",
+        "questions.step.choosing": "The local LLM is choosing where to look",
+        "questions.step.get_values": "Looking for the figures",
+        "questions.step.get_ratios": "Looking for the ratios",
+        "questions.step.search_notes": "Searching the notes",
+        "questions.step.writing": "The local LLM is writing the answer",
+        "questions.step.again": "The answer was refused by the checks: writing another one",
+        "questions.one_at_a_time": "Wait for the answer to the question before.",
         "questions.not_verified": "⚠ Uses figures you have not accepted yet.",
         "questions.no_notes": (
             "The notes of this document are not indexed: the agent cannot search them. Delete the "
@@ -217,13 +226,30 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.no_summary": "No summary.",
         "report.alerts": "Alerts",
         "report.no_alert": "No alert.",
+        "report.not_compared": (
+            "Comparison not possible: the {year} figures are not accepted. Ratios concerned: "
+            "{names}."
+        ),
+        "report.accept_before": (
+            "The report cannot compare with {year}: figures of {count} ratios are not accepted "
+            "for that year. Accept them in the Ratios tab: {names}."
+        ),
         "report.alert.negative_equity": "{subject} is negative.",
         "report.alert.net_loss": "{subject} is a loss.",
         "report.alert.negative_divisor": (
             "{subject}: its divisor is negative, so its sign says the opposite of what it seems."
         ),
-        "report.alert.strong_rise": "{subject} rose by more than 25 % over the previous period.",
-        "report.alert.strong_fall": "{subject} fell by more than 25 % over the previous period.",
+        "report.alert.strong_rise": (
+            "{subject}: strong rise, from {previous} ({before}) to {value} ({year})."
+        ),
+        "report.alert.strong_fall": (
+            "{subject}: strong fall, from {previous} ({before}) to {value} ({year})."
+        ),
+        "report.amount_in": "{amount} in {year}",
+        "report.strong_change": (
+            "A change is called strong when a ratio moves by more than {share} % of its previous "
+            "value."
+        ),
         "report.figures": "Key figures",
         "report.figure": "Figure",
         "report.in_dinars": "Amounts in dinars, as accepted by the analyst.",
@@ -246,7 +272,19 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.no_figure": "No accepted figure yet: accept figures in the Ratios tab first.",
         "report.verified": "{verified} of {total} ratios with all their figures accepted.",
         "report.write_summary": "Write the summary with the LLM",
-        "report.writing": "The local LLM is writing the summary…",
+        "report.writing": (
+            "The local LLM is writing the summary, usually 1 to 3 minutes: you can keep working"
+        ),
+        "report.summary_ready": "The summary is ready.",
+        "report.other_draft": (
+            "The LLM's summary is ready. You wrote your own meanwhile, so it was not replaced:\n\n"
+            "{draft}"
+        ),
+        "report.use_draft": "Use this text",
+        "report.keep_mine": "Keep mine",
+        "report.figures_changed": (
+            "The accepted figures changed since this summary was asked for: write it again."
+        ),
         "report.summary_refused": (
             "The LLM's drafts were refused ({problems}): write the summary yourself."
         ),
@@ -260,7 +298,6 @@ TEXTS: dict[str, dict[str, str]] = {
     FRENCH: {
         # Sidebar
         "language": "Langue",
-        "documents": "Documents",
         "upload": "Charger des états financiers (PDF)",
         "process": "Traiter ce fichier",
         "uploaded": "Fichier chargé : le traitement a commencé.",
@@ -280,6 +317,30 @@ TEXTS: dict[str, dict[str, str]] = {
             "corrections. Le PDF sur votre ordinateur n'est pas touché."
         ),
         "delete": "Le supprimer",
+        # L'écran
+        "choose_document": "Changer de document",
+        "subtitle": "{period} · {accepted} chiffres acceptés sur {total}",
+        "working": "{doing}… {seconds} s",
+        "working_on_both": (
+            "Le LLM travaille aussi sur autre chose pour ce document : l'un attend l'autre."
+        ),
+        "api_unreachable": (
+            "L'API ne répond pas : elle démarre, ou elle n'est pas lancée. Cette page s'ouvre "
+            "toute seule quand elle est prête."
+        ),
+        "to_look_at": "À regarder",
+        "read_toggle": "Montrer la lecture brute de chaque page (avancé)",
+        "point_at_a_row": (
+            "Passez la souris sur une ligne : ses montants sont surlignés dans la page du PDF."
+        ),
+        "corrected_from": "Lu dans le PDF : {printed}",
+        "cut_from_the_pdf": (
+            "Ces lignes sont découpées dans le PDF. Celles du haut sont divisées par celles du bas."
+        ),
+        "accept_figures": "Accepter ces chiffres ({count})",
+        "ratio_accepted": "Les chiffres de ce ratio sont acceptés.",
+        "terms_explained": "Que veut dire chaque terme ?",
+        "change_figure": "Vérifier ou changer un chiffre de ce ratio",
         # Header and processing
         "scanned_notice": (
             "Document scanné : ses pages ont été lues par OCR. Comparez chaque montant et sa "
@@ -298,7 +359,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "processing_failed": (
             "Le traitement a échoué. L'erreur est enregistrée dans les étapes du traitement."
         ),
-        "values": "Valeurs",
         "missing": "Champs obligatoires manquants",
         "missing_required": (
             "Non trouvés automatiquement : {fields}. Cherchez-les dans le PDF : les ratios qui "
@@ -307,7 +367,7 @@ TEXTS: dict[str, dict[str, str]] = {
         # Tabs
         "tab.document": "Document",
         "tab.read": "1 · Lu par Docling",
-        "tab.processed": "2 · Après traitement",
+        "tab.verify": "Vérifier",
         # Document tab
         "whole_pdf": "Le PDF complet",
         "pdf_gone": "Le PDF de ce document n'est plus stocké.",
@@ -356,9 +416,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "statement_page": "Page d'état financier",
         "statement_option": "Page {number} · {name}",
         "legend": (
-            "Orange : montant non utilisé par le pipeline · Vert : corrigé par vous · Gris : nom "
-            "ajouté à une ligne imprimée sans libellé · Autres montants : lus tels "
-            "qu'imprimés. Comparez-les avec la page du PDF."
+            "Souligné en pointillés : montant lu, mais aucun ratio ou contrôle n'en a besoin · "
+            "Souligné en vert : corrigé par vous · Italique : nom ajouté à une ligne imprimée "
+            "sans libellé."
         ),
         "edit.toggle": "Corriger le tableau",
         "edit.explained": (
@@ -367,24 +427,12 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "edit.count": "{count} cellule(s) modifiée(s), pas encore enregistrée(s).",
         "edit.save": "Enregistrer les corrections",
-        "edit.corrected": "Corrigé par l'analyste : **{text}** · lu dans le PDF : {printed}",
         "accept_page": "Valider les {count} chiffre(s) de cette page",
         "page_accepted": "Les {count} chiffres de cette page sont validés.",
         "report.corrected": "* Corrigé par l'analyste : la lecture automatique était différente.",
         "no_table": "Aucun tableau n'a été trouvé sur cette page.",
-        "click_amount": "Cliquez sur un montant du tableau : il est encadré en bleu sur la page.",
-        "not_read_cell": (
-            "**{text}** n'a pas été utilisé par le pipeline ({reason}). "
-            "Si un champ obligatoire en a besoin, ajoutez-le ci-dessous avec la page {page}."
-        ),
-        "not_an_amount": "« {text} » n'est pas un montant lu par le pipeline.",
-        "value_details": (
-            "**{label}** · {period}{column} · lu comme **{raw}** · source : {source}"
-        ),
-        "other_column": ", colonne {type}",
         # Ratios tab
-        "tab.ratios": "3 · Ratios",
-        "period": "Période",
+        "tab.ratios": "Ratios",
         "not_calculable": "non calculable",
         "formula": "Formule",
         "calculation": "Calcul",
@@ -427,21 +475,13 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "figure_not_found": "Non trouvé par le pipeline : cliquez sur sa cellule dans le tableau.",
         "column.accepted": "Accepté",
-        "ratios_explained": (
-            "Choisissez un ratio : chaque chiffre dont il a besoin montre en bleu, dans son "
-            "tableau, la ligne proposée par le pipeline (dictionnaire et LLM). Acceptez-la, ou "
-            "cliquez sur la bonne cellule pour la prendre à sa place. Un chiffre accepté une fois"
-            " l'est pour tous les ratios qui l'utilisent."
-        ),
         "ratios_accepted": "{accepted} ratios calculables acceptés sur {total}",
         "ratio": "Ratio",
-        "figures": "Chiffres de ce ratio",
         "figures_accepted": "{accepted} chiffres acceptés sur {total}",
         "figure_explained": (
-            "En bleu, la ligne proposée pour ce chiffre. Si elle est fausse, cliquez sur la bonne"
+            "Surlignée, la ligne proposée pour ce chiffre. Si elle est fausse, cliquez sur la bonne"
             " cellule."
         ),
-        "all_ratios": "Ratios calculés",
         # Rapport
         "tab.questions": "Questions",
         "questions.explained": (
@@ -454,7 +494,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "questions.where.all": "Tout le document",
         "questions.where.notes": "Notes seulement",
         "questions.ask": "Votre question sur ce document",
-        "questions.searching": "Le LLM local cherche dans le document…",
+        "questions.step.None": "Le LLM local démarre",
+        "questions.step.choosing": "Le LLM local choisit où chercher",
+        "questions.step.get_values": "Recherche des chiffres",
+        "questions.step.get_ratios": "Recherche des ratios",
+        "questions.step.search_notes": "Recherche dans les notes",
+        "questions.step.writing": "Le LLM local écrit la réponse",
+        "questions.step.again": "Réponse refusée par les contrôles : il en écrit une autre",
+        "questions.one_at_a_time": "Attendez la réponse à la question précédente.",
         "questions.not_verified": "⚠ Utilise des chiffres que vous n'avez pas encore acceptés.",
         "questions.no_notes": (
             "Les notes de ce document ne sont pas indexées : l'agent ne peut pas y chercher. "
@@ -483,14 +530,30 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.no_summary": "Pas de résumé.",
         "report.alerts": "Alertes",
         "report.no_alert": "Aucune alerte.",
+        "report.not_compared": (
+            "Comparaison impossible : chiffres de {year} non acceptés. Ratios concernés : {names}."
+        ),
+        "report.accept_before": (
+            "Le rapport ne peut pas comparer avec {year} : les chiffres de {count} ratio(s) ne "
+            "sont pas acceptés pour cette année. Acceptez-les dans l'onglet Ratios : {names}."
+        ),
         "report.alert.negative_equity": "{subject} : négatif.",
         "report.alert.net_loss": "{subject} : perte.",
         "report.alert.negative_divisor": (
             "{subject} : son diviseur est négatif, son signe dit donc le contraire de ce qu'il "
             "semble."
         ),
-        "report.alert.strong_rise": "{subject} : hausse de plus de 25 % sur la période précédente.",
-        "report.alert.strong_fall": "{subject} : baisse de plus de 25 % sur la période précédente.",
+        "report.alert.strong_rise": (
+            "{subject} : forte hausse, de {previous} ({before}) à {value} ({year})."
+        ),
+        "report.alert.strong_fall": (
+            "{subject} : forte baisse, de {previous} ({before}) à {value} ({year})."
+        ),
+        "report.amount_in": "{amount} en {year}",
+        "report.strong_change": (
+            "Un changement est dit fort quand un ratio varie de plus de {share} % de sa valeur "
+            "précédente."
+        ),
         "report.figures": "Chiffres clés",
         "report.figure": "Chiffre",
         "report.in_dinars": "Montants en dinars, tels qu'acceptés par l'analyste.",
@@ -516,7 +579,20 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "report.verified": "{verified} ratios sur {total} avec tous leurs chiffres acceptés.",
         "report.write_summary": "Écrire le résumé avec le LLM",
-        "report.writing": "Le LLM local écrit le résumé…",
+        "report.writing": (
+            "Le LLM local écrit le résumé, en général 1 à 3 minutes : vous pouvez continuer à "
+            "travailler"
+        ),
+        "report.summary_ready": "Le résumé est prêt.",
+        "report.other_draft": (
+            "Le résumé du LLM est prêt. Vous avez écrit le vôtre entre-temps, il n'a donc pas été "
+            "remplacé :\n\n{draft}"
+        ),
+        "report.use_draft": "Prendre ce texte",
+        "report.keep_mine": "Garder le mien",
+        "report.figures_changed": (
+            "Les chiffres acceptés ont changé depuis la demande de ce résumé : faites-le réécrire."
+        ),
         "report.summary_refused": (
             "Les propositions du LLM ont été refusées ({problems}) : écrivez le résumé vous-même."
         ),

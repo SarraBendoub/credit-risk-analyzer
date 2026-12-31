@@ -1,19 +1,25 @@
 """The REST API: the single entry point of the application."""
 
+import json
+import logging
 import re
+from collections.abc import Iterator
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
+from queue import Queue
+from threading import Thread
 from typing import Annotated, Literal
 
 import httpx
 import ollama
 import pypdfium2 as pdfium
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, UploadFile
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from credit_risk.agent.graph import DocumentAgent
+from credit_risk.agent.graph import Answer, DocumentAgent
 from credit_risk.agent.local import local_agent
 from credit_risk.agent.tools import notes_indexed
 from credit_risk.api.schemas import (
@@ -49,7 +55,7 @@ from credit_risk.db.models import (
     Report,
     StepRun,
 )
-from credit_risk.db.session import get_session
+from credit_risk.db.session import SessionLocal, get_session
 from credit_risk.figures import ratio_fields, real_figures
 from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBLE
 from credit_risk.pipeline.edits import EditError, edit_table
@@ -66,6 +72,7 @@ from credit_risk.statement_types import StatementType, normalize_label
 from credit_risk.storage import compute_hash, save_file
 from credit_risk.tracing import start_tracing
 
+logger = logging.getLogger(__name__)
 app = FastAPI(title="Credit Risk Analyzer")
 
 AWAITING_REVIEW = "awaiting_review"
@@ -748,6 +755,10 @@ def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
 # --- Questions -----------------------------------------------------------------------
 
 
+LLM_ERRORS = (ConnectionError, httpx.HTTPError, ollama.ResponseError)
+LLM_SILENT = "The local LLM does not answer: is Ollama running?"
+
+
 def question_agent(session: Session, document_id: int) -> DocumentAgent:
     """The agent that answers questions; replaced in the tests."""
     start_tracing()  # each question is traced in MLflow
@@ -762,8 +773,49 @@ def ask_question(document_id: int, asked: QuestionIn, session: SessionDependency
     try:
         agent = question_agent(session, document_id)
         answer = agent.ask(asked.question, asked.language, asked.notes_only)
-    except (ConnectionError, httpx.HTTPError, ollama.ResponseError) as error:
-        raise HTTPException(503, "The local LLM does not answer: is Ollama running?") from error
+    except LLM_ERRORS as error:
+        raise HTTPException(503, LLM_SILENT) from error
+    return answer_out(session, document_id, answer)
+
+
+@app.post("/documents/{document_id}/questions/followed")
+def ask_and_follow(
+    document_id: int, asked: QuestionIn, session: SessionDependency
+) -> StreamingResponse:
+    """The same answer, preceded by the steps of the agent: one JSON object per line,
+    {"step": ...} while it works, then {"answer": ...} or {"error": ...}."""
+    require_review(get_document(session, document_id))
+    told: Queue[dict] = Queue()
+
+    def work() -> None:
+        # Its own session: the one of the request can be closed before the answer is ready.
+        try:
+            with SessionLocal() as own:
+                answer = question_agent(own, document_id).ask(
+                    asked.question,
+                    asked.language,
+                    asked.notes_only,
+                    follow=lambda step: told.put({"step": step}),
+                )
+                told.put({"answer": answer_out(own, document_id, answer).model_dump()})
+        except LLM_ERRORS:
+            told.put({"error": LLM_SILENT})
+        except Exception:  # the line must end with something, or the screen waits forever
+            logger.exception("The question could not be answered")
+            told.put({"error": "The question could not be answered: see the API's log."})
+
+    def lines() -> Iterator[str]:
+        Thread(target=work, daemon=True).start()
+        while True:
+            line = told.get()
+            yield json.dumps(line) + "\n"
+            if "step" not in line:
+                return
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson")
+
+
+def answer_out(session: Session, document_id: int, answer: Answer) -> AnswerOut:
     return AnswerOut(
         text=answer.text,
         checked=answer.checked,
@@ -830,7 +882,10 @@ def write_summary(
     It is not saved: the analyst reads it, edits it, then creates the report."""
     content = report_content(session, get_document(session, document_id))
     writer = summary_writer()
-    draft = writer.write(content, language)
+    try:
+        draft = writer.write(content, language)
+    except LLM_ERRORS as error:
+        raise HTTPException(503, LLM_SILENT) from error
     return SummaryOut(
         text=draft.text,
         template=draft.template,
