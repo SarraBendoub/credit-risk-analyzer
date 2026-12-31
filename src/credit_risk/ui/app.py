@@ -473,10 +473,11 @@ with ratios_tab:
         done = sum(1 for ratio in calculable if ratio["accepted"])
         st.caption(t("ratios_accepted", accepted=done, total=len(calculable)))
 
-        # The others come last: the analyst can still click a figure the pipeline missed.
-        ratio = st.selectbox(
-            t("ratio"), calculable + others, format_func=ratio_option, key=f"ratio_{period}"
-        )
+        # The others are listed on request only: to click a figure the pipeline missed.
+        listed = calculable
+        if others and (st.toggle(t("ratios_show_others"), key="ratio_others") or not calculable):
+            listed = calculable + others
+        ratio = st.selectbox(t("ratio"), listed, format_func=ratio_option, key=f"ratio_{period}")
         st.write(word(language, "meaning", ratio["ratio"]))
         st.caption(f"{t('formula')} : `{ratio['formula']}`")
         if "negative_divisor" in ratio["warnings"]:

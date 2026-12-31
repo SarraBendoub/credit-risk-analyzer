@@ -583,6 +583,13 @@ def test_a_ratio_without_a_value_says_what_the_tables_do_not_give():
 
 
 def test_the_ratios_not_calculable_are_listed_apart(screen):
+    def choices() -> list[str]:
+        return next(box for box in screen.tabs[3].selectbox if box.label == "Ratio").options
+
+    assert choices()
+    assert not any("not calculable" in option for option in choices())
+    screen.toggle(key="ratio_others").set_value(True).run()
+    assert any("not calculable" in option for option in choices())
     listed = [box.label for box in screen.tabs[3].expander]
     assert not any("not calculable" in label for label in listed)
     assert any(label.startswith("Not calculable from the statement tables") for label in listed)

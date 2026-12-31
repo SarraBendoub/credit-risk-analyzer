@@ -137,6 +137,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "missing_figures": "not in the statement tables: {fields}",
         "division_by_zero": "its divisor is zero",
         "no_financial_expenses": "no net financial expenses in the income statement",
+        "ratios_show_others": "A figure is in a table but was missed: show the other ratios too",
         "ratios_left_out": "Not calculable from the statement tables ({count})",
         "ratios_left_out_explained": (
             "Ratios use the figures of the statement tables only, not those of the notes."
@@ -381,6 +382,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "missing_figures": "absent des tableaux des états financiers : {fields}",
         "division_by_zero": "son diviseur est nul",
         "no_financial_expenses": "pas de charges financières nettes dans l'état de résultat",
+        "ratios_show_others": (
+            "Un chiffre est dans un tableau mais n'a pas été lu : montrer aussi les autres ratios"
+        ),
         "ratios_left_out": "Non calculables à partir des tableaux ({count})",
         "ratios_left_out_explained": (
             "Les ratios utilisent seulement les chiffres des tableaux des états financiers, pas "
