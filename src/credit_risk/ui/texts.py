@@ -155,6 +155,27 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "all_ratios": "All ratios",
         # Report
+        "tab.questions": "Questions",
+        "questions.explained": (
+            "Ask about this document: the local LLM answers from its figures, ratios and notes, "
+            "and cites the page. Write a full question each time: it does not remember the "
+            "ones before. It can be wrong: check the page. It never decides on a loan."
+        ),
+        "questions.where": "Search in",
+        "questions.where.all": "Whole document",
+        "questions.where.notes": "Notes only",
+        "questions.ask": "Your question on this document",
+        "questions.searching": "The local LLM is looking in the document…",
+        "questions.not_verified": "⚠ Uses figures you have not accepted yet.",
+        "questions.no_notes": (
+            "The notes of this document are not indexed: the agent cannot search them. Delete the "
+            "document and upload it again to index them (accepted figures are lost)."
+        ),
+        "questions.page": "See page {number}",
+        "questions.example.revenue": "What is the revenue for {year}?",
+        "questions.example.equity": "What is the return on equity in {year}?",
+        "questions.example.guarantees": "What guarantees did the company give to its lenders?",
+        "questions.example.related_parties": "What are the transactions with related parties?",
         "tab.report": "Report",
         "report.title": "Financial analysis report",
         "report.company": "Company: {value}",
@@ -367,6 +388,31 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "all_ratios": "Tous les ratios",
         # Rapport
+        "tab.questions": "Questions",
+        "questions.explained": (
+            "Posez une question sur ce document : le LLM local répond à partir des chiffres, des "
+            "ratios et des notes, et cite la page. Écrivez une question complète à chaque fois : "
+            "il ne se souvient pas des précédentes. Il peut se tromper : vérifiez la page. Il ne "
+            "décide jamais d'un crédit."
+        ),
+        "questions.where": "Chercher dans",
+        "questions.where.all": "Tout le document",
+        "questions.where.notes": "Notes seulement",
+        "questions.ask": "Votre question sur ce document",
+        "questions.searching": "Le LLM local cherche dans le document…",
+        "questions.not_verified": "⚠ Utilise des chiffres que vous n'avez pas encore acceptés.",
+        "questions.no_notes": (
+            "Les notes de ce document ne sont pas indexées : l'agent ne peut pas y chercher. "
+            "Supprimez le document et déposez-le à nouveau pour les indexer (les chiffres "
+            "acceptés sont perdus)."
+        ),
+        "questions.page": "Voir la page {number}",
+        "questions.example.revenue": "Quel est le chiffre d'affaires de {year} ?",
+        "questions.example.equity": "Quelle est la rentabilité des capitaux propres en {year} ?",
+        "questions.example.guarantees": (
+            "Quelles garanties la société a-t-elle données à ses prêteurs ?"
+        ),
+        "questions.example.related_parties": "Quelles sont les opérations avec les parties liées ?",
         "tab.report": "Rapport",
         "report.title": "Rapport d'analyse financière",
         "report.company": "Société : {value}",
@@ -463,7 +509,6 @@ WORDS: dict[str, dict[str, str]] = {
         "status.queued": "queued",
         "status.processing": "processing",
         "status.awaiting_review": "awaiting review",
-        "status.validated": "validated",
         "status.failed": "failed",
         # Document kind
         "doc_kind.digital": "digital PDF",
@@ -572,7 +617,6 @@ WORDS: dict[str, dict[str, str]] = {
         "status.queued": "en attente",
         "status.processing": "en cours de traitement",
         "status.awaiting_review": "à vérifier",
-        "status.validated": "validé",
         "status.failed": "échec",
         "doc_kind.digital": "PDF numérique",
         "doc_kind.scanned": "scanné",

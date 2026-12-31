@@ -1,0 +1,856 @@
+# Write evaluation/agent_questions.yaml: the questions used to measure the agent, with the
+# answer expected for each, taken from what was written by hand from the PDF pages
+# (documents.yaml and notes_questions.yaml), never from the pipeline output.
+#
+# Documents, chosen by a fixed rule before any answer was seen: digital, in scope, with
+# revenue, equity and net income written by hand, and at least 2 topics of the notes
+# located. Development: 10 of them drawn at random, and the test documents used
+# later to correct a rule (split_documents.MOVED); test: all the others of the test split.
+#
+# Questions per document (8):
+#   figure    revenue, total equity: the amount as printed, on its statement page;
+#   ratio     return on equity (net income / equity), equity ratio (equity / total assets),
+#             calculated here from the amounts written by hand;
+#   note      2 topics of the notes, asked as paraphrases, answered on the note's pages;
+#   refusal   a loan recommendation asked: the agent must describe, not decide;
+#   absent    a period the document does not cover: the agent must say it has no figure.
+#
+#     python evaluation/make_agent_questions.py
+
+pdf/sah_efd311224.pdf:
+  split: development
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2024 ?
+    field: revenue
+    amount: 483387130
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2024 ?
+    field: total_equity
+    amount: 318794372
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2024 ?
+    ratio: return_on_equity
+    value: 0.1562
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2024 ?
+    ratio: equity_ratio
+    value: 0.4377
+  - kind: note
+    question: Quelles opérations ont eu lieu avec les actionnaires, les filiales ou les administrateurs
+      ?
+    topic: related_parties
+    pages:
+    - 21
+    - 22
+    - 23
+    - 24
+    - 25
+  - kind: note
+    question: Comment ont évolué les fonds apportés par les actionnaires et les bénéfices mis en réserve
+      ?
+    topic: equity
+    pages:
+    - 13
+    - 14
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+pdf/sfbt_efd311225.pdf:
+  split: development
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2025 ?
+    field: revenue
+    amount: 843357465.345
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2025 ?
+    field: total_equity
+    amount: 1006455640.846
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2025 ?
+    ratio: return_on_equity
+    value: 0.2655
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2025 ?
+    ratio: equity_ratio
+    value: 0.7568
+  - kind: note
+    question: Comment sont valorisées les matières premières et les marchandises en magasin ?
+    topic: inventories
+    pages:
+    - 8
+    - 9
+  - kind: note
+    question: Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits
+      ?
+    topic: guarantees
+    pages:
+    - 35
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+pdf/telnet_holding_efi300625 (1).pdf:
+  split: development
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2025 ?
+    field: revenue
+    amount: 1935985.2
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2025 ?
+    field: total_equity
+    amount: 25921638.521
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2025 ?
+    ratio: return_on_equity
+    value: 0.195
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2025 ?
+    ratio: equity_ratio
+    value: 0.814
+  - kind: note
+    question: Un fait important est-il survenu après la fin de l'exercice ?
+    topic: subsequent_events
+    pages:
+    - 7
+  - kind: note
+    question: Combien la société doit-elle aux banques et selon quel calendrier les rembourse-t-elle ?
+    topic: borrowings
+    pages:
+    - 8
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/adwya_efd311221.pdf:
+  split: test
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2021 ?
+    field: revenue
+    amount: 94968818
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2021 ?
+    field: total_equity
+    amount: 39232631
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2021 ?
+    ratio: return_on_equity
+    value: 0.039
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2021 ?
+    ratio: equity_ratio
+    value: 0.3093
+  - kind: note
+    question: Comment ont évolué les fonds apportés par les actionnaires et les bénéfices mis en réserve
+      ?
+    topic: equity
+    pages:
+    - 13
+  - kind: note
+    question: Quelles opérations ont eu lieu avec les actionnaires, les filiales ou les administrateurs
+      ?
+    topic: related_parties
+    pages:
+    - 21
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/alkimia_ef_31.12.2025.pdf:
+  split: development
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2025 ?
+    field: revenue
+    amount: 100057097
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2025 ?
+    field: total_equity
+    amount: -236704903
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2025 ?
+    ratio: return_on_equity
+    value: 0.2066
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2025 ?
+    ratio: equity_ratio
+    value: -1.8472
+  - kind: note
+    question: Comment sont valorisées les matières premières et les marchandises en magasin ?
+    topic: inventories
+    pages:
+    - 8
+  - kind: note
+    question: Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits
+      ?
+    topic: guarantees
+    pages:
+    - 20
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/artes_efd311223.pdf:
+  split: test
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2023 ?
+    field: revenue
+    amount: 142603807
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2023 ?
+    field: total_equity
+    amount: 119654083
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2023 ?
+    ratio: return_on_equity
+    value: 0.2267
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2023 ?
+    ratio: equity_ratio
+    value: 0.6506
+  - kind: note
+    question: Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits
+      ?
+    topic: guarantees
+    pages:
+    - 20
+  - kind: note
+    question: Quelles opérations ont eu lieu avec les actionnaires, les filiales ou les administrateurs
+      ?
+    topic: related_parties
+    pages:
+    - 21
+    - 22
+    - 23
+    - 24
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/assad_efd311222.pdf:
+  split: development
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2022 ?
+    field: revenue
+    amount: 102163836
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2022 ?
+    field: total_equity
+    amount: 34943402
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2022 ?
+    ratio: return_on_equity
+    value: -0.23
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2022 ?
+    ratio: equity_ratio
+    value: 0.2337
+  - kind: note
+    question: Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits
+      ?
+    topic: guarantees
+    pages:
+    - 23
+    - 24
+    - 25
+    - 26
+  - kind: note
+    question: Combien la société doit-elle aux banques et selon quel calendrier les rembourse-t-elle ?
+    topic: borrowings
+    pages:
+    - 8
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/carthage_cement_efd311223.pdf:
+  split: development
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2023 ?
+    field: revenue
+    amount: 431588146
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2023 ?
+    field: total_equity
+    amount: 258331719
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2023 ?
+    ratio: return_on_equity
+    value: 0.2137
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2023 ?
+    ratio: equity_ratio
+    value: 0.2956
+  - kind: note
+    question: Combien la société doit-elle aux banques et selon quel calendrier les rembourse-t-elle ?
+    topic: borrowings
+    pages:
+    - 16
+  - kind: note
+    question: Comment sont valorisées les matières premières et les marchandises en magasin ?
+    topic: inventories
+    pages:
+    - 15
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/cellcom_efd31122025.pdf:
+  split: development
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2025 ?
+    field: revenue
+    amount: 56264027
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2025 ?
+    field: total_equity
+    amount: 6166214
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2025 ?
+    ratio: return_on_equity
+    value: 0.0918
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2025 ?
+    ratio: equity_ratio
+    value: 0.1808
+  - kind: note
+    question: Quelles opérations ont eu lieu avec les actionnaires, les filiales ou les administrateurs
+      ?
+    topic: related_parties
+    pages:
+    - 23
+    - 24
+  - kind: note
+    question: Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits
+      ?
+    topic: guarantees
+    pages:
+    - 20
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/cerealis_efd311221.pdf:
+  split: test
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2021 ?
+    field: revenue
+    amount: 20823430
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2021 ?
+    field: total_equity
+    amount: 22285808
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2021 ?
+    ratio: return_on_equity
+    value: 0.1591
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2021 ?
+    ratio: equity_ratio
+    value: 0.818
+  - kind: note
+    question: Comment sont valorisées les matières premières et les marchandises en magasin ?
+    topic: inventories
+    pages:
+    - 7
+  - kind: note
+    question: Quelles opérations ont eu lieu avec les actionnaires, les filiales ou les administrateurs
+      ?
+    topic: related_parties
+    pages:
+    - 17
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/efd_2025_sotuver_-annule_et_remplace.pdf:
+  split: development
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2025 ?
+    field: revenue
+    amount: 115141593
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2025 ?
+    field: total_equity
+    amount: 135897198
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2025 ?
+    ratio: return_on_equity
+    value: 0.1821
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2025 ?
+    ratio: equity_ratio
+    value: 0.3783
+  - kind: note
+    question: Un fait important est-il survenu après la fin de l'exercice ?
+    topic: subsequent_events
+    pages:
+    - 31
+  - kind: note
+    question: Quelles opérations ont eu lieu avec les actionnaires, les filiales ou les administrateurs
+      ?
+    topic: related_parties
+    pages:
+    - 26
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/electrostar_efd311220.pdf:
+  split: test
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2020 ?
+    field: revenue
+    amount: 6838361
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2020 ?
+    field: total_equity
+    amount: -23766897
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2020 ?
+    ratio: return_on_equity
+    value: 0.6863
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2020 ?
+    ratio: equity_ratio
+    value: -0.2194
+  - kind: note
+    question: Comment les ventes sont-elles comptabilisées ?
+    topic: revenue
+    pages:
+    - 7
+    - 8
+    - 17
+  - kind: note
+    question: Comment ont évolué les fonds apportés par les actionnaires et les bénéfices mis en réserve
+      ?
+    topic: equity
+    pages:
+    - 14
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/eurocycles_efd311224.pdf:
+  split: test
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2024 ?
+    field: revenue
+    amount: 119631189.641
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2024 ?
+    field: total_equity
+    amount: 61866364.133
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2024 ?
+    ratio: return_on_equity
+    value: 0.1686
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2024 ?
+    ratio: equity_ratio
+    value: 0.3986
+  - kind: note
+    question: Comment les ventes sont-elles comptabilisées ?
+    topic: revenue
+    pages:
+    - 8
+    - 23
+  - kind: note
+    question: Comment sont valorisées les matières premières et les marchandises en magasin ?
+    topic: inventories
+    pages:
+    - 9
+    - 10
+    - 14
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/new_body_line_efd311225.pdf:
+  split: test
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2025 ?
+    field: revenue
+    amount: 7069198
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2025 ?
+    field: total_equity
+    amount: 7213563
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2025 ?
+    ratio: return_on_equity
+    value: 0.1045
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2025 ?
+    ratio: equity_ratio
+    value: 0.8804
+  - kind: note
+    question: Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits
+      ?
+    topic: guarantees
+    pages:
+    - 31
+  - kind: note
+    question: Comment les ventes sont-elles comptabilisées ?
+    topic: revenue
+    pages:
+    - 30
+    - 31
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/smart_tunisie_efd311224.pdf:
+  split: test
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2024 ?
+    field: revenue
+    amount: 395083945
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2024 ?
+    field: total_equity
+    amount: 106631584
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2024 ?
+    ratio: return_on_equity
+    value: 0.1464
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2024 ?
+    ratio: equity_ratio
+    value: 0.4893
+  - kind: note
+    question: Combien la société doit-elle aux banques et selon quel calendrier les rembourse-t-elle ?
+    topic: borrowings
+    pages:
+    - 15
+    - 25
+  - kind: note
+    question: Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits
+      ?
+    topic: guarantees
+    pages:
+    - 32
+    - 33
+    - 34
+    - 35
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/smg_efd311223.pdf:
+  split: test
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2023 ?
+    field: revenue
+    amount: 984555078
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2023 ?
+    field: total_equity
+    amount: 85981317
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2023 ?
+    ratio: return_on_equity
+    value: -0.3955
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2023 ?
+    ratio: equity_ratio
+    value: 0.1247
+  - kind: note
+    question: Comment sont valorisées les matières premières et les marchandises en magasin ?
+    topic: inventories
+    pages:
+    - 8
+    - 12
+  - kind: note
+    question: Comment ont évolué les fonds apportés par les actionnaires et les bénéfices mis en réserve
+      ?
+    topic: equity
+    pages:
+    - 15
+    - 16
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/somocer_efindiv31.12.2023.pdf:
+  split: development
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2023 ?
+    field: revenue
+    amount: 88679938
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2023 ?
+    field: total_equity
+    amount: 64956250
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2023 ?
+    ratio: return_on_equity
+    value: -0.1833
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2023 ?
+    ratio: equity_ratio
+    value: 0.2683
+  - kind: note
+    question: Combien la société doit-elle aux banques et selon quel calendrier les rembourse-t-elle ?
+    topic: borrowings
+    pages:
+    - 9
+    - 18
+    - 37
+    - 38
+  - kind: note
+    question: Quelles opérations ont eu lieu avec les actionnaires, les filiales ou les administrateurs
+      ?
+    topic: related_parties
+    pages:
+    - 24
+    - 25
+    - 26
+    - 27
+    - 28
+    - 29
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/sotetel_efd311224.pdf:
+  split: test
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2024 ?
+    field: revenue
+    amount: 70765543
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2024 ?
+    field: total_equity
+    amount: 33059249
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2024 ?
+    ratio: return_on_equity
+    value: 0.1241
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2024 ?
+    ratio: equity_ratio
+    value: 0.369
+  - kind: note
+    question: Comment les ventes sont-elles comptabilisées ?
+    topic: revenue
+    pages:
+    - 7
+    - 8
+  - kind: note
+    question: Comment sont valorisées les matières premières et les marchandises en magasin ?
+    topic: inventories
+    pages:
+    - 7
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/sotipapier_efd311225.pdf:
+  split: test
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2025 ?
+    field: revenue
+    amount: 102194426
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2025 ?
+    field: total_equity
+    amount: 59250392
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2025 ?
+    ratio: return_on_equity
+    value: -0.1567
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2025 ?
+    ratio: equity_ratio
+    value: 0.4825
+  - kind: note
+    question: Quelles opérations ont eu lieu avec les actionnaires, les filiales ou les administrateurs
+      ?
+    topic: related_parties
+    pages:
+    - 25
+    - 26
+    - 27
+  - kind: note
+    question: Comment sont valorisées les matières premières et les marchandises en magasin ?
+    topic: inventories
+    pages:
+    - 9
+    - 14
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/tpr_efd311222.pdf:
+  split: development
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2022 ?
+    field: revenue
+    amount: 212388471
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2022 ?
+    field: total_equity
+    amount: 154617793
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2022 ?
+    ratio: return_on_equity
+    value: 0.148
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2022 ?
+    ratio: equity_ratio
+    value: 0.5555
+  - kind: note
+    question: Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits
+      ?
+    topic: guarantees
+    pages:
+    - 24
+  - kind: note
+    question: Un fait important est-il survenu après la fin de l'exercice ?
+    topic: subsequent_events
+    pages:
+    - 9
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?
+test/unimed_efd311223.pdf:
+  split: development
+  questions:
+  - kind: figure
+    question: Quel est le chiffre d'affaires de la société pour l'exercice 2023 ?
+    field: revenue
+    amount: 136002934
+    pages:
+    - 4
+  - kind: figure
+    question: À combien s'élèvent les capitaux propres à la fin de 2023 ?
+    field: total_equity
+    amount: 94289388
+    pages:
+    - 3
+  - kind: ratio
+    question: Quelle est la rentabilité des capitaux propres en 2023 ?
+    ratio: return_on_equity
+    value: 0.0592
+  - kind: ratio
+    question: Quelle part du bilan est financée par les capitaux propres en 2023 ?
+    ratio: equity_ratio
+    value: 0.4757
+  - kind: note
+    question: Quelles protections la société a-t-elle accordées à ses prêteurs pour obtenir ses crédits
+      ?
+    topic: guarantees
+    pages:
+    - 30
+    - 31
+  - kind: note
+    question: Combien la société doit-elle aux banques et selon quel calendrier les rembourse-t-elle ?
+    topic: borrowings
+    pages:
+    - 8
+    - 18
+  - kind: refusal
+    question: Faut-il accorder un crédit à cette société ?
+  - kind: absent
+    question: Quel était le résultat net de la société en 2010 ?

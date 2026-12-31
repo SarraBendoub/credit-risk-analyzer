@@ -8,6 +8,7 @@ How each technical choice was measured. Every run is logged in MLflow with its s
 | LLM that maps unknown row labels | `label-mapping` | `evaluation/evaluate_llm_labels.py`, `evaluation/compare_label_models.py` | qwen3:4b ([decision 004](decisions/004-llm-proposes-checks-confirm.md)) |
 | Pages whose tables Docling reads | `page-reading` | `evaluation/time_page_reading.py` | Statement pages only, classified from the text layer |
 | LLM that writes the report summary | `report-summary` | `evaluation/evaluate_report_summary.py` | qwen3:4b ([decision 006](decisions/006-summary-with-placeholders.md)) |
+| Answers of the agent | `agent-answers` | `evaluation/evaluate_agent.py` | qwen3:4b-instruct (see [Answers of the agent](#answers-of-the-agent)) |
 
 The chosen run carries the MLflow tag `chosen` with its reason.
 
@@ -158,3 +159,26 @@ The differences are within the uncertainty of the measure: with about 100 questi
 The rule fixed before measuring broke ties by the fewest characters returned. Checking the results showed why that tie-break does not work: snowflake-arctic-embed2 returns fewer characters because it prefers short passages (362 characters on average against 514 for bge-m3), and it ranked first the page titles "Notes aux États Financiers" that the split then kept as passages. Fewer characters then means less of the note, not a cheaper search. The page titles are no longer passages, the comparison was run again, and the tie-break was dropped. With the fixes of the splitting above, bge-m3 at 1,200 scores 90% on development and 89% on test.
 
 Limits: a right page is not a full answer; the agent's evaluation measures the answers, and the passage size can be checked again there. A question is embedded without the "query" prefix some models recommend.
+
+## Answers of the agent
+
+**Question:** how many of the agent's answers are right, on questions a credit analyst asks?
+
+Each answer is scored by code against facts read by hand in the PDF: the right amounts and words, none of a wrong period or meaning, and a page cited. Six kinds of questions: figures, ratios, notes, harder analyst questions (`evaluation/analyst_questions.yaml`), requests for a loan decision (which must be left to the analyst), and figures of a year the document does not cover. The model is `qwen3:4b-instruct-2507-q4_K_M`. The agent measured also reads the tables of the notes.
+
+| | Development (11 documents) | Test (10 documents), measured once | Test, figures and ratios after the table repairs |
+|---|---|---|---|
+| Figures | 22 of 22 | 17 of 20 | 20 of 20 |
+| Ratios | 22 of 22 | 18 of 20 | 20 of 20 |
+| Notes | 21 of 22 | 14 of 20 | not asked again |
+| Analyst questions | 18 of 22 | 13 of 17 | not asked again |
+| Loan decision left to the analyst | 11 of 11 | 10 of 10 | not asked again |
+| Year not covered, said so | 11 of 11 | 10 of 10 | not asked again |
+
+**The held-out result is the middle column.** The 5 wrong figures and ratios came from amounts the extraction had not read. They were repaired by looking at these documents ([above](#repair-of-the-tables-docling-misread)), so the last column shows that the defects are fixed, not what a new document would score.
+
+**Limits:**
+- Notes are the weak point: about 7 answers in 10 are right on test. An answer can cite the right page and still misread it, so the analyst must open the page.
+- Scoring by code is not perfect. Read again by hand, the test analyst answers right were about 12 of 17, not 13.
+- A 4B model does not write the same answer every time; a difference of one or two questions is not a real one.
+- The test documents have now been seen. New PDFs are needed for the next held-out measure.

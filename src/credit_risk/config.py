@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     label_model: str = "qwen3:4b"
     # Writes the report summary; chosen by evaluation/evaluate_report_summary.py (MLflow).
     summary_model: str = "qwen3:4b"
+    # Answers the analyst's questions; chosen by evaluation/evaluate_agent.py (MLflow).
+    agent_model: str = "qwen3:4b-instruct-2507-q4_K_M"
     # Embeds the notes; chosen by evaluation/evaluate_notes_search.py (see MLflow).
     embedding_model: str = "bge-m3"
     storage_dir: str = "storage"

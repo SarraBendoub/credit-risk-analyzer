@@ -16,6 +16,7 @@ def test_note_headings_are_recognised():
         "Note N°31 : Production immobilisée",
         "NOTE N° 13 : EMPRUNTS :",
         "B.10 EMPRUNTS",
+        "B-10 Emprunts",
         "R.9 CHARGES FINANCIERES NETTES",
         "R6 – Autres charges d’exploitation :",
         "Note N°13-14 : Autres actifs courants",
@@ -124,3 +125,18 @@ def test_running_headers_and_footers_are_left_out():
     ]
     # On two pages only, a repeated line is kept: it may be part of a note.
     assert len(split_notes(pages[:2])[0].text.splitlines()) == 2
+
+
+def test_a_note_named_by_the_codes_of_its_balance_sheet_lines_has_its_own_heading():
+    # Office Plast, New Body Line: without it, the notes of a page were one passage.
+    text = (
+        "AC05 & AC06 : Immobilisations financières :\nLe solde s'élève à 1 489 338 dinars.\n"
+        "AC07&AC08 : Stocks :\nMoins : Provisions sur stock -16 742 -16 742"
+    )
+    assert [(p.heading, p.text) for p in split_notes([(9, text)])] == [
+        (
+            "AC05 & AC06 : Immobilisations financières",
+            "Le solde s'élève à 1 489 338 dinars.",
+        ),
+        ("AC07&AC08 : Stocks", "Moins : Provisions sur stock -16 742 -16 742"),
+    ]

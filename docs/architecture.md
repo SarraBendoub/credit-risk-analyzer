@@ -216,6 +216,7 @@ A REST API. Request and response formats are validated with Pydantic.
 | `PUT /documents/{id}/figures` | The analyst chooses the table cell (page, table, row, column) that gives a figure for a period; its amount is read by the number parser; the checks run again |
 | `GET /documents/{id}/ratios` | The ratios of each real period, calculated on request from the current figures: value, name, family, unit, meaning, formula, the fields it needs, the figures found with their page, printed text and whether they are accepted, missing fields, warnings, formula version |
 | `POST /documents/{id}/summary` | A summary draft of the local LLM, values put in by code, with the problems of a refused draft; not saved |
+| `POST /documents/{id}/questions` | The agent's checked answer to one question, with the pages it cites and whether it uses figures not accepted yet; each question stands alone, nothing is saved |
 | `POST /documents/{id}/reports` | Make the PDF report from the accepted figures and the summary kept by the analyst; refused for documents out of scope |
 | `GET /documents/{id}/reports` | The reports made for a document |
 | `GET /reports/{id}/file` | A report's PDF |
@@ -238,14 +239,18 @@ flowchart LR
 | Tool | Returns |
 |---|---|
 | `get_values` | The figures of the document's real columns (pro forma left out), for the asked fields and period: as printed, in dinars, with their page and whether the analyst accepted them; the asked fields not found are listed |
-| `get_ratios` | The ratios of each real period, calculated by code from the current figures and written as text ("1,20x", "15,6 %"), with the previous period's value, the change, the figures used with their page, and why a ratio has no value |
+| `get_ratios` | The ratios of each real period, calculated by code from the current figures and written as text ("1,20x", "15,6 %"), with the previous period's value, the change (in points for a percentage, relative otherwise), the figures used with their page, and why a ratio has no value |
 | `search_notes` | The 5 most relevant note passages, with their heading and page. Search by meaning (cosine distance in pgvector) was measured better than by words or hybrid (see [evaluation](evaluation.md#search-of-the-notes)); without the question's embedding, PostgreSQL French full-text search. This is the retrieval (RAG) part of the agent. |
 
 The tools are plain functions (`agent/tools.py`); every fact they return carries its document and page. A wrong argument (an unknown field, ratio or period) gives the LLM a message listing what it can ask instead.
 
+An analyst's words are not always those of the notes ("protections accordées aux prêteurs" for "engagements hors bilan"). For the usual topics (`agent/vocabulary.py`), the code adds the accounting words to the search, always gives the notes with a matching heading and the lines of the document with certain words, and reminds the LLM how to read the note. Code also checks the meaning of an answer (`agent/meaning.py`), for example a commitment received given as one granted.
+
 Unlike the report, the agent also uses figures the analyst has not accepted yet, so that it helps during the review: each such figure, and each ratio using one, is marked as not verified, and the answer must say so. The report stays limited to accepted figures.
 
 The agent only answers from tool results and cites the page of every fact it uses. It never calculates figures itself: amounts, ratios and changes reach it already written by code (decision 003). Every agent run is traced in MLflow.
+
+Code checks each answer before the analyst sees it (`agent/graph.py`): every number and page comes from a tool result, a negative figure of the statements keeps its sign, a change is given in its unit, and no loan decision is recommended. A refused answer is asked again once, then the analyst is told that no checked answer could be written. The **Questions** tab shows the answers with their pages and, told by code, whether they use figures not accepted yet. Questions are independent: the agent has no memory of the ones before, which is how it was measured. The application and the evaluation build the agent in one place (`agent/local.py`). When the pipeline did not read a figure that was asked, the code answers that it was not found automatically and may be in the PDF: the LLM alone said that it was not in the document, which can be false.
 
 ## 9. Quality: evaluation and monitoring
 

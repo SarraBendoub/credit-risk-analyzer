@@ -1,0 +1,140 @@
+# What a right answer to the notes questions of agent_questions.yaml says, read by hand on
+# the PDF pages, never from an answer of the agent. An answer citing the right page can still
+# be wrong (the balance of the year before, dinars given as thousands): only these facts say so.
+#
+# Per document and topic:
+#   all   every entry must be in the answer; "a | b" accepts either wording;
+#   some  at least two of the entries must be in the answer (long lists: any two are enough);
+#   wrong none of these patterns may match: a figure given for what it is not (guarantees
+#         received given as granted, a debt to the State given as owed to the banks);
+#   never none may be in the answer: a figure of another period or scale given as the answer.
+# Text is compared without case nor accents, numbers without their separators.
+
+pdf/sah_efd311224.pdf:
+  related_parties:
+    some: [azur papier, azur detergent, transfleche, azur industrie cosmetique, azur d'articles
+      plastiques, sah de commerce, cote d'ivoire, senegal, mawada, ofok, annarjes, libyen]
+  equity:
+    all: ["84015979", 172867563 | 8401598]
+pdf/sfbt_efd311225.pdf:
+  inventories:
+    all: [cout moyen pondere, inventaire permanent | prix d'achat | cout d'achat]
+  guarantees:
+    all: [neant | aucun | pas accorde | nul]
+    # This amount is discounted bills, not a guarantee given.
+    wrong: ['^(?!.*escompt).*104593532', 'garanties reelles[^.\n]{0,40}104593532']
+pdf/telnet_holding_efi300625 (1).pdf:
+  subsequent_events:
+    all: [15 juillet 2025, dividende | affect]
+    wrong: ['^non\b', 'aucun (?:fait|evenement)']
+  borrowings:
+    all:
+      - aucun emprunt | aucune dette | pas d'emprunt | pas de dette | pas de dettes | pas de concours |
+        0 dinar | 0 dinars | emprunts sont nuls | ne doit rien
+test/alkimia_ef_31.12.2025.pdf:
+  inventories:
+    all: [cout moyen pondere, realisation nette | cout de production | cout historique]
+  guarantees:
+    all: [hypothe, nantissement, stb | societe tunisienne de banque | banque de tunisie]
+test/assad_efd311222.pdf:
+  guarantees:
+    all: [hypothe, nantissement, ubci | attijari | biat | uib | atb | bna]
+  borrowings:
+    all: [27770114 | 23081464]
+test/carthage_cement_efd311223.pdf:
+  borrowings:
+    # The loans at the end of 2023; or their two parts, over and under one year.
+    all: [305113734 | 263425651, 305113734 | 41688083]
+    # The bank overdrafts are 10 879 997; 102 395 227 also holds other financial debts.
+    wrong: ['102395227 (?:dt )?(?:\(page \d+\) )?(?:pour|aux|en|de) (?:les )?concours bancaires(?! et autres)',
+      'concours bancaires(?! et autres)[^.\n;]{0,40}102395227']
+    never: ["336529000"]
+  inventories:
+    all: [cout d'acquisition, cout de production]
+test/cellcom_efd31122025.pdf:
+  related_parties:
+    some: [consulting, cellcom distribution, kasso, shci, cellcom international, retail, ykh
+        distribution, hamila distribution, cote d'ivoire, immobiliere]
+  guarantees:
+    all: [nantissement, 15500000 | fonds de commerce, banque de l'habitat | bh]
+test/efd_2025_sotuver_-annule_et_remplace.pdf:
+  subsequent_events:
+    # The note only says that the statements do not reflect later events.
+    all: [ne refletent pas | ne precise | ne sont pas precis | n'indique | ne mentionne | n'est pas precis]
+    wrong: ['^non\b', 'aucun (?:fait|evenement)[^.\n]{0,30} (?:n.est|n.a|est) (?:pas )?surven']
+  related_parties:
+    some: [sgi | glass industries, omnium, sotuver green, lloyd, cfi]
+test/somocer_efindiv31.12.2023.pdf:
+  borrowings:
+    all: ["18030693"]
+    # 40 833 580 of the 59 319 168 are owed to the State.
+    wrong: ['^(?!.*(?:\betat\b|cnss|fiscal)).*59319168']
+  related_parties:
+    some: [sotemail, a.b.c | abc, sanimed, conditionnement | smc, negoce, trading, somocer transport,
+      somocer france, perimetre de gestion]
+test/tpr_efd311222.pdf:
+  guarantees:
+    all: [hypothe, 22114500 | atb]
+    wrong: ['^(?!.*recu).*248250']  # a guarantee received
+  subsequent_events:
+    all: [n'a pas enregistre | aucun fait | aucun evenement | pas d'evenement | pas enregistre | aucune modification]
+test/unimed_efd311223.pdf:
+  guarantees:
+    all: [hypothe, nantissement, amen bank | 43000000 | kalaa]
+  borrowings:
+    all: [29579876 | 22157873]
+    never: ["32036485"]
+
+# Test documents: written before any answer of the measured agent was read.
+test/adwya_efd311221.pdf:
+  equity:
+    all: ["21528000", 16134290 | 13981490]
+  related_parties:
+    some: [saci, zmerly, matri, jerbi, "383697"]
+test/artes_efd311223.pdf:
+  guarantees:
+    all: [caution, 1852705 | douan | marches]
+  related_parties:
+    some: [artegros, adev, wallys, autronic, artimo, dalmas]
+test/cerealis_efd311221.pdf:
+  inventories:
+    all: [moyens ponderes | moyen pondere, cout de production | cout d'achat | couts d'achat]
+  related_parties:
+    some: [bolerio, inter distribution | interdistribution, maghreb commerce, gahbiche | directeur general]
+test/electrostar_efd311220.pdf:
+  revenue:
+    all: [transfert | livraison]
+  equity:
+    all: ["20575112", 37640593 | 23766897 | 16311830]
+test/eurocycles_efd311224.pdf:
+  revenue:
+    all: [transfere | transfert | juste valeur, avantages | fiable | juste valeur]
+  inventories:
+    all: [moyen pondere]
+test/new_body_line_efd311225.pdf:
+  guarantees:
+    all: [aucun | n'a accorde ni | pas accorde | neant]
+  revenue:
+    # The note gives no recognition rule: the amount and its two parts.
+    all: [7069198 | 6666103]
+test/smart_tunisie_efd311224.pdf:
+  borrowings:
+    all: [9546304 | 9553643]
+  guarantees:
+    all: [hypothe, nantissement, biat | bt | atb | uib | attijari]
+test/smg_efd311223.pdf:
+  inventories:
+    all: [dernier prix d'achat]
+  equity:
+    # The capital increase of 2023 is the change that matters.
+    all: ["15777070", 11481250 | 4295820 | 38662380 | 74881130 | 85981317]
+test/sotetel_efd311224.pdf:
+  revenue:
+    all: [juste valeur | avancement]
+  inventories:
+    all: [moyen pondere | cmp]
+test/sotipapier_efd311225.pdf:
+  related_parties:
+    some: [tucollect, sftc, propco, ecogad]
+  inventories:
+    all: [moyen pondere | cmp]

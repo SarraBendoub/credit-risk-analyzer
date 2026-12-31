@@ -5,8 +5,17 @@ import pytest
 from conftest import PERIOD
 from sqlalchemy import select
 
-from credit_risk.agent.tools import ToolError, get_ratios, get_values, search_notes
-from credit_risk.db.models import Document, ExtractedValue, NoteChunk
+from credit_risk.agent.tools import (
+    LINES,
+    ToolError,
+    get_ratios,
+    get_values,
+    plain_line,
+    ratio_change,
+    search_notes,
+    with_columns,
+)
+from credit_risk.db.models import Document, ExtractedValue, NoteChunk, Page
 from credit_risk.db.session import SessionLocal
 
 LAST_YEAR = date(2022, 12, 31)
@@ -146,3 +155,77 @@ def test_notes_search_returns_passages_with_their_page(session):
     assert (passage.page, passage.heading) == (21, "X. ENGAGEMENTS HORS BILAN")
     assert passage.document_id == session.info["document_id"]
     assert "hypothèque" in passage.text
+
+
+@pytest.mark.parametrize(
+    ("now", "before", "unit", "text"),
+    [
+        (0.4376, 0.4672, "percent", "-2,9 points"),  # 43,8 % and 46,7 % as shown
+        (-0.10, 0.05, "percent", "-15,0 points"),
+        (1.5, 1.2, "ratio", "+25,0 %"),
+        (1.5, None, "percent", None),
+        (1.5, 0, "ratio", None),
+    ],
+)
+def test_a_percentage_changes_in_points(now, before, unit, text):
+    assert ratio_change(now, before, unit, "fr") == text
+
+
+def test_the_whole_note_is_given_not_the_piece_found(session):
+    # The table is cut in two passages: the total is in the second one.
+    document = Document(file_path="a.pdf", file_hash="whole-note", status="awaiting_review")
+    session.add(document)
+    session.flush()
+    for text in ("Désignation 2023 2022\nEmprunts Amen Bank 5 000 4 000", "Total 7 000 6 000"):
+        session.add(
+            NoteChunk(document_id=document.id, page_number=9, heading="B-10 Emprunts", text=text)
+        )
+    session.flush()
+    notes = search_notes(session, document.id, "Combien doit-elle à Amen Bank ?", None)
+    assert [note.page for note in notes] == [9]
+    assert notes[0].text.splitlines()[1:] == [
+        "Emprunts Amen Bank : 5 000 [2023] ; 4 000 [2022]",
+        "Total : 7 000 [2023] ; 6 000 [2022]",
+    ]
+
+
+def test_notes_never_indexed_are_not_an_empty_answer(reviewed_document):
+    with SessionLocal() as session, pytest.raises(ToolError, match="not indexed"):
+        search_notes(session, reviewed_document, "garanties", None)
+
+
+def test_the_notes_and_lines_named_by_the_topic_are_given(session):
+    document = Document(file_path="b.pdf", file_hash="named-note", status="awaiting_review")
+    session.add(document)
+    session.flush()
+    for heading, text in (("B.4 STOCKS", "Moins : Provisions 951 101"), ("B.5", "Clients")):
+        session.add(NoteChunk(document_id=document.id, page_number=21, heading=heading, text=text))
+    cash_flow = "| Dividendes versés aux actionnaires | | (29 405 593) |\n| Capital | | 5 000 |"
+    for number, kind, text in (
+        (1, "other", "Dividendes versés"),
+        (5, "cash_flow_statement", cash_flow),
+    ):
+        session.add(
+            Page(
+                document_id=document.id,
+                number=number,
+                is_scanned=False,
+                text=text,
+                statement_type=kind,
+            )
+        )
+    session.flush()
+    found = search_notes(session, document.id, "hypothèques", None, r"\bstocks\b", "dividendes")
+    assert [(p.page, p.heading, p.text) for p in found] == [
+        (5, LINES, "Dividendes versés aux actionnaires (29 405 593)"),
+        (21, "B.4 STOCKS", "Moins : Provisions 951 101"),
+    ]
+
+
+def test_a_statement_line_has_the_year_of_each_amount():
+    years = ["2023", "2022"]
+    assert (
+        with_columns("Dividendes - (240 000)", years) == "Dividendes : - [2023] ; (240 000) [2022]"
+    )
+    assert with_columns("Dividendes 5 000", years).endswith("(colonnes dans l'ordre : 2023, 2022)")
+    assert plain_line("| Dividendes | - | &lt;240 000&gt; |", "divid") == "Dividendes - (240 000)"

@@ -71,6 +71,10 @@ class ApiClient:
         path = f"/documents/{document_id}/summary"
         return self._call("POST", path, params={"language": language}).json()
 
+    def ask(self, document_id: int, question: str, language: str, notes_only: bool = False) -> dict:
+        body = {"question": question, "language": language, "notes_only": notes_only}
+        return self._call("POST", f"/documents/{document_id}/questions", json=body).json()
+
     def create_report(
         self,
         document_id: int,

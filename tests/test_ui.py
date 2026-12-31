@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
+from credit_risk.agent.graph import Answer
 from credit_risk.api import main
 from credit_risk.api.main import app
 from credit_risk.config import settings
@@ -372,6 +373,7 @@ def test_the_screen_opens_in_french(reviewed_document, monkeypatch):
         text(FRENCH, "tab.processed"),
         text(FRENCH, "tab.ratios"),
         text(FRENCH, "tab.report"),
+        text(FRENCH, "tab.questions"),
     ]
     assert metric(screen, "Valeurs") == "10"  # the label is French, the count unchanged
 
@@ -505,3 +507,30 @@ def test_the_report_is_written_then_created_from_accepted_figures(
     summary.set_value("The current ratio is 1.20x, as the analyst reads it.").run()
     screen.button(key="create_report").click().run()
     assert client.reports(reviewed_document)[0]["summary_by"] == "analyst"
+
+
+def test_a_question_is_answered_with_its_pages_and_kept(screen, reviewed_document, monkeypatch):
+    answer = Answer("Le total est de 874 050 799 dinars (page 2).", [2], not_verified=True)
+    asked = []
+
+    def ask(question, language, notes_only):
+        asked.append((question, language, notes_only))
+        return answer
+
+    monkeypatch.setattr(main, "question_agent", lambda *_: SimpleNamespace(ask=ask))
+    screen.button(key="example_revenue").click().run()
+    assert not screen.exception
+    assert asked == [("What is the revenue for 2023?", "en", False)]
+    tab = screen.tabs[5]
+    assert answer.text in [message.value for message in tab.markdown]
+    assert any("not accepted" in caption.value for caption in tab.caption)
+    assert any("not indexed" in warning.value for warning in tab.warning)
+
+    screen.button(key="cited_1_2").click().run()  # the page opens, nothing is asked again
+    assert not screen.exception and len(asked) == 1
+    screen.radio(key="question_where").set_value("notes").run()
+    screen.chat_input(key="question").set_value("Quel est le total du bilan ?").run()
+    assert not screen.exception
+    assert asked[1] == ("Quel est le total du bilan ?", "en", True)
+    history = screen.session_state[f"questions_{reviewed_document}"]
+    assert [item["question"] for item in history] == [asked[1][0], asked[0][0]]
