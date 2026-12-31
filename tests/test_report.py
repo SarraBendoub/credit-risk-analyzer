@@ -302,6 +302,25 @@ def test_a_summary_does_not_hide_a_comparison_not_possible(summary, problem):
     assert problems("Aucune alerte.", report(), "fr") == []
 
 
+def test_an_alert_gives_its_values_and_the_amounts_it_is_made_of():
+    now = figures(revenue=1000, operating_profit=32)
+    before = figures(revenue=1000, operating_profit=79)
+    text = " ".join(pdf_text(report(now, before, unit="thousand_dinars")).split())
+    assert "Marge opérationnelle : forte baisse, de 7,9 % (2023) à 3,2 % (2024)." in text
+    assert "79 000 TND en 2023, 32 000 TND en 2024" in text
+    assert "1 000 000 TND en 2023, 1 000 000 TND en 2024" in text
+    assert "plus de 25 %" in text
+
+
+def test_a_loss_gives_its_amount_and_a_debt_its_general_name():
+    now = figures(net_income=-5, total_equity=100, long_term_borrowings=50)
+    before = figures(net_income=5, total_equity=100, long_term_borrowings=20)
+    text = " ".join(pdf_text(report(now, before, unit=None)).split())
+    assert "5 en 2023, -5 en 2024" in text  # the unit is not known: no TND
+    # The debt lines not printed count as zero: the debt is told as one amount.
+    assert "20 en 2023, 50 en 2024" in text
+
+
 def pdf_text(built) -> str:
     pdf = pdfium.PdfDocument(render_pdf(built, "Un résumé.", "llm", "fr"))
     return "".join(page.get_textpage().get_text_range() for page in pdf)

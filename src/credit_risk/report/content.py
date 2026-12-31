@@ -21,12 +21,14 @@ from credit_risk.pipeline.metadata import CONSOLIDATED, FINANCIAL_SECTOR, INTERI
 from credit_risk.pipeline.ratios import (
     NEGATIVE_DIVISOR,
     calculate_ratios,
+    formula_terms,
+    formula_values,
     needed_fields,
     relative_change,
     to_dinars,
     with_net_income,
 )
-from credit_risk.statement_types import StatementType
+from credit_risk.statement_types import StatementType, formula_names
 
 # Decision 001: version 1 analyses annual statements of one company outside the financial
 # sector. Other documents are read and shown with a warning, but get no report.
@@ -84,6 +86,16 @@ class KeyFigure:
 
 
 @dataclass(frozen=True)
+class Term:
+    """One name of a ratio's formula with its amounts, in dinars when the unit is known."""
+
+    name: str
+    derived: bool  # calculated from other figures, such as financial debt
+    value: float | None
+    previous: float | None
+
+
+@dataclass(frozen=True)
 class RatioLine:
     id: str
     name: str
@@ -94,6 +106,7 @@ class RatioLine:
     previous: float | None
     warnings: tuple[str, ...] = ()
     not_compared: bool = False  # its previous figures are printed but not accepted
+    terms: tuple[Term, ...] = ()  # what the formula is made of, in its order
 
     @property
     def change(self) -> float | None:
@@ -153,6 +166,8 @@ def ratio_lines(
         r.id for r in calculate_ratios(statement_type, printed, unit) if r.value is not None
     }
     described = {ratio.id: ratio for ratio in statement_type.ratios}
+    amounts = formula_values(statement_type, accepted_values(current), unit)
+    amounts_before = formula_values(statement_type, accepted_values(previous), unit)
     lines = []
     for result in calculated:
         about = described[result.id]
@@ -169,6 +184,17 @@ def ratio_lines(
         waiting_before = bool(waiting_figures(needed, previous))
         comparable = status == VERIFIED and not waiting_before
         earlier = before[result.id].value if comparable else None
+        written = formula_names(about.formula)
+        terms = tuple(
+            Term(
+                name,
+                formula is not None,
+                amounts.get(name),
+                None if earlier is None else amounts_before.get(name),
+            )
+            for name, formula in formula_terms(statement_type, about.formula)
+            if name in written
+        )
         lines.append(
             RatioLine(
                 result.id,
@@ -180,6 +206,7 @@ def ratio_lines(
                 None if earlier is None else earlier + 0.0,
                 result.warnings,
                 status == VERIFIED and waiting_before and result.id in possible,
+                terms if status == VERIFIED else (),
             )
         )
     return lines

@@ -141,7 +141,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "no_table": "No table was found on this page.",
         # Ratios tab
         "tab.ratios": "Ratios",
-        "period": "Period",
         "not_calculable": "not calculable",
         "formula": "Formula",
         "calculation": "Calculation",
@@ -240,8 +239,17 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.alert.negative_divisor": (
             "{subject}: its divisor is negative, so its sign says the opposite of what it seems."
         ),
-        "report.alert.strong_rise": "{subject} rose by more than 25 % over the previous period.",
-        "report.alert.strong_fall": "{subject} fell by more than 25 % over the previous period.",
+        "report.alert.strong_rise": (
+            "{subject}: strong rise, from {previous} ({before}) to {value} ({year})."
+        ),
+        "report.alert.strong_fall": (
+            "{subject}: strong fall, from {previous} ({before}) to {value} ({year})."
+        ),
+        "report.amount_in": "{amount} in {year}",
+        "report.strong_change": (
+            "A change is called strong when a ratio moves by more than {share} % of its previous "
+            "value."
+        ),
         "report.figures": "Key figures",
         "report.figure": "Figure",
         "report.in_dinars": "Amounts in dinars, as accepted by the analyst.",
@@ -425,7 +433,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "no_table": "Aucun tableau n'a été trouvé sur cette page.",
         # Ratios tab
         "tab.ratios": "Ratios",
-        "period": "Période",
         "not_calculable": "non calculable",
         "formula": "Formule",
         "calculation": "Calcul",
@@ -536,8 +543,17 @@ TEXTS: dict[str, dict[str, str]] = {
             "{subject} : son diviseur est négatif, son signe dit donc le contraire de ce qu'il "
             "semble."
         ),
-        "report.alert.strong_rise": "{subject} : hausse de plus de 25 % sur la période précédente.",
-        "report.alert.strong_fall": "{subject} : baisse de plus de 25 % sur la période précédente.",
+        "report.alert.strong_rise": (
+            "{subject} : forte hausse, de {previous} ({before}) à {value} ({year})."
+        ),
+        "report.alert.strong_fall": (
+            "{subject} : forte baisse, de {previous} ({before}) à {value} ({year})."
+        ),
+        "report.amount_in": "{amount} en {year}",
+        "report.strong_change": (
+            "Un changement est dit fort quand un ratio varie de plus de {share} % de sa valeur "
+            "précédente."
+        ),
         "report.figures": "Chiffres clés",
         "report.figure": "Chiffre",
         "report.in_dinars": "Montants en dinars, tels qu'acceptés par l'analyste.",

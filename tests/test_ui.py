@@ -411,10 +411,12 @@ def test_the_analyst_accepts_a_line_or_takes_another_cell(screen, reviewed_docum
     screen.toggle(key="change_figure").set_value(True).run()
     tab = screen.tabs[2]
     figure = next(radio for radio in tab.radio if radio.label == "Figure")
-    assert figure.value == "current_assets_total"  # its first figure
+    assert figure.value == (FIGURE_PERIOD, "current_assets_total")  # its first figure
+    assert [option.split(" · ")[1] for option in figure.options] == ["2023"] * 2 + ["2022"] * 2
     before = {v["field"]: v for v in client.values(reviewed_document)}
-    proposed = {"value_id": before[figure.value]["id"]}
-    assert "0 of 2 figures accepted" in [caption.value for caption in tab.caption]
+    proposed = {"value_id": before[figure.value[1]]["id"]}
+    # The same figures for the year before are listed too, to click those not found.
+    assert "0 of 4 figures accepted" in [caption.value for caption in tab.caption]
 
     screen.button(key=f"accept_{proposed['value_id']}").click().run()
     assert not screen.exception
@@ -430,7 +432,7 @@ def test_the_analyst_accepts_a_line_or_takes_another_cell(screen, reviewed_docum
         f for f in equity_ratio["inputs"] if f["field"] == "total_equity_and_liabilities"
     )
     screen.radio(key=f"figure_{FIGURE_PERIOD}_equity_ratio").set_value(
-        "total_equity_and_liabilities"
+        (FIGURE_PERIOD, "total_equity_and_liabilities")
     ).run()
     # Refusing deletes nothing: the screen asks for the right cell.
     screen.button(key=f"refuse_{misread['value_id']}").click().run()

@@ -223,10 +223,10 @@ def ratio_option(ratio: dict) -> str:
     return f"{name} · **{value}** {ratio_badge(ratio)}".rstrip()
 
 
-def figure_option(item: tuple[str, dict | None], ratio: dict) -> str:
-    """How a figure is listed: its status, name, amount and page."""
-    field, figure = item
-    name = term_name(ratio, field, language)
+def figure_option(key: tuple[str, str], figure: dict | None, ratio: dict) -> str:
+    """How a figure is listed: its name, year, amount, page and status."""
+    period, field = key
+    name = f"{term_name(ratio, field, language)} · {period[:4]}"
     if figure is None:
         return f"{name} · {t('not_found')}"
     badge = " ✓" if figure["accepted"] else ""
@@ -553,7 +553,8 @@ with ratios_tab:
         periods = sorted({ratio["period_end"] for ratio in ratios}, reverse=True)
         list_side, ratio_side = st.columns([2, 3], gap="large")
         with list_side:
-            period = st.selectbox(t("period"), periods, format_func=day, key="ratio_period")
+            # The latest period, next to the one before it, as in the report.
+            period = latest if latest in periods else periods[0]
             by_name = {ratio["ratio"]: ratio for ratio in ratios if ratio["period_end"] == period}
             calculable, others = split_ratios(list(by_name.values()))
             earlier = period_before(period, periods)
@@ -620,8 +621,14 @@ with ratios_tab:
                     st.info(why_not_calculable(ratio, language))
 
                 # Accept every figure of the ratio, or open them one by one to change one.
-                found = {figure["field"]: figure for figure in ratio["inputs"]}
-                figures = [(field, found.get(field)) for field in ratio["needs"]]
+                figures = {
+                    (item["period_end"], field): next(
+                        (figure for figure in item["inputs"] if figure["field"] == field), None
+                    )
+                    for item in (ratio, compared)
+                    if item
+                    for field in item["needs"]
+                }
                 waiting = [f for item in shown for f in item["inputs"] if not f["accepted"]]
                 if waiting and ratio["value"] is not None:
                     if st.button(
@@ -641,16 +648,15 @@ with ratios_tab:
                     show_formula(ratio)
 
         if statements and st.toggle(t("change_figure"), key="change_figure", value=not calculable):
-            accepted = sum(1 for _, figure in figures if figure and figure["accepted"])
+            accepted = sum(1 for figure in figures.values() if figure and figure["accepted"])
             st.caption(t("figures_accepted", accepted=accepted, total=len(figures)))
-            by_field = dict(figures)
-            field = st.radio(
+            figure_period, field = st.radio(
                 t("figure"),
-                list(by_field),
-                format_func=lambda name: figure_option((name, by_field[name]), ratio),
+                list(figures),
+                format_func=lambda key: figure_option(key, figures[key], ratio),
                 key=f"figure_{period}_{ratio['ratio']}",
             )
-            review_figure(field, by_field[field], period, statements)
+            review_figure(field, figures[figure_period, field], figure_period, statements)
 
 # --- The report ----------------------------------------------------------------------------
 with report_tab:
