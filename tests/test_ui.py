@@ -25,6 +25,7 @@ from credit_risk.ui.review import (
     SCANNED_DOCUMENTS,
     SELECTED,
     amount_text,
+    calculation,
     cell_state,
     columns_text,
     day,
@@ -34,6 +35,7 @@ from credit_risk.ui.review import (
     draw_frames,
     figure_table,
     group_of,
+    in_words,
     page_frames,
     pages_table,
     plain_table,
@@ -45,6 +47,7 @@ from credit_risk.ui.review import (
     split_ratios,
     styled_table,
     table_changes,
+    terms_table,
     why_not_calculable,
 )
 from credit_risk.ui.texts import ENGLISH, FRENCH, TEXTS, WORDS, text, word
@@ -578,7 +581,7 @@ def test_a_ratio_without_a_value_says_what_the_tables_do_not_give():
     current = {"ratio": "current_ratio", "value": "3.23", "missing": []}
     assert split_ratios([margin, current, coverage]) == ([current], [margin, coverage])
     name = word(ENGLISH, "field", "depreciation_and_provisions")
-    assert why_not_calculable(margin) == f"not in the statement tables: {name}"
+    assert why_not_calculable(margin) == f"not found in the statement tables: {name}"
     assert "no net financial expenses" in why_not_calculable(coverage)
 
 
@@ -593,3 +596,49 @@ def test_the_ratios_not_calculable_are_listed_apart(screen):
     listed = [box.label for box in screen.tabs[3].expander]
     assert not any("not calculable" in label for label in listed)
     assert any(label.startswith("Not calculable from the statement tables") for label in listed)
+
+
+def test_a_formula_is_written_with_the_words_of_the_tables():
+    def term(name, label=None, formula=None, value="0.000", found=True, page=3) -> dict:
+        return {
+            "name": name,
+            "label": label,
+            "formula": formula,
+            "statement": None if formula else "balance_sheet_equity_liabilities",
+            "value": value,
+            "found": found,
+            "page_number": page if found and not formula else None,
+        }
+
+    gearing = {
+        "ratio": "gearing",
+        "formula": "financial_debt / total_equity",
+        "value": "0.102507",
+        "unit": "ratio",
+        "terms": [
+            term(
+                "financial_debt",
+                formula="long_term_borrowings + depreciation_and_provisions",
+                value="10557460.000",
+            ),
+            term("long_term_borrowings", "Emprunts", value="10557460.000"),
+            term("depreciation_and_provisions", "Dotations", found=False),
+            term("total_equity", "Total des capitaux propres", value="102992808.000"),
+        ],
+    }
+    assert (
+        in_words(gearing, gearing["formula"], FRENCH)
+        == "Dettes financières ÷ Total des capitaux propres"
+    )
+    assert calculation(gearing, FRENCH) == "10 557 460 ÷ 102 992 808 = 0,10x"
+    kind = word(FRENCH, "kind", "balance_sheet_equity_liabilities")
+    missing = word(FRENCH, "field", "depreciation_and_provisions")
+    closest = word(FRENCH, "closest", "depreciation_and_provisions")
+    assert terms_table(gearing, FRENCH).values.tolist() == [
+        ["Dettes financières", f"= Emprunts à long terme + {missing}", "", "10 557 460", ""],
+        ["Emprunts à long terme", "« Emprunts »", kind, "10 557 460", "3"],
+        [missing, f"ligne la plus proche : {closest}", "",
+         "non trouvé dans les tableaux : compté 0", ""],
+        ["Total des capitaux propres", "« Total des capitaux propres »", kind, "102 992 808", "3"],
+    ]  # fmt: skip
+    assert calculation({**gearing, "value": None}, FRENCH) is None

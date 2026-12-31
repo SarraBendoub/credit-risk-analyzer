@@ -16,6 +16,7 @@ from credit_risk.ui.client import ApiError
 from credit_risk.ui.review import (
     GROUPS,
     SCANNED_DOCUMENTS,
+    calculation,
     day,
     docling_frames,
     document_details,
@@ -23,6 +24,7 @@ from credit_risk.ui.review import (
     draw_frames,
     figure_table,
     group_of,
+    in_words,
     page_frames,
     pages_table,
     plain_table,
@@ -34,6 +36,8 @@ from credit_risk.ui.review import (
     split_ratios,
     styled_table,
     table_changes,
+    term_name,
+    terms_table,
     why_not_calculable,
 )
 from credit_risk.ui.texts import LANGUAGES, text, word
@@ -137,12 +141,21 @@ def accept_page(page_number: int, values: dict[int, dict]) -> None:
             st.error(str(error))
 
 
+def show_formula(ratio: dict) -> None:
+    """The formula in the words of the tables, its calculation, and what each term is."""
+    st.markdown(f"**{t('formula')}** : {in_words(ratio, ratio['formula'], language)}")
+    numbers = calculation(ratio, language)
+    if numbers:
+        st.markdown(f"**{t('calculation')}** : {numbers}")
+    st.dataframe(terms_table(ratio, language), hide_index=True, width="stretch")
+
+
 def show_ratio(ratio: dict) -> None:
     """One ratio: its value, meaning and formula, the figures it uses with their page and
     whether they are accepted, and its warnings."""
     with st.expander(ratio_option(ratio)):
         st.write(word(language, "meaning", ratio["ratio"]))
-        st.caption(f"{t('formula')} : `{ratio['formula']}`")
+        show_formula(ratio)
         if "negative_divisor" in ratio["warnings"]:
             st.warning(t("negative_divisor"))
         if ratio["inputs"]:
@@ -155,13 +168,14 @@ def ratio_option(ratio: dict) -> str:
     return f"{ratio_badge(ratio)} {name} · {ratio_text(ratio['value'], ratio['unit'], language)}"
 
 
-def figure_option(item: tuple[str, dict | None]) -> str:
+def figure_option(item: tuple[str, dict | None], ratio: dict) -> str:
     """How a figure is listed: its status, name, amount and page."""
     field, figure = item
+    name = term_name(ratio, field, language)
     if figure is None:
-        return f"❓ {word(language, 'field', field)} · {t('not_found')}"
+        return f"❓ {name} · {t('not_found')}"
     badge = "✅" if figure["accepted"] else "🔵"
-    return f"{badge} {figure['label']} · {figure['raw_text']} · p. {figure['page_number']}"
+    return f"{badge} {name} · {figure['raw_text']} · p. {figure['page_number']}"
 
 
 def review_figure(field: str, figure: dict | None, period: str, statements: list[dict]) -> None:
@@ -479,7 +493,7 @@ with ratios_tab:
             listed = calculable + others
         ratio = st.selectbox(t("ratio"), listed, format_func=ratio_option, key=f"ratio_{period}")
         st.write(word(language, "meaning", ratio["ratio"]))
-        st.caption(f"{t('formula')} : `{ratio['formula']}`")
+        show_formula(ratio)
         if "negative_divisor" in ratio["warnings"]:
             st.warning(t("negative_divisor"))
         if ratio["value"] is None:
@@ -492,7 +506,10 @@ with ratios_tab:
         st.subheader(t("figures"))
         st.caption(t("figures_accepted", accepted=accepted, total=len(figures)))
         field, figure = st.radio(
-            t("figure"), figures, format_func=figure_option, key=f"figure_{period}_{ratio['ratio']}"
+            t("figure"),
+            figures,
+            format_func=lambda item: figure_option(item, ratio),
+            key=f"figure_{period}_{ratio['ratio']}",
         )
         if statements:
             review_figure(field, figure, period, statements)

@@ -496,3 +496,30 @@ def test_a_document_still_processing_gets_no_answer():
 def test_an_empty_question_is_refused(reviewed_document):
     url = f"/documents/{reviewed_document}/questions"
     assert client.post(url, json={"question": ""}).status_code == 422
+
+
+def test_a_formula_is_explained_with_the_lines_of_the_tables():
+    from types import SimpleNamespace
+
+    from credit_risk.api.main import ratio_terms
+    from credit_risk.pipeline.ratios import formula_values
+    from credit_risk.statement_types import get_statement_type
+
+    statement_type = get_statement_type("non_financial")
+    values = {
+        "long_term_borrowings": Decimal(476),
+        "other_non_current_financial_liabilities": Decimal(9726),
+        "total_equity": Decimal(102992),
+    }
+    found = {name: SimpleNamespace(page_number=3) for name in values}
+    known = formula_values(statement_type, values, "thousand_dinars")
+    terms = ratio_terms(statement_type, "financial_debt / total_equity", known, found)
+    debt, borrowings, others, overdrafts, current, equity = terms
+    assert (debt.label, debt.value, debt.found) == (None, Decimal(10202000), True)
+    assert debt.formula.startswith("long_term_borrowings + ")
+    assert (borrowings.label, borrowings.value) == ("Emprunts", Decimal(476000))
+    # The same wording is in two sections: the section tells them apart.
+    assert others.label == "Autres passifs financiers (passifs non courants)"
+    assert current.label == "Autres passifs financiers (passifs courants)"
+    assert (overdrafts.value, overdrafts.found, overdrafts.page_number) == (0, False, None)
+    assert (equity.statement, equity.page_number) == ("balance_sheet_equity_liabilities", 3)

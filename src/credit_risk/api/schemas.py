@@ -166,6 +166,19 @@ class RatioInput(BaseModel):
     accepted: bool
 
 
+class RatioTerm(BaseModel):
+    """A name of a ratio's formula, in the words of the statement tables. A derived value,
+    such as the financial debt, has its own formula and is on no line of the tables."""
+
+    name: str
+    formula: str | None
+    label: str | None  # the line of the tables; None for a derived value
+    statement: str | None  # the statement the line is in
+    value: Decimal | None  # as used by the formula: in dinars, a charge is positive
+    found: bool  # False for a line not in the document: an optional one counts as zero
+    page_number: int | None
+
+
 class RatioOut(BaseModel):
     """A ratio of one period, calculated on request from the current real figures. No
     value when a field it needs is missing (listed) or its divisor is zero. A percent is
@@ -177,6 +190,7 @@ class RatioOut(BaseModel):
     unit: str
     meaning: str
     formula: str
+    terms: list[RatioTerm]
     period_end: date
     value: Decimal | None
     needs: list[str]  # every field it uses; an optional one not found counts as zero

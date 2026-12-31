@@ -8,6 +8,7 @@ A ratio whose values are missing, or whose divisor is zero, has no value and say
 
 import ast
 import hashlib
+import re
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -84,18 +85,42 @@ def formula_version(statement_type: StatementType, formula: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:8]
 
 
+def formula_values(
+    statement_type: StatementType, values: dict[str, Decimal], unit: str | None
+) -> dict[str, float | None]:
+    """The value each name of a formula takes: the figures in dinars, charges positive, the
+    optional ones not found as zero, and the derived values."""
+    in_dinars = {
+        field: value if unit is None else to_dinars(value, unit)
+        for field, value in with_net_income(values).items()
+    }
+    return statement_type.values_for_formulas(
+        {field: float(value) for field, value in in_dinars.items()}
+    )
+
+
+def formula_terms(statement_type: StatementType, formula: str) -> list[tuple[str, str | None]]:
+    """The names of a formula in the order they are written, each derived value followed by
+    the names of its own formula: [(name, formula of the derived value or None)]."""
+    derived = {item.id: item.formula for item in statement_type.derived}
+    terms: dict[str, str | None] = {}
+
+    def add(text: str) -> None:
+        for name in re.findall(r"[a-z_]+", text):
+            if name not in terms:
+                terms[name] = derived.get(name)
+                add(derived.get(name, ""))
+
+    add(formula)
+    return list(terms.items())
+
+
 def calculate_ratios(
     statement_type: StatementType, values: dict[str, Decimal], unit: str | None
 ) -> list[RatioResult]:
     """Every ratio of the statement type for one period, from its values as printed. When
     the unit is unknown, the ratios without a unit are still right; an amount is not."""
-    in_dinars = {
-        field: value if unit is None else to_dinars(value, unit)
-        for field, value in with_net_income(values).items()
-    }
-    known = statement_type.values_for_formulas(
-        {field: float(value) for field, value in in_dinars.items()}
-    )
+    known = formula_values(statement_type, values, unit)
     results = []
     for ratio in statement_type.ratios:
         missing = tuple(

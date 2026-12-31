@@ -5,6 +5,7 @@ amount, and the table as extracted, as printed. Only the amounts the pipeline co
 use are coloured, in both; the analyst compares every other amount with the page.
 """
 
+import re
 from decimal import Decimal
 from io import BytesIO
 
@@ -197,10 +198,68 @@ def split_ratios(ratios: list[dict]) -> tuple[list[dict], list[dict]]:
     )
 
 
+def term_name(ratio: dict, name: str, language: str = ENGLISH) -> str:
+    """The general name of a term of a formula: "Financial debt", "Total equity"."""
+    term = next((term for term in ratio.get("terms", []) if term["name"] == name), None)
+    return word(language, "derived" if term and term["formula"] else "field", name)
+
+
+def in_words(ratio: dict, formula: str, language: str = ENGLISH) -> str:
+    """A formula in general words: "Financial debt ÷ Total equity"."""
+    named = re.sub(r"[a-z_]+", lambda found: term_name(ratio, found.group(), language), formula)
+    return named.replace(" / ", " ÷ ")
+
+
+def calculation(ratio: dict, language: str = ENGLISH) -> str | None:
+    """The formula with its amounts: "10 557 460 ÷ 102 992 808 = 0,10x"."""
+    if ratio["value"] is None:
+        return None
+    amounts = {term["name"]: term["value"] for term in ratio["terms"]}
+    if any(amounts[name] is None for name in re.findall(r"[a-z_]+", ratio["formula"])):
+        return None
+
+    def amount(found: re.Match) -> str:
+        shown = amount_text(amounts[found.group()])
+        return f"({shown})" if shown.startswith("-") else shown
+
+    numbers = re.sub(r"[a-z_]+", amount, ratio["formula"]).replace(" / ", " ÷ ")
+    return f"{numbers} = {ratio_text(ratio['value'], ratio['unit'], language)}"
+
+
+def terms_table(ratio: dict, language: str = ENGLISH) -> pd.DataFrame:
+    """Each term of the formula: the line of the statement it comes from, its amount and its
+    page. A calculated value gives the terms it is made of. A term that is not in the tables
+    gives the closest line, to understand it only: its amount is not used."""
+    rows = []
+    for term in ratio["terms"]:
+        if term["formula"]:
+            line, where = f"= {in_words(ratio, term['formula'], language)}", ""
+        else:
+            line, where = f"« {term['label']} »", word(language, "kind", term["statement"])
+            closest = word(language, "closest", term["name"])
+            if not term["found"] and closest != word(language, "", term["name"]):
+                line, where = text(language, "closest_line", line=closest), ""
+        if term["value"] is None:
+            amount = text(language, "not_found")
+        elif not term["found"]:
+            amount = text(language, "counted_as_zero")
+        else:
+            amount = amount_text(term["value"])
+        page = "" if term["page_number"] is None else str(term["page_number"])
+        rows.append([term_name(ratio, term["name"], language), line, where, amount, page])
+    return pd.DataFrame(
+        rows,
+        columns=[
+            text(language, f"column.{key}")
+            for key in ("term", "table_line", "statement", "used_amount", "on_page")
+        ],
+    )
+
+
 def why_not_calculable(ratio: dict, language: str = ENGLISH) -> str:
     """Why a ratio has no value, in the analyst's words."""
     if ratio["missing"]:
-        fields = ", ".join(word(language, "field", field) for field in ratio["missing"])
+        fields = ", ".join(term_name(ratio, field, language) for field in ratio["missing"])
         return text(language, "missing_figures", fields=fields)
     if ratio["ratio"] == "interest_coverage":
         return text(language, "no_financial_expenses")

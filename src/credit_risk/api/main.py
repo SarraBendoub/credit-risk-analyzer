@@ -29,6 +29,7 @@ from credit_risk.api.schemas import (
     QuestionIn,
     RatioInput,
     RatioOut,
+    RatioTerm,
     ReportIn,
     ReportOut,
     StatementPage,
@@ -54,7 +55,7 @@ from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBL
 from credit_risk.pipeline.edits import EditError, edit_table
 from credit_risk.pipeline.metadata import REAL
 from credit_risk.pipeline.numbers import AmountError, parse_amount
-from credit_risk.pipeline.ratios import calculate_ratios
+from credit_risk.pipeline.ratios import calculate_ratios, formula_terms, formula_values
 from credit_risk.pipeline.statements import NOTES, OTHER
 from credit_risk.pipeline.steps import STEPS, run_checks, statement_type_of
 from credit_risk.report.content import FigureIn, OutOfScope, build_report
@@ -663,6 +664,35 @@ def accept_page(document_id: int, number: int, session: SessionDependency) -> di
     return {"accepted": len(values)}
 
 
+def ratio_terms(statement_type: StatementType, formula: str, known: dict, found: dict) -> list:
+    """What each name of a formula stands for in the statement tables, with its value."""
+    lines = {}
+    for statement in statement_type.statements:
+        labels = [item.label for section in statement.sections for item in section.fields]
+        for section in statement.sections:
+            for item in section.fields:
+                label = item.label
+                if labels.count(label) > 1 and section.titles:  # one wording, two sections
+                    label = f"{label} ({section.titles[0].lower()})"
+                lines[item.id] = (label, statement.id)
+    terms = []
+    for name, derived in formula_terms(statement_type, formula):
+        label, statement_id = lines.get(name, (None, None))
+        value = known.get(name)
+        terms.append(
+            RatioTerm(
+                name=name,
+                formula=derived,
+                label=label,
+                statement=statement_id,
+                value=None if value is None else round(Decimal(value), 3),
+                found=name in found or (derived is not None and value is not None),
+                page_number=found[name].page_number if name in found else None,
+            )
+        )
+    return terms
+
+
 @app.get("/documents/{document_id}/ratios")
 def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
     """The ratios of each real period, calculated now from the current figures, each
@@ -676,6 +706,7 @@ def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
     for period_end in sorted(figures, reverse=True):
         found = figures[period_end]
         values = {field: value.value for field, value in found.items()}
+        known = formula_values(statement_type, values, document.unit)
         for calculated in calculate_ratios(statement_type, values, document.unit):
             about = described[calculated.id]
             fields = ratio_fields(statement_type, about.formula, found)
@@ -700,6 +731,7 @@ def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
                     unit=about.unit,
                     meaning=about.meaning,
                     formula=about.formula,
+                    terms=ratio_terms(statement_type, about.formula, known, found),
                     period_end=period_end,
                     value=None if calculated.value is None else round(Decimal(calculated.value), 6),
                     needs=fields,

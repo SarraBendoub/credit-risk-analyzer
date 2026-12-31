@@ -134,7 +134,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "period": "Period",
         "not_calculable": "not calculable",
         "formula": "Formula",
-        "missing_figures": "not in the statement tables: {fields}",
+        "calculation": "Calculation",
+        "closest_line": "closest line: {line}",
+        "counted_as_zero": "not found in the tables: counted as 0",
+        "column.term": "Term of the formula",
+        "column.table_line": "Line in the tables",
+        "column.statement": "Statement",
+        "column.used_amount": "Amount used (TND)",
+        "missing_figures": "not found in the statement tables: {fields}",
         "division_by_zero": "its divisor is zero",
         "no_financial_expenses": "no net financial expenses in the income statement",
         "ratios_show_others": "A figure is in a table but was missed: show the other ratios too",
@@ -379,7 +386,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "period": "Période",
         "not_calculable": "non calculable",
         "formula": "Formule",
-        "missing_figures": "absent des tableaux des états financiers : {fields}",
+        "calculation": "Calcul",
+        "closest_line": "ligne la plus proche : {line}",
+        "counted_as_zero": "non trouvé dans les tableaux : compté 0",
+        "column.term": "Terme de la formule",
+        "column.table_line": "Ligne dans les tableaux",
+        "column.statement": "État financier",
+        "column.used_amount": "Montant utilisé (TND)",
+        "missing_figures": "non trouvé dans les tableaux des états financiers : {fields}",
         "division_by_zero": "son diviseur est nul",
         "no_financial_expenses": "pas de charges financières nettes dans l'état de résultat",
         "ratios_show_others": (
@@ -587,7 +601,39 @@ WORDS: dict[str, dict[str, str]] = {
         "field.net_income": "Net income",
         "field.operating_profit": "Operating profit",
         "field.cash": "Cash",
+        "field.inventories": "Inventories",
+        "field.non_current_assets_total": "Total non-current assets",
+        "field.non_current_liabilities_total": "Total non-current liabilities",
+        "field.long_term_borrowings": "Long-term borrowings",
+        "field.other_non_current_financial_liabilities": "Other long-term financial debt",
+        "field.bank_overdrafts_and_other_financial_liabilities": "Bank overdrafts",
+        "field.other_current_financial_liabilities": "Other short-term financial debt",
+        "field.depreciation_and_provisions": "Depreciation and provisions of the year",
+        "field.net_financial_expenses": "Net financial expenses",
+        "closest.long_term_borrowings": (
+            "« Emprunts » or « Crédits », in the non-current liabilities"
+        ),
+        "closest.other_non_current_financial_liabilities": (
+            "« Emprunts », in the non-current liabilities"
+        ),
+        "closest.bank_overdrafts_and_other_financial_liabilities": (
+            "« Concours bancaires », in the current liabilities"
+        ),
+        "closest.other_current_financial_liabilities": (
+            "« Concours bancaires et autres passifs financiers », in the current liabilities"
+        ),
+        "closest.depreciation_and_provisions": (
+            "« Moins : amortissements », in the assets (the "
+            "total of all years, not the charge of the year)"
+        ),
+        "closest.net_financial_expenses": (
+            "« Intérêts payés » (cash flows) or « Produits financiers nets » (income statement)"
+        ),
         # Ratios
+        "derived.ebitda": "EBITDA",
+        "derived.financial_debt": "Financial debt",
+        "derived.net_debt": "Net financial debt",
+        "derived.simplified_cash_earnings": "Simplified cash earnings",
         "family.liquidity": "Liquidity",
         "family.solvency": "Solvency and debt",
         "family.profitability": "Profitability",
@@ -690,7 +736,42 @@ WORDS: dict[str, dict[str, str]] = {
         "field.net_income": "Résultat net",
         "field.operating_profit": "Résultat d'exploitation",
         "field.cash": "Liquidités et équivalents",
+        "field.inventories": "Stocks",
+        "field.non_current_assets_total": "Total des actifs non courants",
+        "field.non_current_liabilities_total": "Total des passifs non courants",
+        "field.long_term_borrowings": "Emprunts à long terme",
+        "field.other_non_current_financial_liabilities": "Autres dettes financières à long terme",
+        "field.bank_overdrafts_and_other_financial_liabilities": "Concours bancaires (découverts)",
+        "field.other_current_financial_liabilities": "Autres dettes financières à court terme",
+        "field.depreciation_and_provisions": (
+            "Dotations aux amortissements et provisions de l'année"
+        ),
+        "field.net_financial_expenses": "Charges financières nettes",
+        "closest.long_term_borrowings": (
+            "« Emprunts » ou « Crédits », dans les passifs non courants"
+        ),
+        "closest.other_non_current_financial_liabilities": (
+            "« Emprunts », dans les passifs non courants"
+        ),
+        "closest.bank_overdrafts_and_other_financial_liabilities": (
+            "« Concours bancaires », dans les passifs courants"
+        ),
+        "closest.other_current_financial_liabilities": (
+            "« Concours bancaires et autres passifs financiers », dans les passifs courants"
+        ),
+        "closest.depreciation_and_provisions": (
+            "« Moins : amortissements », à l'actif (le cumul "
+            "de toutes les années, pas la charge de l'année)"
+        ),
+        "closest.net_financial_expenses": (
+            "« Intérêts payés » (flux de trésorerie) ou "
+            "« Produits financiers nets » (état de résultat)"
+        ),
         # Ratios
+        "derived.ebitda": "EBITDA (excédent brut d'exploitation)",
+        "derived.financial_debt": "Dettes financières",
+        "derived.net_debt": "Dette financière nette",
+        "derived.simplified_cash_earnings": "Capacité d'autofinancement simplifiée",
         "family.liquidity": "Liquidité",
         "family.solvency": "Solvabilité et endettement",
         "family.profitability": "Rentabilité",
