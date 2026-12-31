@@ -35,6 +35,14 @@ TEXTS: dict[str, dict[str, str]] = {
         # The screen
         "choose_document": "Change document",
         "subtitle": "{period} · {accepted} of {total} figures accepted",
+        "working": "{doing}… {seconds} s",
+        "working_on_both": (
+            "The LLM is also working on something else for this document: one waits for the other."
+        ),
+        "api_unreachable": (
+            "The API does not answer: it is starting, or it is not started. This page opens by "
+            "itself when it is ready."
+        ),
         "to_look_at": "To look at",
         "read_toggle": "Show the raw reading of each page (advanced)",
         "point_at_a_row": "Point at a row: its amounts are highlighted on the PDF page.",
@@ -186,7 +194,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "questions.where.all": "Whole document",
         "questions.where.notes": "Notes only",
         "questions.ask": "Your question on this document",
-        "questions.searching": "The local LLM is looking in the document…",
+        "questions.step.None": "The local LLM is starting",
+        "questions.step.choosing": "The local LLM is choosing where to look",
+        "questions.step.get_values": "Looking for the figures",
+        "questions.step.get_ratios": "Looking for the ratios",
+        "questions.step.search_notes": "Searching the notes",
+        "questions.step.writing": "The local LLM is writing the answer",
+        "questions.step.again": "The answer was refused by the checks: writing another one",
+        "questions.one_at_a_time": "Wait for the answer to the question before.",
         "questions.not_verified": "⚠ Uses figures you have not accepted yet.",
         "questions.no_notes": (
             "The notes of this document are not indexed: the agent cannot search them. Delete the "
@@ -241,7 +256,19 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.no_figure": "No accepted figure yet: accept figures in the Ratios tab first.",
         "report.verified": "{verified} of {total} ratios with all their figures accepted.",
         "report.write_summary": "Write the summary with the LLM",
-        "report.writing": "The local LLM is writing the summary…",
+        "report.writing": (
+            "The local LLM is writing the summary, usually 1 to 3 minutes: you can keep working"
+        ),
+        "report.summary_ready": "The summary is ready.",
+        "report.other_draft": (
+            "The LLM's summary is ready. You wrote your own meanwhile, so it was not replaced:\n\n"
+            "{draft}"
+        ),
+        "report.use_draft": "Use this text",
+        "report.keep_mine": "Keep mine",
+        "report.figures_changed": (
+            "The accepted figures changed since this summary was asked for: write it again."
+        ),
         "report.summary_refused": (
             "The LLM's drafts were refused ({problems}): write the summary yourself."
         ),
@@ -277,6 +304,14 @@ TEXTS: dict[str, dict[str, str]] = {
         # L'écran
         "choose_document": "Changer de document",
         "subtitle": "{period} · {accepted} chiffres acceptés sur {total}",
+        "working": "{doing}… {seconds} s",
+        "working_on_both": (
+            "Le LLM travaille aussi sur autre chose pour ce document : l'un attend l'autre."
+        ),
+        "api_unreachable": (
+            "L'API ne répond pas : elle démarre, ou elle n'est pas lancée. Cette page s'ouvre "
+            "toute seule quand elle est prête."
+        ),
         "to_look_at": "À regarder",
         "read_toggle": "Montrer la lecture brute de chaque page (avancé)",
         "point_at_a_row": (
@@ -444,7 +479,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "questions.where.all": "Tout le document",
         "questions.where.notes": "Notes seulement",
         "questions.ask": "Votre question sur ce document",
-        "questions.searching": "Le LLM local cherche dans le document…",
+        "questions.step.None": "Le LLM local démarre",
+        "questions.step.choosing": "Le LLM local choisit où chercher",
+        "questions.step.get_values": "Recherche des chiffres",
+        "questions.step.get_ratios": "Recherche des ratios",
+        "questions.step.search_notes": "Recherche dans les notes",
+        "questions.step.writing": "Le LLM local écrit la réponse",
+        "questions.step.again": "Réponse refusée par les contrôles : il en écrit une autre",
+        "questions.one_at_a_time": "Attendez la réponse à la question précédente.",
         "questions.not_verified": "⚠ Utilise des chiffres que vous n'avez pas encore acceptés.",
         "questions.no_notes": (
             "Les notes de ce document ne sont pas indexées : l'agent ne peut pas y chercher. "
@@ -506,7 +548,20 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "report.verified": "{verified} ratios sur {total} avec tous leurs chiffres acceptés.",
         "report.write_summary": "Écrire le résumé avec le LLM",
-        "report.writing": "Le LLM local écrit le résumé…",
+        "report.writing": (
+            "Le LLM local écrit le résumé, en général 1 à 3 minutes : vous pouvez continuer à "
+            "travailler"
+        ),
+        "report.summary_ready": "Le résumé est prêt.",
+        "report.other_draft": (
+            "Le résumé du LLM est prêt. Vous avez écrit le vôtre entre-temps, il n'a donc pas été "
+            "remplacé :\n\n{draft}"
+        ),
+        "report.use_draft": "Prendre ce texte",
+        "report.keep_mine": "Garder le mien",
+        "report.figures_changed": (
+            "Les chiffres acceptés ont changé depuis la demande de ce résumé : faites-le réécrire."
+        ),
         "report.summary_refused": (
             "Les propositions du LLM ont été refusées ({problems}) : écrivez le résumé vous-même."
         ),

@@ -15,7 +15,8 @@ from credit_risk.config import settings
 from credit_risk.report.content import OUT_OF_SCOPE
 from credit_risk.ui import client as api_client
 from credit_risk.ui import design
-from credit_risk.ui.client import ApiError
+from credit_risk.ui.background import workshop
+from credit_risk.ui.client import ApiError, ApiUnreachable
 from credit_risk.ui.review import (
     GROUPS,
     SCANNED_DOCUMENTS,
@@ -50,6 +51,7 @@ from credit_risk.ui.texts import LANGUAGES, text, word
 SCALE = 2  # pixels per PDF point in the page images
 WAITING = {"queued", "processing"}
 REFRESH_SECONDS = 3
+SUMMARY, QUESTION = "summary", "question"  # what the local LLM works on
 
 st.set_page_config(page_title="Credit Risk Analyzer", layout="wide")
 st.html(design.CSS)
@@ -84,6 +86,28 @@ def page_png(document_id: int, number: int) -> bytes:
 @st.cache_data(max_entries=4, show_spinner=False)
 def pdf_file(document_id: int) -> bytes:
     return api.file(document_id)
+
+
+@st.fragment(run_every=REFRESH_SECONDS)
+def wait_for_the_api() -> None:
+    """The page opens by itself once the API answers."""
+    try:
+        api.documents()
+    except ApiUnreachable:
+        return
+    st.rerun()
+
+
+@st.fragment(run_every=1)
+def follow_work(key: tuple) -> None:
+    """What the local LLM is doing now and for how long; the page runs again at the end."""
+    work = workshop().running(key)
+    if work is None:
+        st.rerun()
+    doing = t("report.writing") if key[0] == SUMMARY else t(f"questions.step.{work.step}")
+    st.info(t("working", doing=doing, seconds=work.seconds), icon=":material/hourglass_top:")
+    if workshop().running((SUMMARY if key[0] == QUESTION else QUESTION, key[1])):
+        st.caption(t("working_on_both"))
 
 
 def show_page(document_id: int, number: int, frames: list | None = None) -> None:
@@ -299,7 +323,12 @@ with document_side.popover(t("choose_document"), width="stretch"):
                 st.session_state.document_id = error.document_id
                 st.info(t("already_uploaded", id=error.document_id))
 
-    documents = api.documents()
+    try:
+        documents = api.documents()
+    except ApiUnreachable:
+        company_side.html(design.header_html("Credit Risk Analyzer", t("api_unreachable")))
+        wait_for_the_api()
+        st.stop()
     if not documents:
         company_side.html(design.header_html("Credit Risk Analyzer", t("no_document")))
         st.stop()
@@ -630,21 +659,51 @@ with report_tab:
             verified = sum(1 for r in newest if r["accepted"])
             st.caption(t("report.verified", verified=verified, total=len(newest)))
         summary_key, llm_key = f"summary_{document_id}", f"summary_llm_{document_id}"
-        if st.button(t("report.write_summary"), key="write_summary"):
-            try:
-                with st.spinner(t("report.writing")):
-                    draft = api.summary(document_id, language)
-                if draft["text"]:
-                    st.session_state[summary_key] = draft["text"]
-                    st.session_state[llm_key] = (draft["text"], draft["model"])
-                else:
-                    st.warning(t("report.summary_refused", problems="; ".join(draft["problems"])))
-            except ApiError as error:
-                st.error(str(error))
+        draft_key, work_key = f"summary_draft_{document_id}", (SUMMARY, document_id)
+        failure_key = f"summary_failure_{document_id}"  # kept on the screen until asked again
+        accepted_now = {value["id"]: value["value"] for value in real if value["accepted"]}
+        if work := workshop().take(work_key):
+            before, used = work.about
+            if work.error:
+                st.session_state[failure_key] = work.error
+            elif not work.result["text"]:
+                problems = "; ".join(work.result["problems"])
+                st.session_state[failure_key] = t("report.summary_refused", problems=problems)
+            else:
+                st.toast(t("report.summary_ready"))
+                text_now = st.session_state.get(summary_key) or ""
+                if text_now == before or not text_now:
+                    st.session_state[summary_key] = work.result["text"]
+                else:  # the analyst wrote something meanwhile: it is not replaced
+                    st.session_state[draft_key] = work.result["text"]
+                st.session_state[llm_key] = (work.result["text"], work.result["model"], used)
+        if workshop().running(work_key):
+            follow_work(work_key)
+        elif st.button(t("report.write_summary"), key="write_summary"):
+            st.session_state.pop(failure_key, None)
+            workshop().start(
+                work_key,
+                lambda follow: api.summary(document_id, language),
+                (st.session_state.get(summary_key) or "", accepted_now),
+            )
+            st.rerun()
+        if failure_key in st.session_state:
+            st.warning(st.session_state[failure_key])
+        if draft_key in st.session_state:
+            st.info(t("report.other_draft", draft=st.session_state[draft_key]))
+            take, drop = st.columns(2)
+            if take.button(t("report.use_draft"), key="use_draft"):
+                st.session_state[summary_key] = st.session_state.pop(draft_key)
+                st.rerun()
+            if drop.button(t("report.keep_mine"), key="keep_mine"):
+                del st.session_state[draft_key]
+                st.rerun()
         summary = st.text_area(t("report.summary_text"), key=summary_key, height=200)
+        written, model, used = st.session_state.get(llm_key, (None, None, None))
+        by_llm = bool(summary) and summary == written
+        if by_llm and used != accepted_now:
+            st.warning(t("report.figures_changed"))
         if st.button(t("report.create"), type="primary", key="create_report"):
-            written, model = st.session_state.get(llm_key, (None, None))
-            by_llm = bool(summary) and summary == written
             try:
                 created = api.create_report(
                     document_id,
@@ -699,19 +758,30 @@ with questions_tab:
         )
         == "notes"
     )
+    work_key = (QUESTION, document_id)
     typed = st.chat_input(t("questions.ask"), key="question", max_chars=500)
     if question := (typed or chosen_example):
-        try:
-            with st.spinner(t("questions.searching")):
-                answer = api.ask(document_id, question, language, notes_only)
-            history.insert(0, {"question": question, **answer})
+
+        def answer(follow, question=question):
+            return api.ask(document_id, question, language, notes_only, follow)
+
+        if workshop().start(work_key, answer, question):
             st.session_state.pop(page_key, None)
-        except ApiError as error:
-            st.error(str(error))
+        else:
+            st.warning(t("questions.one_at_a_time"))
+    if work := workshop().take(work_key):
+        found = {"error": work.error} if work.error else work.result
+        history.insert(0, {"question": work.about, **found})
+    if work := workshop().running(work_key):
+        st.chat_message("user").write(work.about)
+        follow_work(work_key)
     for index, item in enumerate(history):  # the latest first
         number = len(history) - index
         st.chat_message("user").write(item["question"])
         with st.chat_message("assistant"):
+            if "error" in item:
+                st.error(item["error"])
+                continue
             if item["checked"]:
                 st.write(item["text"])
             else:

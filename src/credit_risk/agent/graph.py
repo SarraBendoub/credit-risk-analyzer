@@ -14,6 +14,7 @@ plain message that no checked answer could be written, never an unchecked one.
 import json
 import re
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, is_dataclass
 from datetime import date
 from decimal import Decimal
@@ -458,6 +459,12 @@ class Answer:
     seconds: float = 0.0
 
 
+# The steps told while an answer is prepared, with the names of the tools called.
+CHOOSING = "choosing"  # the LLM chooses where to look
+WRITING = "writing"  # it writes the answer from what was found
+AGAIN = "again"  # the checks refused its answer: it writes another one
+
+
 class State(TypedDict):
     question: str  # as the analyst wrote it
     language: str
@@ -483,6 +490,7 @@ class DocumentAgent:
         fields = statement_type_of(session, self.document).fields
         self.labels = {name: about.label for name, about in fields.items()}
         self.expenses = frozenset(name for name, about in fields.items() if about.expense)
+        self.follow: Callable[[str], None] = lambda step: None
         self.with_tools = llm.bind_tools(list(self.tools.values()))
         self.graph = self.build()
 
@@ -506,6 +514,7 @@ class DocumentAgent:
                 return {"messages": [self.search_first(state)]}
             may_call = False  # the ratios are the facts to describe
         model = self.with_tools if may_call else self.llm
+        self.follow(AGAIN if state["attempts"] else WRITING if state["calls"] else CHOOSING)
         response = model.invoke(state["messages"])
         if not getattr(response, "tool_calls", None) and not state["calls"]:
             # An answer without consulting the document ("not mentioned", or a refusal with
@@ -567,6 +576,7 @@ class DocumentAgent:
         given = set(passages_in(state["results"]))
         for call in state["messages"][-1].tool_calls:
             calls.append({"name": call["name"], "args": call["args"]})
+            self.follow(call["name"])
             try:
                 if call["id"] == "search_first":
                     result = self.search_topics(call["args"]["question"], state["question"])
@@ -620,9 +630,18 @@ class DocumentAgent:
     def after_check(state: State) -> str:
         return "think" if state["problems"] and state["attempts"] < ATTEMPTS else END
 
-    def ask(self, question: str, language: str = "fr", notes_only: bool = False) -> Answer:
+    def ask(
+        self,
+        question: str,
+        language: str = "fr",
+        notes_only: bool = False,
+        follow: Callable[[str], None] | None = None,
+    ) -> Answer:
         """The checked answer to a question. With `notes_only` the code searches the notes
-        with the question and the LLM answers from the passages found, without other tools."""
+        with the question and the LLM answers from the passages found, without other tools.
+        `follow` is told each step (one of the steps above, or the name of a tool)."""
+        if follow is not None:
+            self.follow = follow
         company_id = self.document.company_id
         company = self.session.get(Company, company_id) if company_id else None
         system = INSTRUCTIONS.format(

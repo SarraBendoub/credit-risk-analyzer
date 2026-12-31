@@ -1,5 +1,7 @@
 """The API as the review screen sees it: the screen never reads the database itself."""
 
+import json
+from collections.abc import Callable
 from functools import lru_cache
 
 import httpx
@@ -16,17 +18,31 @@ class ApiError(Exception):
         self.document_id = document_id
 
 
+class ApiUnreachable(ApiError):
+    """The API is not started, or not ready yet."""
+
+
+def error_of(response: httpx.Response) -> ApiError:
+    try:
+        detail = response.json().get("detail")
+    except ValueError:  # a failure of the server itself is not written in JSON
+        detail = None
+    if isinstance(detail, dict):
+        return ApiError(detail["message"], detail.get("document_id"))
+    return ApiError(detail if isinstance(detail, str) else f"Error {response.status_code}")
+
+
 class ApiClient:
     def __init__(self, http: httpx.Client):
         self.http = http
 
     def _call(self, method: str, path: str, **kwargs) -> httpx.Response:
-        response = self.http.request(method, path, **kwargs)
+        try:
+            response = self.http.request(method, path, **kwargs)
+        except httpx.ConnectError as error:
+            raise ApiUnreachable("The API does not answer: is it started?") from error
         if response.is_error:
-            detail = response.json().get("detail") if response.content else None
-            if isinstance(detail, dict):
-                raise ApiError(detail["message"], detail.get("document_id"))
-            raise ApiError(detail if isinstance(detail, str) else f"Error {response.status_code}")
+            raise error_of(response)
         return response
 
     def documents(self) -> list[dict]:
@@ -73,9 +89,30 @@ class ApiClient:
         path = f"/documents/{document_id}/summary"
         return self._call("POST", path, params={"language": language}).json()
 
-    def ask(self, document_id: int, question: str, language: str, notes_only: bool = False) -> dict:
+    def ask(
+        self,
+        document_id: int,
+        question: str,
+        language: str,
+        notes_only: bool = False,
+        follow: Callable[[str], None] = lambda step: None,
+    ) -> dict:
+        """The agent's answer; `follow` is told each of its steps meanwhile."""
         body = {"question": question, "language": language, "notes_only": notes_only}
-        return self._call("POST", f"/documents/{document_id}/questions", json=body).json()
+        path = f"/documents/{document_id}/questions/followed"
+        with self.http.stream("POST", path, json=body) as response:
+            if response.is_error:
+                response.read()
+                raise error_of(response)
+            for line in response.iter_lines():
+                told = json.loads(line)
+                if "step" in told:
+                    follow(told["step"])
+                elif "error" in told:
+                    raise ApiError(told["error"])
+                else:
+                    return told["answer"]
+        raise ApiError("The API stopped before the answer.")
 
     def create_report(
         self,

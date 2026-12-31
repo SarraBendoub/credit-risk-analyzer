@@ -1,9 +1,12 @@
+import time
 import uuid
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -15,6 +18,7 @@ from credit_risk.api.main import app
 from credit_risk.config import settings
 from credit_risk.report.summary import SummaryWriter
 from credit_risk.ui import client as api_client
+from credit_risk.ui.background import workshop
 from credit_risk.ui.client import ApiClient, ApiError
 from credit_risk.ui.review import (
     DIGITAL_DOCUMENTS,
@@ -206,6 +210,17 @@ def test_the_top_names_the_company_and_its_main_figures(screen):
 
 def test_the_required_figures_not_found_are_named(screen):
     assert any("Not found automatically: Revenue." in warning.value for warning in screen.warning)
+
+
+def test_a_screen_without_the_api_says_so(monkeypatch):
+    def refused(request):
+        raise httpx.ConnectError("refused")
+
+    nobody = ApiClient(httpx.Client(transport=httpx.MockTransport(refused), base_url="http://api"))
+    monkeypatch.setattr(api_client, "make_client", lambda: nobody)
+    screen = AppTest.from_file(APP, default_timeout=30).run()
+    assert not screen.exception
+    assert "The API does not answer" in html_of(screen.main)
 
 
 def test_the_verify_tab_has_no_correction_and_no_validation(screen):
@@ -432,6 +447,70 @@ def test_the_analyst_accepts_a_line_or_takes_another_cell(screen, reviewed_docum
     )
 
 
+def finish(screen: AppTest, kind: str, document_id: int) -> AppTest:
+    """Wait for the background work, then run the page as its fragment does."""
+    for _ in range(100):
+        if not workshop().running((kind, document_id)):
+            break
+        time.sleep(0.05)
+    return screen.run()
+
+
+def test_the_summary_never_replaces_what_the_analyst_wrote_meanwhile(
+    screen, reviewed_document, monkeypatch
+):
+    client = ApiClient(TestClient(app))
+    values = {value["field"]: value["id"] for value in client.values(reviewed_document)}
+    client.accept(values["current_assets_total"])
+    client.accept(values["current_liabilities_total"])
+    ready = Event()
+
+    class SlowAnswer:
+        def chat(self, model, messages, options, think):
+            ready.wait(20)
+            content = "The current ratio is {current_ratio}."
+            return SimpleNamespace(message=SimpleNamespace(content=content))
+
+    monkeypatch.setattr(main, "summary_writer", lambda: SummaryWriter("fake", SlowAnswer()))
+    screen.run()
+    screen.button(key="write_summary").click().run()
+    assert not screen.exception
+    assert any("writing the summary" in info.value for info in screen.tabs[3].info)
+    assert not [b for b in screen.button if b.key == "write_summary"]  # one at a time
+
+    # The screen stays usable: the analyst writes, and accepts another figure.
+    summary_key = f"summary_{reviewed_document}"
+    screen.text_area(key=summary_key).set_value("My own words.").run()
+    client.accept(values["total_equity"])
+    ready.set()
+    finish(screen, "summary", reviewed_document)
+    assert screen.text_area(key=summary_key).value == "My own words."
+    screen.button(key="use_draft").click().run()
+    assert screen.text_area(key=summary_key).value == "The current ratio is 1.20x."
+    assert any("accepted figures changed" in w.value for w in screen.tabs[3].warning)
+
+
+def test_a_failure_of_the_llm_stays_on_the_screen(screen, reviewed_document, monkeypatch):
+    def ask(*_, **__):
+        raise ConnectionError("refused")
+
+    monkeypatch.setattr(main, "question_agent", lambda *_: SimpleNamespace(ask=ask))
+    screen.button(key="example_revenue").click().run()
+    finish(screen, "question", reviewed_document)
+    screen.run()  # the page runs again for another reason: the failure is still told
+    assert not screen.exception
+    assert any("is Ollama running" in error.value for error in screen.tabs[4].error)
+
+    client = ApiClient(TestClient(app))
+    client.accept(next(v["id"] for v in client.values(reviewed_document)))
+    monkeypatch.setattr(main, "summary_writer", lambda: SimpleNamespace(write=ask))
+    screen.run()
+    screen.button(key="write_summary").click().run()
+    finish(screen, "summary", reviewed_document)
+    assert any("is Ollama running" in w.value for w in screen.run().tabs[3].warning)
+    assert screen.button(key="write_summary")  # can be asked again
+
+
 def test_the_report_is_written_then_created_from_accepted_figures(
     screen, reviewed_document, monkeypatch, tmp_path
 ):
@@ -453,6 +532,7 @@ def test_the_report_is_written_then_created_from_accepted_figures(
     monkeypatch.setattr(main, "summary_writer", lambda: SummaryWriter("fake", OneAnswer()))
     screen.run()
     screen.button(key="write_summary").click().run()
+    finish(screen, "summary", reviewed_document)
     assert not screen.exception
     summary = screen.text_area(key=f"summary_{reviewed_document}")
     assert summary.value == "The current ratio is 1.20x."
@@ -471,12 +551,14 @@ def test_a_question_is_answered_with_its_pages_and_kept(screen, reviewed_documen
     answer = Answer("Le total est de 874 050 799 dinars (page 2).", [2], not_verified=True)
     asked = []
 
-    def ask(question, language, notes_only):
+    def ask(question, language, notes_only, follow):
+        follow("search_notes")
         asked.append((question, language, notes_only))
         return answer
 
     monkeypatch.setattr(main, "question_agent", lambda *_: SimpleNamespace(ask=ask))
     screen.button(key="example_revenue").click().run()
+    finish(screen, "question", reviewed_document)
     assert not screen.exception
     assert asked == [("What is the revenue for 2023?", "en", False)]
     tab = screen.tabs[4]
@@ -488,6 +570,7 @@ def test_a_question_is_answered_with_its_pages_and_kept(screen, reviewed_documen
     assert not screen.exception and len(asked) == 1
     screen.radio(key="question_where").set_value("notes").run()
     screen.chat_input(key="question").set_value("Quel est le total du bilan ?").run()
+    finish(screen, "question", reviewed_document)
     assert not screen.exception
     assert asked[1] == ("Quel est le total du bilan ?", "en", True)
     history = screen.session_state[f"questions_{reviewed_document}"]
