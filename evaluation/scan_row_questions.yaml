@@ -1,0 +1,100 @@
+# As row_questions.yaml, for scanned documents already processed in the application's database:
+# reading a scan takes minutes. The key is the SHA-256 of the PDF. The rows were drawn at random
+# (seed 3113) and the questions written before any result was seen, except those marked
+# "development": they showed the problem and were used to design the search by row names.
+
+d3110349003a77c8e0fd4cc791a88adf14b270813aaabbf5537164b654c6ce85:  # SOCIETE DE FABRICATION DES BOISSONS DE TUNISIE
+  split: test
+  questions:
+    - question: "Combien valent les ordinateurs et le matériel informatique ?"
+      amount: "3 688 963.425"
+    - question: "Combien rapportent les ventes d'emballages et de produits résiduels ?"
+      amount: "1 833 344,026"
+    - question: "Quel montant est placé en billets de trésorerie à moins de trois mois ?"
+      amount: "9 600 000,000"
+
+4faf45017f64234331e94b0534f1273bce00ef87a2b326db02cf825ab36ddaf4:  # TELNETHOLDING
+  split: test
+  questions:
+    - question: "À combien s'élèvent les produits à recevoir ?"
+      amount: "11 024 594.400"
+    - question: "Quelles charges diverses ont été constatées d'avance ?"
+      amount: "702.422"
+
+bdcca409b294026f295783c0616dcaf47b99dd8ce0f855338a7205c52dcb5a88:  # ESSOUKNA
+  split: test
+  questions:
+    - question: "Combien les clients ont-ils versé comme avances et acomptes ?"
+      amount: "7 303 821"
+    - question: "À combien s'élèvent les autres charges d'exploitation ?"
+      amount: "631 985"
+    - question: "Quel est le total des dotations aux amortissements et aux provisions ?"
+      amount: "13 066"
+
+1004865fed3f385b1dcfe4593ed592df9c8aa5d5d126e80cf66cc54feb012e4c:  # OFFICEPLAST
+  split: test
+  questions:
+    - question: "Quelle subvention l'État doit-il encore verser ?"
+      amount: "415 578"
+    - question: "Quelle est la valeur des matériaux sur chantier ?"
+      amount: "634 307"
+    - question: "Quelles retenues de garantie sont dues aux fournisseurs d'immobilisations ?"
+      amount: "4 084"
+
+eda315a9421d60b2376e875d243884657f684b0f30da42952cf6f6f6b5292b9d:  # SOCIETE LAND'OR
+  split: test
+  questions:
+    - question: "Combien valent les logiciels informatiques ?"
+      amount: "3 925 768"
+    - question: "Combien valent les installations, agencements et aménagements ?"
+      amount: "11 609 477"
+    - question: "Que reste-t-il à payer à plus d'un an sur l'emprunt de la BERD ?"
+      amount: "26 215 157"
+
+55079ee4beca8cb9179b76e1f0cebfba516f6cf248d061cb97f2298715100c67:  # SERVICOMSA
+  split: test
+  questions:
+    - question: "Quel découvert la société a-t-elle chez Al Baraka ?"
+      amount: "4 863"
+    - question: "De combien ont varié les autres passifs courants ?"
+      amount: "1 135 602"
+
+e5787e013743ab470bf3accaf00ca6f058b08810faa76072c56f88c11ddf9d54:  # L'ACCUMULATEUR TUNISIENASSAD
+  split: test
+  questions:
+    - question: "À combien s'élèvent les loyers ?"
+      amount: "552 568"
+    - question: "Quel est le total des amortissements des immobilisations corporelles ?"
+      amount: "60 364 648"
+
+9fd77cbca82fa8952f8faaa4758dd7f0fb44f428bd24b437f7235537838e32bd:  # SOCIETE LES ATELIERS MECANIQUES DU SAHEL -AMS SA
+  split: test
+  questions:
+    - question: "À combien s'élèvent les autres réserves ?"
+      amount: "1 844 109"
+    - question: "Quel report d'impôt sur les sociétés la société a-t-elle ?"
+      amount: "1 437 251"
+    - question: "Quelles avances la société a-t-elle reçues sur ses marchés ?"
+      amount: "6 025 957"
+
+b02b2ee223d2dac58ea36a4535cc8e5512660fce32de52cb65ed6df0c3e34d8f:  # AIR LIQUIDE TUNISIE
+  split: development
+  questions:
+    - question: "Quelle est la créance brute sur Air Liquide Tunisie Services en 2024 ?"
+      amount: "43 536 075"
+    - question: "Quel est le montant des titres de placement en 2024 et en 2023 ?"
+      amount: "44 002 178"
+    - question: "Quel pourcentage du capital détient la Banque Nationale Agricole ?"
+      amount: "11,06%"
+    - question: "Quel est le montant des intérêts de retard en 2024 ?"
+      amount: "2 418 090"
+    - question: "Quelles sont les acquisitions d'emballages en 2024 ?"
+      amount: "2 943 697"
+    - question: "Comment la provision pour dépréciation des autres actifs a-t-elle évolué entre 2023 et 2024 ?"
+      amount: "2 769 247"
+    - question: "Comment les achats consommés du coût des ventes ont-ils évolué ?"
+      amount: "20 980 647"
+    - question: "Quel est le total des autres actifs courants en 2023 ?"
+      amount: "5 665 108"
+    - question: "Qui sont les principaux actionnaires et combien d'actions ont-ils ?"
+      amount: "967 933"

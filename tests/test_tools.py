@@ -189,6 +189,21 @@ def test_the_whole_note_is_given_not_the_piece_found(session):
     ]
 
 
+def test_the_note_whose_row_is_named_is_given_first(session):
+    document = session.get(Document, session.info["document_id"])
+    for number in range(12):  # a long note that repeats the name, as for related parties
+        text = f"Filiale Services : créance, facture et convention de services numéro {number}."
+        session.add(NoteChunk(document_id=document.id, page_number=9, heading="B.9", text=text))
+    row = "| Filiale Services | 43 536 075 | 65 832 823 |"
+    session.add(NoteChunk(document_id=document.id, page_number=4, heading="B.4 CLIENTS", text=row))
+    session.flush()
+    notes = search_notes(session, document.id, "Quelle créance sur Filiale Services ?", None)
+    assert notes[0].page == 4
+    # A note named by the topic of the question is enough: no row is searched.
+    notes = search_notes(session, document.id, "Filiale Services ?", None, headings="stocks")
+    assert notes[0].page == 10
+
+
 def test_notes_never_indexed_are_not_an_empty_answer(reviewed_document):
     with SessionLocal() as session, pytest.raises(ToolError, match="not indexed"):
         search_notes(session, reviewed_document, "garanties", None)

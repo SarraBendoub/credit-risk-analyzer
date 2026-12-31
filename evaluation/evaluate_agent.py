@@ -54,6 +54,7 @@ from alembic.config import Config  # noqa: E402
 from evaluate_statements import DATA  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
+from credit_risk.agent import tools  # noqa: E402
 from credit_risk.agent.graph import (  # noqa: E402
     NUMBER,
     RECOMMENDS,
@@ -243,11 +244,13 @@ def evaluate(
     asked = {question["kind"] for entry in questions.values() for question in entry["questions"]}
     mode = "" if asked == set(KINDS) else f" {'+'.join(sorted(asked))}"
     mode += " notes only" if notes_only else ""
+    mode += f" rows {tools.ROWS}"
     tracking = start_tracing("agent-answers")
     if tracking:
         mlflow.start_run(run_name=f"{model} {split}{mode}")
         mlflow.log_params({"split": split, "model": model, "documents": len(ids)})
         mlflow.log_params({"notes_only": notes_only, "kinds": "+".join(sorted(asked))})
+        mlflow.log_params({"rows": tools.ROWS})
     ANSWERS.mkdir(parents=True, exist_ok=True)
     log = ANSWERS / f"agent {model.replace(':', '_')} {split}{mode}.jsonl"
     rows = []
@@ -331,8 +334,12 @@ def main() -> None:
     parser.add_argument(
         "--notes-only", action="store_true", help="ask in the mode that searches the notes only"
     )
+    parser.add_argument(
+        "--rows", type=int, default=tools.ROWS, help="notes given for the name of a row (0: none)"
+    )
     parser.add_argument("--kinds", nargs="+", choices=KINDS, default=KINDS)
     arguments = parser.parse_args()
+    tools.ROWS = arguments.rows
     questions = {
         file: entry
         for file, entry in yaml.safe_load(QUESTIONS.read_text("utf-8")).items()
