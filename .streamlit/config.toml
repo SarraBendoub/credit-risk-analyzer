@@ -1,0 +1,16 @@
+[theme]
+base = "light"
+primaryColor = "#041d5d"
+backgroundColor = "#e9edf6"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#0b1533"
+borderColor = "#d3daea"
+baseRadius = "4px"
+headingFont = "Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif"
+font = "'Segoe UI', system-ui, sans-serif"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

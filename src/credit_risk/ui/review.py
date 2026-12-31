@@ -1,8 +1,7 @@
 """What the review screen shows, as plain functions testable without Streamlit.
 
-A statement page is shown twice, side by side: the PDF page with a frame around every
-amount, and the table as extracted, as printed. Only the amounts the pipeline could not
-use are coloured, in both; the analyst compares every other amount with the page.
+Amounts are written one way whatever the document prints; an amount the pipeline did not
+use stays visible, marked apart. How the screen looks is in design.py.
 """
 
 import re
@@ -13,25 +12,29 @@ import pandas as pd
 from pandas.io.formats.style import Styler
 from PIL import Image, ImageDraw
 
+from credit_risk.pipeline.ratios import to_dinars
+from credit_risk.report.content import (
+    STRONG_FALL,
+    STRONG_RISE,
+    VERIFIED,
+    KeyFigure,
+    RatioLine,
+    alerts_of,
+)
 from credit_risk.ui.texts import ENGLISH, FRENCH, text, word
 
 NOT_READ = "not_read"
-# Only the amounts not read are coloured, in the table and on the page image. The checks
-# run in the pipeline (they confirm the LLM's proposals) but are not shown: a value is
-# shown as read, and the analyst compares it with the PDF.
-FRAMES = {NOT_READ: (234, 88, 12)}
-CORRECTED = "corrected"  # the analyst corrected the text of the cell
-BACKGROUNDS = {NOT_READ: "#fed7aa", CORRECTED: "#bbf7d0"}
-ADDED_LABEL = "font-style: italic; color: #6b7280"  # a name that is not in the PDF
-SELECTED = (37, 99, 235)
-# The line proposed for a figure, in the ratios tab: the whole row, its amount darker.
-PROPOSED_ROW = "#dbeafe"
-PROPOSED = "#93c5fd"
+MAIN_FIGURES = ("total_assets", "revenue", "net_income", "total_equity")
+UNUSED = "#6b7280"  # an amount no ratio or check needs, in the table to choose a cell from
+SELECTED = (4, 29, 93)
+# The line proposed for a figure: the whole row, its amount darker, as with a highlighter.
+PROPOSED_ROW = "#fdeeb8"
+PROPOSED = "#fbbf05"
 # Docling's own reading: one frame colour per table column, to see how it split them.
 COLUMN_COLOURS = [(31, 119, 180), (214, 39, 40), (44, 160, 44), (148, 103, 189), (255, 127, 14)]
 
 
-# The document lists of the sidebar: scanned pages are read by OCR, so they are reviewed
+# The document lists of the document menu: scanned pages are read by OCR, so they are reviewed
 # apart. A document whose pages are not read yet (kind None) is in both lists.
 DIGITAL_DOCUMENTS = "digital"
 SCANNED_DOCUMENTS = "scanned"
@@ -139,6 +142,81 @@ def amount_text(value: str) -> str:
     return f"-{text}" if amount < 0 else text
 
 
+def short_amount(value: Decimal, language: str = ENGLISH) -> str:
+    """An amount in dinars for the top of the screen: "149,5 M", or in full below a million."""
+    if abs(value) < 1_000_000:
+        return amount_text(str(round(value)))
+    shown = f"{value / 1_000_000:,.1f}".replace(",", " ") + " M"
+    return shown.replace(".", ",") if language == FRENCH else shown
+
+
+def period_figures(document: dict, values: list[dict], period: str | None) -> dict[str, Decimal]:
+    """The real figures of a period, in dinars."""
+    return {
+        value["field"]: to_dinars(Decimal(value["value"]), document["unit"])
+        if document["unit"]
+        else Decimal(value["value"])
+        for value in values
+        if value["column_type"] == "real" and value["period_end"] == period
+    }
+
+
+def period_before(period: str, periods: list[str]) -> str | None:
+    """The period to compare with: the same day a year before when the statements print it
+    (six months compare with six months), else the latest one before."""
+    earlier = sorted((p for p in periods if p < period), reverse=True)
+    same_day = f"{int(period[:4]) - 1}{period[4:]}"
+    return same_day if same_day in earlier else next(iter(earlier), None)
+
+
+def main_figures(figures: dict[str, Decimal], language: str = ENGLISH) -> list[tuple[str, str]]:
+    """The figures that give the size of the company, for the top of the screen."""
+    return [
+        (word(language, "field", name), short_amount(figures[name], language))
+        for name in MAIN_FIGURES
+        if name in figures
+    ]
+
+
+def points_to_look_at(
+    figures: dict[str, Decimal], ratios: list[dict], before: list[dict], language: str = ENGLISH
+) -> list[str]:
+    """The facts the report calls alerts, told while the analyst reviews: same rules, on
+    every figure read, accepted or not."""
+    earlier = {ratio["ratio"]: ratio["value"] for ratio in before}
+    texts = {
+        ratio["ratio"]: [
+            ratio_text(value, ratio["unit"], language)
+            for value in (earlier.get(ratio["ratio"]), ratio["value"])
+        ]
+        for ratio in ratios
+    }
+    key_figures = [KeyFigure(name, value, None, "", 0) for name, value in figures.items()]
+    lines = [
+        RatioLine(
+            ratio["ratio"],
+            ratio["name"],
+            ratio["family"],
+            ratio["unit"],
+            VERIFIED,
+            None if ratio["value"] is None else float(ratio["value"]),
+            None if (value := earlier.get(ratio["ratio"])) is None else float(value),
+            tuple(ratio["warnings"]),
+        )
+        for ratio in ratios
+    ]
+    points = []
+    for alert in alerts_of(key_figures, lines):
+        if alert.code in (STRONG_RISE, STRONG_FALL):
+            name = word(language, "ratio", alert.subject)
+            points.append(f"{name} : {' → '.join(texts[alert.subject])}")
+        else:
+            kind = "ratio" if alert.subject in texts else "field"
+            subject = word(language, kind, alert.subject)
+            points.append(text(language, f"report.alert.{alert.code}", subject=subject))
+    return points
+
+
 def ratio_text(value: str | None, unit: str, language: str = ENGLISH) -> str:
     """A ratio as an analyst reads it: "1.33x", "12.5 %", or dinars like the amounts."""
     if value is None:
@@ -150,23 +228,9 @@ def ratio_text(value: str | None, unit: str, language: str = ENGLISH) -> str:
     return shown.replace(".", ",") if language == FRENCH else shown
 
 
-def ratio_figures(inputs: list[dict], language: str = ENGLISH) -> pd.DataFrame:
-    """The figures a ratio uses, as printed, with the page to check them on and whether
-    the analyst accepted them."""
-    return pd.DataFrame(
-        [
-            [figure["label"], figure["raw_text"], figure["page_number"], figure["accepted"]]
-            for figure in inputs
-        ],
-        columns=[
-            text(language, f"column.{key}") for key in ("figure", "amount", "on_page", "accepted")
-        ],
-    )
-
-
 def figure_table(rows: list[list[dict]], value_id: int | None) -> Styler:
-    """A statement table with the line proposed for a figure in blue (its amount darker),
-    and the amounts the pipeline did not read in orange."""
+    """A statement table with the line proposed for a figure highlighted (its amount
+    darker), and the amounts the pipeline did not use in grey."""
     names = column_names(len(rows[0]) if rows else 0)
     texts = pd.DataFrame([[shown_text(cell) for cell in row] for row in rows], columns=names)
 
@@ -175,8 +239,7 @@ def figure_table(rows: list[list[dict]], value_id: int | None) -> Styler:
             return f"background-color: {PROPOSED}; color: #111827; font-weight: bold"
         if proposed_row:
             return f"background-color: {PROPOSED_ROW}; color: #111827"
-        state = cell_state(cell)
-        return f"background-color: {BACKGROUNDS[state]}; color: #111827" if state else ""
+        return f"color: {UNUSED}" if cell_state(cell) else ""
 
     styles = pd.DataFrame(
         [
@@ -280,10 +343,8 @@ def why_not_calculable(ratio: dict, language: str = ENGLISH) -> str:
 
 
 def ratio_badge(ratio: dict) -> str:
-    """❓ not calculable, ✅ every figure accepted, ⏳ a figure still to accept."""
-    if ratio["value"] is None:
-        return "❓"
-    return "✅" if ratio["accepted"] else "⏳"
+    """A tick once every figure of the ratio is accepted."""
+    return "✓" if ratio["value"] is not None and ratio["accepted"] else ""
 
 
 def shown_text(cell: dict) -> str:
@@ -294,6 +355,28 @@ def shown_text(cell: dict) -> str:
     if amount is not None:
         return amount_text(amount)
     return cell["text"] or cell.get("added_label") or ""
+
+
+def printed_in(
+    answer: str, pages: list[int], statements: list[dict], most: int = 3
+) -> list[tuple[dict, list[dict], dict]]:
+    """Where the amounts an answer gives are printed, on the pages it cites: the page, the
+    row and the cell of each."""
+    said = {re.sub(r"\s", "", found) for found in re.findall(r"\d[\d\s]*\d(?:,\d+)?", answer)}
+    places, seen = [], set()
+    for page in statements:
+        for row in (row for rows in page["tables"] for row in rows):
+            for cell in row:
+                amount = re.sub(r"\s", "", shown_text(cell)).lstrip("-")
+                if (
+                    page["number"] in pages
+                    and cell["box"]
+                    and len(amount) > 4  # not a year or a note number
+                    and amount in said - seen
+                ):
+                    seen.add(amount)
+                    places.append((page, row, cell))
+    return places[:most]
 
 
 def table_changes(rows: list[list[dict]], corrected: pd.DataFrame) -> list[dict]:
@@ -310,34 +393,6 @@ def table_changes(rows: list[list[dict]], corrected: pd.DataFrame) -> list[dict]
 def column_names(count: int) -> list[str]:
     """Columns are numbered: the table's own header is one of its rows, as printed."""
     return [str(number) for number in range(1, count + 1)]
-
-
-def styled_table(rows: list[list[dict]]) -> Styler:
-    """The table as extracted, each cell coloured by its state; green when corrected."""
-    names = column_names(len(rows[0]) if rows else 0)
-    texts = pd.DataFrame([[shown_text(cell) for cell in row] for row in rows], columns=names)
-    css = pd.DataFrame(
-        [
-            [
-                f"background-color: {BACKGROUNDS[state]}; color: #111827"
-                if (state := CORRECTED if cell.get("printed") is not None else cell_state(cell))
-                else ADDED_LABEL
-                if cell.get("added_label") and not cell["text"]
-                else ""
-                for cell in row
-            ]
-            for row in rows
-        ],
-        columns=names,
-    )
-    return texts.style.apply(lambda _: css, axis=None)
-
-
-def selected_cell(rows: list[list[dict]], selection: list) -> dict | None:
-    """The cell picked in the table: Streamlit gives (row, column name)."""
-    for row, column in selection:
-        return rows[row][int(column) - 1]
-    return None
 
 
 def plain_table(rows: list[list[dict]]) -> pd.DataFrame:
@@ -357,21 +412,9 @@ def docling_frames(tables: list[list[list[dict]]]) -> list[tuple[list[float], tu
     ]
 
 
-def page_frames(
-    tables: list[list[list[dict]]], selected: dict | None
-) -> list[tuple[list[float], tuple, int]]:
-    """A frame per amount that needs the analyst (box, colour, width); the selected cell
-    stands out."""
-    frames = [
-        (cell["box"], FRAMES[state], 2)
-        for rows in tables
-        for row in rows
-        for cell in row
-        if cell["box"] and (state := cell_state(cell))
-    ]
-    if selected and selected["box"]:
-        frames.append((selected["box"], SELECTED, 5))
-    return frames
+def selected_frame(selected: dict | None) -> list[tuple[list[float], tuple, int]]:
+    """The frame of the selected cell on the page (box, colour, width)."""
+    return [(selected["box"], SELECTED, 4)] if selected and selected["box"] else []
 
 
 def draw_frames(png: bytes, frames: list, scale: float) -> Image.Image:

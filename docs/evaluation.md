@@ -110,7 +110,7 @@ Measured on the 145 statement tables (about 3,800 rows) of the 36 documents in s
 | Checks passed, development | 217 of 228 | **224 of 234** |
 | Checks passed, test | 141 of 145 | **142 of 147** |
 
-The 4 amounts left are refused on purpose: one is printed with a lost decimal point (Telnet), one is misprinted in the PDF (New Body Line) and two lack a digit in the OCR text (GIF). They stay orange for the analyst.
+The 4 amounts left are refused on purpose: one is printed with a lost decimal point (Telnet), one is misprinted in the PDF (New Body Line) and two lack a digit in the OCR text (GIF). They stay underlined as not used for the analyst.
 
 Each of the 34 new values was compared with its row and with the text of its document (the OCR text for a scan). A first version gave a wrong one that the key amounts did not show: AMS's other current assets took the net amount of the row below. The rule was corrected before these figures were measured.
 

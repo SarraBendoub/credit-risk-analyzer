@@ -13,7 +13,6 @@ TEXTS: dict[str, dict[str, str]] = {
     ENGLISH: {
         # Sidebar
         "language": "Language",
-        "documents": "Documents",
         "upload": "Upload a financial statement (PDF)",
         "process": "Process this file",
         "uploaded": "Uploaded: processing has started.",
@@ -33,6 +32,20 @@ TEXTS: dict[str, dict[str, str]] = {
             "corrections. The PDF on your computer is not touched."
         ),
         "delete": "Delete it",
+        # The screen
+        "choose_document": "Change document",
+        "subtitle": "{period} · {accepted} of {total} figures accepted",
+        "to_look_at": "To look at",
+        "read_toggle": "Show the raw reading of each page (advanced)",
+        "point_at_a_row": "Point at a row: its amounts are highlighted on the PDF page.",
+        "corrected_from": "Read from the PDF: {printed}",
+        "cut_from_the_pdf": (
+            "These lines are cut out of the PDF. Those above the bar are divided by those below."
+        ),
+        "accept_figures": "Accept these figures ({count})",
+        "ratio_accepted": "The figures of this ratio are accepted.",
+        "terms_explained": "What each term means",
+        "change_figure": "Check or change a figure of this ratio",
         # Header and processing
         "scanned_notice": (
             "Scanned document: its pages were read by OCR. Compare each amount and the row it "
@@ -49,7 +62,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "starting": "Starting",
         "step": "Step {number} of {count}: {label}",
         "processing_failed": "Processing failed. The error is recorded in the job's steps.",
-        "values": "Values",
         "missing": "Required fields missing",
         "missing_required": (
             "Not found automatically: {fields}. Look for them in the PDF: the ratios that use "
@@ -58,7 +70,7 @@ TEXTS: dict[str, dict[str, str]] = {
         # Tabs
         "tab.document": "Document",
         "tab.read": "1 · Read by Docling",
-        "tab.processed": "2 · After processing",
+        "tab.verify": "Verify",
         # Document tab
         "whole_pdf": "The whole PDF",
         "pdf_gone": "The PDF of this document is no longer stored.",
@@ -105,9 +117,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "statement_page": "Statement page",
         "statement_option": "Page {number} · {name}",
         "legend": (
-            "Orange: amount the pipeline did not use · Green: corrected by you · Grey: name "
-            "added to a row printed without one · Other amounts: read as printed. "
-            "Compare them with the PDF page."
+            "Dotted underline: amount read, but no ratio or check needs it · Green underline: "
+            "corrected by you · Italic: name added to a row printed without one."
         ),
         "edit.toggle": "Correct the table",
         "edit.explained": (
@@ -116,21 +127,12 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "edit.count": "{count} cell(s) changed, not saved yet.",
         "edit.save": "Save the corrections",
-        "edit.corrected": "Corrected by the analyst: **{text}** · read from the PDF: {printed}",
         "accept_page": "Accept the {count} figure(s) of this page",
         "page_accepted": "The {count} figures of this page are accepted.",
         "report.corrected": "* Corrected by the analyst: the automatic reading was different.",
         "no_table": "No table was found on this page.",
-        "click_amount": "Click an amount in the table: it is framed in blue on the page.",
-        "not_read_cell": (
-            "**{text}** was not read by the pipeline ({reason}). "
-            "If a required field needs it, add it below with page {page}."
-        ),
-        "not_an_amount": '"{text}" is not an amount read by the pipeline.',
-        "value_details": ("**{label}** · {period}{column} · read as **{raw}** · source: {source}"),
-        "other_column": ", {type} column",
         # Ratios tab
-        "tab.ratios": "3 · Ratios",
+        "tab.ratios": "Ratios",
         "period": "Period",
         "not_calculable": "not calculable",
         "formula": "Formula",
@@ -167,19 +169,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "choose_other_line": "Click the right cell in the table to take it as {label}.",
         "figure_not_found": "Not found by the pipeline: click its cell in the table.",
         "column.accepted": "Accepted",
-        "ratios_explained": (
-            "Choose a ratio: each figure it needs shows the line proposed by the pipeline "
-            "(dictionary and LLM) in blue in its table. Accept it, or click the right cell and "
-            "take it instead. A figure accepted once is accepted for every ratio that uses it."
-        ),
         "ratios_accepted": "{accepted} of {total} calculable ratios fully accepted",
         "ratio": "Ratio",
-        "figures": "Figures of this ratio",
         "figures_accepted": "{accepted} of {total} figures accepted",
         "figure_explained": (
-            "In blue, the line proposed for this figure. If it is wrong, click the right cell."
+            "Highlighted, the line proposed for this figure. If it is wrong, click the right cell."
         ),
-        "all_ratios": "Calculated ratios",
         # Report
         "tab.questions": "Questions",
         "questions.explained": (
@@ -260,7 +255,6 @@ TEXTS: dict[str, dict[str, str]] = {
     FRENCH: {
         # Sidebar
         "language": "Langue",
-        "documents": "Documents",
         "upload": "Charger des états financiers (PDF)",
         "process": "Traiter ce fichier",
         "uploaded": "Fichier chargé : le traitement a commencé.",
@@ -280,6 +274,22 @@ TEXTS: dict[str, dict[str, str]] = {
             "corrections. Le PDF sur votre ordinateur n'est pas touché."
         ),
         "delete": "Le supprimer",
+        # L'écran
+        "choose_document": "Changer de document",
+        "subtitle": "{period} · {accepted} chiffres acceptés sur {total}",
+        "to_look_at": "À regarder",
+        "read_toggle": "Montrer la lecture brute de chaque page (avancé)",
+        "point_at_a_row": (
+            "Passez la souris sur une ligne : ses montants sont surlignés dans la page du PDF."
+        ),
+        "corrected_from": "Lu dans le PDF : {printed}",
+        "cut_from_the_pdf": (
+            "Ces lignes sont découpées dans le PDF. Celles du haut sont divisées par celles du bas."
+        ),
+        "accept_figures": "Accepter ces chiffres ({count})",
+        "ratio_accepted": "Les chiffres de ce ratio sont acceptés.",
+        "terms_explained": "Que veut dire chaque terme ?",
+        "change_figure": "Vérifier ou changer un chiffre de ce ratio",
         # Header and processing
         "scanned_notice": (
             "Document scanné : ses pages ont été lues par OCR. Comparez chaque montant et sa "
@@ -298,7 +308,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "processing_failed": (
             "Le traitement a échoué. L'erreur est enregistrée dans les étapes du traitement."
         ),
-        "values": "Valeurs",
         "missing": "Champs obligatoires manquants",
         "missing_required": (
             "Non trouvés automatiquement : {fields}. Cherchez-les dans le PDF : les ratios qui "
@@ -307,7 +316,7 @@ TEXTS: dict[str, dict[str, str]] = {
         # Tabs
         "tab.document": "Document",
         "tab.read": "1 · Lu par Docling",
-        "tab.processed": "2 · Après traitement",
+        "tab.verify": "Vérifier",
         # Document tab
         "whole_pdf": "Le PDF complet",
         "pdf_gone": "Le PDF de ce document n'est plus stocké.",
@@ -356,9 +365,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "statement_page": "Page d'état financier",
         "statement_option": "Page {number} · {name}",
         "legend": (
-            "Orange : montant non utilisé par le pipeline · Vert : corrigé par vous · Gris : nom "
-            "ajouté à une ligne imprimée sans libellé · Autres montants : lus tels "
-            "qu'imprimés. Comparez-les avec la page du PDF."
+            "Souligné en pointillés : montant lu, mais aucun ratio ou contrôle n'en a besoin · "
+            "Souligné en vert : corrigé par vous · Italique : nom ajouté à une ligne imprimée "
+            "sans libellé."
         ),
         "edit.toggle": "Corriger le tableau",
         "edit.explained": (
@@ -367,23 +376,12 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "edit.count": "{count} cellule(s) modifiée(s), pas encore enregistrée(s).",
         "edit.save": "Enregistrer les corrections",
-        "edit.corrected": "Corrigé par l'analyste : **{text}** · lu dans le PDF : {printed}",
         "accept_page": "Valider les {count} chiffre(s) de cette page",
         "page_accepted": "Les {count} chiffres de cette page sont validés.",
         "report.corrected": "* Corrigé par l'analyste : la lecture automatique était différente.",
         "no_table": "Aucun tableau n'a été trouvé sur cette page.",
-        "click_amount": "Cliquez sur un montant du tableau : il est encadré en bleu sur la page.",
-        "not_read_cell": (
-            "**{text}** n'a pas été utilisé par le pipeline ({reason}). "
-            "Si un champ obligatoire en a besoin, ajoutez-le ci-dessous avec la page {page}."
-        ),
-        "not_an_amount": "« {text} » n'est pas un montant lu par le pipeline.",
-        "value_details": (
-            "**{label}** · {period}{column} · lu comme **{raw}** · source : {source}"
-        ),
-        "other_column": ", colonne {type}",
         # Ratios tab
-        "tab.ratios": "3 · Ratios",
+        "tab.ratios": "Ratios",
         "period": "Période",
         "not_calculable": "non calculable",
         "formula": "Formule",
@@ -427,21 +425,13 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "figure_not_found": "Non trouvé par le pipeline : cliquez sur sa cellule dans le tableau.",
         "column.accepted": "Accepté",
-        "ratios_explained": (
-            "Choisissez un ratio : chaque chiffre dont il a besoin montre en bleu, dans son "
-            "tableau, la ligne proposée par le pipeline (dictionnaire et LLM). Acceptez-la, ou "
-            "cliquez sur la bonne cellule pour la prendre à sa place. Un chiffre accepté une fois"
-            " l'est pour tous les ratios qui l'utilisent."
-        ),
         "ratios_accepted": "{accepted} ratios calculables acceptés sur {total}",
         "ratio": "Ratio",
-        "figures": "Chiffres de ce ratio",
         "figures_accepted": "{accepted} chiffres acceptés sur {total}",
         "figure_explained": (
-            "En bleu, la ligne proposée pour ce chiffre. Si elle est fausse, cliquez sur la bonne"
+            "Surlignée, la ligne proposée pour ce chiffre. Si elle est fausse, cliquez sur la bonne"
             " cellule."
         ),
-        "all_ratios": "Ratios calculés",
         # Rapport
         "tab.questions": "Questions",
         "questions.explained": (

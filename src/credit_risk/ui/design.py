@@ -1,0 +1,341 @@
+"""How the screen looks: navy and amber, and one idea, the highlighter.
+
+Amber marks where a figure comes from, as an analyst does on paper: the amount on the PDF
+page when its row is pointed at, and the printed lines a ratio is made of, cut out of the
+page. Everything here returns HTML or images; nothing calls Streamlit or the API.
+"""
+
+import ast
+import base64
+import math
+import re
+from html import escape
+from io import BytesIO
+from statistics import median
+
+from PIL import Image, ImageChops, ImageDraw
+
+from credit_risk.ui.review import cell_state, shown_text
+from credit_risk.ui.texts import text, word
+
+NAVY = "#041d5d"
+AMBER = "#fbbf05"
+CUT_SCALE = 1.36  # CSS pixels per PDF point for the lines cut out of a page
+MIN_ANGLE, MIN_PAIRS = 0.15, 5  # degrees, amounts side by side: below, a page is straight
+FIGURES = "Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif"
+
+CSS = f"""<style>
+[data-testid="stHeader"] {{ background: transparent; }}
+[data-testid="stMainBlockContainer"] {{ padding: 0 0 4rem; max-width: none; }}
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {{ gap: 0; }}
+.st-key-top {{ background: {NAVY}; padding: 26px max(32px, calc(50vw - 660px)) 22px; }}
+.st-key-top h1 {{ color: #fff; font: 600 38px/1.15 {FIGURES}; padding: 0; margin: 0; }}
+.cr-sub, .cr-kf {{ color: #c6d1ec; }}
+.cr-kf {{ display: flex; flex-wrap: wrap; gap: 4px 36px; margin-top: 6px; }}
+.cr-kf b {{ font: 600 21px {FIGURES}; color: #fff; margin-left: 8px; }}
+.st-key-top [data-testid="stPopover"] button {{ background: transparent; color: #fff;
+  border: 1px solid #8fa3d3; }}
+.st-key-top [data-testid="stPopover"] button:hover {{ border-color: {AMBER}; }}
+.st-key-body {{ padding: 28px max(32px, calc(50vw - 660px)); }}
+[role="tablist"] {{ background: {NAVY}; padding: 0 max(32px, calc(50vw - 660px)); gap: 4px;
+  border: 0; }}
+[role="tablist"] [role="tab"] {{ flex: 1; justify-content: center; height: 52px;
+  background: #1c3a86; border-radius: 9px 9px 0 0; margin: 0; }}
+[role="tab"] .react-aria-SelectionIndicator, [role="tablist"]::after {{ display: none; }}
+[data-testid="stTabs"] > div {{ border: 0; }}
+[role="tab"] p {{ font: 600 18px {FIGURES}; color: #dbe3f6; }}
+[role="tab"][aria-selected="true"] {{ background: #e9edf6; }}
+[role="tab"][aria-selected="true"] p {{ color: #0b1533; padding: 0 4px;
+  box-shadow: inset 0 -.5em {AMBER}; }}
+[role="tab"]:focus-visible {{ outline: 3px solid {AMBER}; outline-offset: -3px; }}
+[role="tabpanel"] {{ padding: 28px max(32px, calc(50vw - 660px)) 0; }}
+.st-key-sheet, .st-key-report_sheet {{ background: #fff; padding: 26px 30px; }}
+.cr-points {{ color: #a8231b; display: flex; flex-wrap: wrap; gap: 2px 26px; }}
+.cr-points b {{ font-family: {FIGURES}; }}
+.cr-note {{ color: #4d5877; font-size: 14px; }}
+.cr-verify {{ display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); gap: 32px;
+  align-items: start; }}
+.cr-page {{ position: sticky; top: 16px; background: #fff;
+  box-shadow: 0 1px 2px #041d5d33, 0 10px 28px #041d5d1f; }}
+.cr-page img {{ display: block; width: 100%; }}
+.cr-page i {{ position: absolute; background: {AMBER}; mix-blend-mode: multiply; opacity: 0;
+  border-radius: 2px 7px 3px 6px; }}
+.cr-table {{ background: #fff; overflow-x: auto; margin-bottom: 20px; }}
+.cr-table table {{ width: 100%; border-collapse: collapse; font-size: 15px;
+  font-variant-numeric: tabular-nums; }}
+.cr-table td {{ padding: 5px 14px; border: 0; vertical-align: top; }}
+.cr-table .n {{ text-align: right; white-space: nowrap; }}
+.cr-table .head td {{ font-family: {FIGURES}; font-weight: 600; }}
+.cr-table .section td {{ font-family: {FIGURES}; font-weight: 600; color: #1c3a86;
+  padding-top: 14px; }}
+.cr-table .total td {{ font-weight: 650; border-top: 1px solid {NAVY}; }}
+.cr-table tr[tabindex]:hover td, .cr-table tr[tabindex]:focus td {{ background: #fdeeb8; }}
+.cr-table tr[tabindex]:focus {{ outline: 2px solid {NAVY}; outline-offset: -2px; }}
+.cr-unused {{ color: #4d5877; text-decoration: underline dotted 1.5px;
+  text-underline-offset: 4px; }}
+.cr-corrected {{ font-weight: 650; box-shadow: inset 0 -2px #1b7f4b; }}
+.cr-added {{ font-style: italic; color: #4d5877; }}
+.cr-ratio {{ display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px 40px;
+  margin: 2px 0 14px; }}
+.cr-ratio strong {{ font: 600 58px/1 {FIGURES}; color: {NAVY}; }}
+.cr-bars {{ display: grid; gap: 3px; font-size: 14px; font-variant-numeric: tabular-nums; }}
+.cr-bars div {{ display: flex; align-items: center; gap: 8px; line-height: 18px; }}
+.cr-bars i {{ height: 12px; border-radius: 0 4px 4px 0; }}
+.cr-name {{ font: 600 18px {FIGURES}; }}
+.cr-op {{ display: grid; grid-template-columns: 22px minmax(0, 1fr) 46px; gap: 8px;
+  align-items: center; margin: 6px 0; }}
+.cr-op > b {{ font: 600 23px {FIGURES}; color: {NAVY}; }}
+.cr-op > div {{ overflow-x: auto; }}
+.cr-op img {{ display: block; max-width: none; }}
+.cr-unnamed {{ display: flex; align-items: center; gap: 14px; color: #4d5877; }}
+.cr-line {{ height: 4px; background: {NAVY}; margin: 14px 54px 14px 30px; }}
+[class*="st-key-ratio_list"] label {{ width: 100%; padding: 9px 12px;
+  border-top: 1px solid #d3daea; margin: 0; }}
+[class*="st-key-ratio_list"] div:has([role="radiogroup"]),
+[class*="st-key-ratio_list"] [role="radiogroup"] {{ gap: 0; width: 100%; }}
+[class*="st-key-ratio_list"] [role="radiogroup"] > * {{ width: 100%; }}
+[class*="st-key-ratio_list"] label:hover {{ background: #fff; }}
+[class*="st-key-ratio_list"] label:has(input:checked) {{ background: #fff;
+  box-shadow: inset 6px 0 {AMBER}; }}
+[data-testid^="stChatMessageAvatar"] {{ display: none; }}
+[data-testid="stChatMessage"] {{ background: #fff; padding: 14px 22px; border-radius: 0; }}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {{
+  background: transparent; padding: 10px 0 0; }}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) p {{
+  font: 600 18px {FIGURES}; }}
+@media (max-width: 900px) {{
+  .cr-verify {{ grid-template-columns: minmax(0, 1fr); }}
+  .cr-page {{ position: relative; top: 0; }}
+  [role="tablist"] [role="tab"] {{ flex: none; padding: 0 12px; }}
+}}
+</style>"""
+
+
+def data_uri(image: Image.Image, kind: str = "JPEG") -> str:
+    buffer = BytesIO()
+    image.save(buffer, format=kind, quality=80)
+    return f"data:image/{kind.lower()};base64,{base64.b64encode(buffer.getvalue()).decode()}"
+
+
+def header_html(title: str, subtitle: str) -> str:
+    """The top of the screen: the company and its period."""
+    return f'<h1>{escape(title)}</h1><div class="cr-sub">{escape(subtitle)}</div>'
+
+
+def figures_html(figures: list[tuple[str, str]]) -> str:
+    """The main figures of the company, on one line under its name."""
+    shown = "".join(f"<div>{escape(name)}<b>{escape(value)}</b></div>" for name, value in figures)
+    return f'<div class="cr-kf">{shown}</div>'
+
+
+def points_html(points: list[str], language: str) -> str:
+    """The facts worth a look, named by words and a sign, not by colour alone."""
+    title = escape(text(language, "to_look_at"))
+    listed = "".join(f"<span>{escape(point)}</span>" for point in points)
+    return f'<div class="cr-points"><b>▼ {title}</b>{listed}</div>'
+
+
+# --- The statement table next to its page -----------------------------------------------
+def is_amount(cell: dict) -> bool:
+    return bool(re.fullmatch(r"[-(<]?\s*\d[\d\s.,]*[)>]?\s*%?", shown_text(cell).strip()))
+
+
+def row_kind(row: list[dict]) -> str:
+    """How a row is written: a column header, a section title, a total, or a plain line."""
+    filled = [bool(shown_text(cell).strip()) for cell in row]
+    if not filled[0]:
+        # A row without a label is a header unless it holds amounts, not years or dates.
+        values = [cell for cell in row if cell["value_id"] or cell["not_read"]]
+        return "" if values else "head"
+    if sum(filled) == 1:
+        return "section"
+    return "total" if shown_text(row[0]).strip().lower().startswith("total") else ""
+
+
+def cell_html(cell: dict, language: str) -> str:
+    shown = escape(shown_text(cell))
+    if cell.get("printed") is not None:
+        title = escape(text(language, "corrected_from", printed=cell["printed"] or "—"))
+        return f'<span class="cr-corrected" title="{title}">{shown}</span>'
+    if cell_state(cell):
+        title = escape(word(language, "reason", cell["not_read"]))
+        return f'<span class="cr-unused" title="{title}">{shown}</span>'
+    if cell.get("added_label") and not cell["text"]:
+        return f'<span class="cr-added">{shown}</span>'
+    return shown
+
+
+def verify_html(
+    png: bytes, tables: list[list[list[dict]]], scale: float, language: str, caption: str
+) -> str:
+    """The PDF page next to its tables: pointing at a row (mouse, or Tab key) highlights
+    its amounts on the page. Done in CSS, so nothing is sent back to the server."""
+    image = Image.open(BytesIO(png)).convert("RGB")
+    width, height = image.width / scale, image.height / scale
+    marks, rules, written, number = [], [], [], 0
+    for rows in tables:
+        lines = []
+        for row in rows:
+            boxes = [cell["box"] for cell in row[1:] if cell["box"] and is_amount(cell)]
+            kind = row_kind(row)
+            attributes = f'class="{kind}"'
+            if boxes and kind != "head":
+                number += 1
+                attributes = f'class="{kind} cr-r{number}" tabindex="0"'
+                rules.append(
+                    f".cr-verify:has(.cr-r{number}:hover) .cr-m{number},"
+                    f".cr-verify:has(.cr-r{number}:focus) .cr-m{number}{{opacity:1}}"
+                )
+                for left, top, right, bottom in boxes:
+                    marks.append(
+                        f'<i class="cr-m{number}" style="left:{(left - 3) / width:.3%};'
+                        f"top:{(top - 1) / height:.3%};width:{(right - left + 6) / width:.3%};"
+                        f'height:{(bottom - top + 2) / height:.3%}"></i>'
+                    )
+            cells = "".join(
+                f"<td{' class=n' if column and is_amount(cell) else ''}>"
+                f"{cell_html(cell, language)}</td>"
+                for column, cell in enumerate(row)
+            )
+            lines.append(f"<tr {attributes}>{cells}</tr>")
+        written.append(f'<div class="cr-table"><table>{"".join(lines)}</table></div>')
+    return (
+        f'<style>{"".join(rules)}</style><div class="cr-verify"><div class="cr-page">'
+        f'<img alt="{escape(caption)}" src="{data_uri(image)}">{"".join(marks)}</div>'
+        f"<div>{''.join(written)}</div></div>"
+    )
+
+
+# --- The lines a ratio is made of, cut out of the PDF ---------------------------------------
+def page_angle(tables: list[list[list[dict]]]) -> float:
+    """How much a scanned page leans, in degrees: the slope between the amounts printed
+    side by side on one line. 0 when it is straight or cannot be told."""
+    slopes = []
+    for rows in tables:
+        for row in rows:
+            boxes = [cell["box"] for cell in row[1:] if cell["box"] and is_amount(cell)]
+            for one, two in zip(boxes, boxes[1:], strict=False):
+                across = (two[0] + two[2] - one[0] - one[2]) / 2
+                down = (two[1] + two[3] - one[1] - one[3]) / 2
+                if across > 0:
+                    slopes.append(math.degrees(math.atan2(down, across)))
+    if len(slopes) < MIN_PAIRS or abs(median(slopes)) < MIN_ANGLE:
+        return 0.0
+    return median(slopes)
+
+
+def row_label(row: list[dict], cell: dict) -> dict | None:
+    """The cell that names the row of an amount; none when the PDF prints no name."""
+    first = row[0]
+    named = first["box"] and first["text"] and not is_amount(first)
+    return first if named and first["box"][0] < cell["box"][0] else None
+
+
+def cut_line(page: Image.Image, row: list[dict], cell: dict, scale: float, angle: float = 0.0):
+    """The printed line of an amount, straightened, from its label to the amount, which is
+    highlighted."""
+    left, top, right, bottom = cell["box"]
+    middle_x, middle_y = (left + right) / 2, (top + bottom) / 2
+    high, low, start = top, bottom, left - 5
+    if named := row_label(row, cell):
+        label = named["box"]
+        start = label[0]
+        # The label turns with the page around the amount.
+        drop = (middle_x - (label[0] + label[2]) / 2) * math.tan(math.radians(angle))
+        if max(low, label[3] + drop) - min(high, label[1] + drop) <= 3.2 * (bottom - top):
+            high, low = min(high, label[1] + drop), max(low, label[3] + drop)
+    turned = page
+    if angle:
+        turned = page.rotate(
+            angle,
+            resample=Image.Resampling.BICUBIC,
+            center=(middle_x * scale, middle_y * scale),
+            fillcolor="white",
+        )
+    frame = [max(0, start - 5), max(0, high - 1), right + 7, low + 1]
+    cut = turned.crop([round(side * scale) for side in frame])
+    ink = Image.new("RGB", cut.size, "white")
+    mark = [left - 4 - frame[0], top - frame[1], right + 4 - frame[0], bottom - frame[1]]
+    ImageDraw.Draw(ink).rounded_rectangle(
+        [side * scale for side in mark], radius=3 * scale, fill=AMBER
+    )
+    return ImageChops.multiply(cut, ink)
+
+
+def formula_parts(ratio: dict) -> tuple[list, list] | None:
+    """The terms above and below the line of a formula, each with its sign; a calculated
+    term gives the terms it is made of, and one counted as zero is left out. None when the
+    formula is more than sums and one division."""
+    terms = {term["name"]: term for term in ratio["terms"]}
+
+    def flat(node: ast.expr, sign: int) -> list[tuple[int, dict]]:
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add | ast.Sub):
+            after = -sign if isinstance(node.op, ast.Sub) else sign
+            return flat(node.left, sign) + flat(node.right, after)
+        if not isinstance(node, ast.Name) or node.id not in terms:
+            raise ValueError(ast.dump(node))
+        term = terms[node.id]
+        if term["formula"]:
+            return flat(ast.parse(term["formula"].strip(), mode="eval").body, sign)
+        return [(sign, term)] if term["found"] else []
+
+    formula = ast.parse(ratio["formula"].strip(), mode="eval").body
+    try:
+        if isinstance(formula, ast.BinOp) and isinstance(formula.op, ast.Div):
+            return flat(formula.left, 1), flat(formula.right, 1)
+        return flat(formula, 1), []
+    except ValueError:
+        return None
+
+
+def term_html(
+    sign: str,
+    line: Image.Image | None,
+    words: str,
+    page: int | None,
+    scale: float,
+    name: str | None = None,
+) -> str:
+    """One printed line of a formula, or its words when it has no position on a page. `name`
+    is written before a line the PDF prints without one."""
+    if line is None:
+        shown = escape(words)
+    else:
+        width = line.width / scale * CUT_SCALE
+        shown = (
+            f'<img alt="{escape(words)}" src="{data_uri(line, "PNG")}" style="width:{width:.0f}px">'
+        )
+        if name:
+            shown = f'<span class="cr-unnamed"><em>{escape(name)}</em>{shown}</span>'
+    where = "" if page is None else f"p. {page}"
+    return (
+        f'<div class="cr-op"><b>{sign}</b><div>{shown}</div>'
+        f'<span class="cr-note">{where}</span></div>'
+    )
+
+
+def bars_html(bars: list[tuple[str, str, float]]) -> str:
+    """The ratio over its periods, the latest first: a bar each, with its value written."""
+    largest = max((abs(value) for _, _, value in bars), default=0) or 1
+    if any(value < 0 for _, _, value in bars):  # a length cannot show a sign
+        return "".join(
+            f'<div class="cr-note">{escape(name)} : {escape(shown)}</div>'
+            for name, shown, _ in bars[1:]
+        )
+    colours = [NAVY, "#9fb0d6"]
+    return (
+        '<div class="cr-bars">'
+        + "".join(
+            f'<div>{escape(name)}<i style="width:{value / largest * 130:.0f}px;'
+            f'background:{colours[min(index, 1)]}"></i>{escape(shown)}</div>'
+            for index, (name, shown, value) in enumerate(bars)
+        )
+        + "</div>"
+    )
+
+
+def ratio_html(name: str, value: str, bars: list[tuple[str, str, float]]) -> str:
+    return (
+        f'<div class="cr-name">{escape(name)}</div><div class="cr-ratio">'
+        f"<strong>{escape(value)}</strong>{bars_html(bars)}</div>"
+    )

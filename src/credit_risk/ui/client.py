@@ -1,5 +1,7 @@
 """The API as the review screen sees it: the screen never reads the database itself."""
 
+from functools import lru_cache
+
 import httpx
 
 from credit_risk.config import settings
@@ -124,6 +126,7 @@ class ApiClient:
         return self._call("PUT", f"/documents/{document_id}/figures", json=body).json()
 
 
+@lru_cache  # one connection kept open, not one for each click
 def make_client() -> ApiClient:
     # Waiting for an answer can take minutes: the local LLM writes the report summary.
     return ApiClient(httpx.Client(base_url=settings.api_url, timeout=httpx.Timeout(60, read=600)))
