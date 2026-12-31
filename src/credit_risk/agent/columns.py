@@ -73,9 +73,9 @@ def column_of(title: str) -> tuple[str, str | None] | None:
     return name, next(iter(years), None)
 
 
-def rows_in_words(header: list[str], rows: list[list[str]]) -> list[str] | None:
-    """The rows with the name and year of the column of each cell; None when the columns
-    cannot be told apart, or when the table has no numbers."""
+def named_rows(header: list[str], rows: list[list[str]]) -> list[str] | None:
+    """Each row with the name and year of the column of each cell ("" for an empty row);
+    None when the columns cannot be told apart, or when the table has no numbers."""
     used = [i for i in range(1, len(header)) if any(row[i] for row in rows)]
     columns = {i: column_of(header[i]) for i in used}
     if not used or None in columns.values() or ("", None) in columns.values():
@@ -101,7 +101,7 @@ def rows_in_words(header: list[str], rows: list[list[str]]) -> list[str] | None:
                 )
         if parts:
             lines.append(f"{row[0] or NO_NAME} : {' ; '.join(parts)}")
-        elif row[0]:
+        else:
             lines.append(row[0])
     return lines
 
@@ -121,7 +121,7 @@ def with_columns_named(text: str) -> str:
         rows = [cells_of(line) for line in table[2:]]
         header = cells_of(table[0])
         if len(table) > 2 and is_separator(table[1]) and all(len(r) == len(header) for r in rows):
-            table = rows_in_words(header, rows) or table
+            table = [row for row in named_rows(header, rows) or [] if row] or table
         written += table
         at = end
     return "\n".join(written)

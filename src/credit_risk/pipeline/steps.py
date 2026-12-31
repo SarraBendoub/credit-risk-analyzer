@@ -113,6 +113,31 @@ def detect_statements(session: Session, document: Document) -> None:
         page.statement_type = kind
 
 
+def read_note_tables(session: Session, document: Document) -> None:
+    """Save the wide tables of the digital notes pages, so that the agent knows the column of
+    each amount. The notes keep their text: a failure here does not stop the document."""
+    pages = session.scalars(
+        select(Page).where(
+            Page.document_id == document.id,
+            Page.is_scanned.is_(False),
+            Page.statement_type == NOTES,
+        )
+    ).all()
+    wanted = [page.number for page in pages if digital.has_wide_table(page.text or "")]
+    if not wanted:
+        return
+    try:
+        tables = digital.read_note_tables(document.file_path, wanted)
+    except Exception:
+        log.exception("The tables of the notes could not be read: the agent uses their text")
+        return
+    finally:
+        release_gpu_memory()
+    for page in pages:
+        if page.number in tables:
+            page.raw_tables = tables[page.number]
+
+
 def detect_document_metadata(session: Session, document: Document) -> None:
     """Save the company, period, unit and warnings of the document, and each page's columns."""
     pages = session.scalars(
@@ -311,6 +336,7 @@ STEPS: list[tuple[str, Step]] = [
     ("read_digital_pages", read_digital_pages),
     ("read_scanned_pages", read_scanned_pages),
     ("detect_statements", detect_statements),
+    ("read_note_tables", read_note_tables),
     ("detect_metadata", detect_document_metadata),
     ("map_values", map_values),
     ("run_checks", run_checks),
