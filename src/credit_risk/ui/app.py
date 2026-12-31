@@ -603,8 +603,16 @@ with ratios_tab:
                     )
                 )
                 st.write(word(language, "meaning", ratio["ratio"]))
-                if lines := ratio_lines(ratio):
+                # Both years are on the sheet, so the lines of both are shown and accepted.
+                shown = [ratio]
+                compared = before.get(ratio["ratio"])
+                if ratio["value"] is not None and compared and compared["value"] is not None:
+                    shown.append(compared)
+                printed = [(item, lines) for item in shown if (lines := ratio_lines(item))]
+                for item, lines in printed:
+                    st.markdown(f"**{day(item['period_end'])}**")
                     st.html(lines)
+                if printed:
                     st.caption(t("cut_from_the_pdf"))
                 if "negative_divisor" in ratio["warnings"]:
                     st.warning(t("negative_divisor"))
@@ -614,7 +622,7 @@ with ratios_tab:
                 # Accept every figure of the ratio, or open them one by one to change one.
                 found = {figure["field"]: figure for figure in ratio["inputs"]}
                 figures = [(field, found.get(field)) for field in ratio["needs"]]
-                waiting = [f for f in ratio["inputs"] if not f["accepted"]]
+                waiting = [f for item in shown for f in item["inputs"] if not f["accepted"]]
                 if waiting and ratio["value"] is not None:
                     if st.button(
                         t("accept_figures", count=len(waiting)),
@@ -658,6 +666,26 @@ with report_tab:
             newest = split_ratios([r for r in ratios if r["period_end"] == latest])[0]
             verified = sum(1 for r in newest if r["accepted"])
             st.caption(t("report.verified", verified=verified, total=len(newest)))
+            earlier = period_before(latest, sorted({r["period_end"] for r in ratios}))
+            to_accept = {
+                r["ratio"]
+                for r in ratios
+                if r["period_end"] == earlier and r["value"] is not None and not r["accepted"]
+            }
+            names = [
+                word(language, "ratio", r["ratio"])
+                for r in newest
+                if r["accepted"] and r["ratio"] in to_accept
+            ]
+            if names:
+                st.warning(
+                    t(
+                        "report.accept_before",
+                        year=earlier[:4],
+                        count=len(names),
+                        names=", ".join(names),
+                    )
+                )
         summary_key, llm_key = f"summary_{document_id}", f"summary_llm_{document_id}"
         draft_key, work_key = f"summary_draft_{document_id}", (SUMMARY, document_id)
         failure_key = f"summary_failure_{document_id}"  # kept on the screen until asked again

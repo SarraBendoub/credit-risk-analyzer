@@ -86,7 +86,7 @@ CSS = f"""<style>
   align-items: center; margin: 6px 0; }}
 .cr-op > b {{ font: 600 23px {FIGURES}; color: {NAVY}; }}
 .cr-op > div {{ overflow-x: auto; }}
-.cr-op img {{ display: block; max-width: none; }}
+.cr-op img {{ display: block; max-width: 100%; height: auto; }}
 .cr-unnamed {{ display: flex; align-items: center; gap: 14px; color: #4d5877; }}
 .cr-line {{ height: 4px; background: {NAVY}; margin: 14px 54px 14px 30px; }}
 [class*="st-key-ratio_list"] label {{ width: 100%; padding: 9px 12px;

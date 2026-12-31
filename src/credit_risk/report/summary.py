@@ -11,6 +11,9 @@ A sentence about one ratio or key figure that says "increase" when it went down,
 reverse, is a contradiction, and "from {revenue} to {revenue.previous}" puts the periods in
 the wrong order: both are refused too. The words checked are directions only ("hausse",
 "baisse"), not judgements ("amélioration"): a lower gearing is an improvement.
+
+When the previous figures are not accepted, a draft that says there is no alert, or that a
+ratio not compared rose or fell, is refused as well.
 """
 
 import hashlib
@@ -47,6 +50,7 @@ SENTENCE_END = re.compile(r"(?<=[.!?;])\s+")
 WRONG_ORDER = re.compile(
     r"\b(?:de|from)\s+\{([a-z_]+)\}[^.;]{0,120}?\b(?:à|to)\s+\{\1\.previous\}", re.IGNORECASE
 )
+NO_ALERT = re.compile(r"\b(?:aucune|pas d['’]|sans|no|without(?: any)?)\s*alert\w*", re.IGNORECASE)
 THINKING_END = "</think>"
 NAME_WINDOW = 80  # characters before a value where its name is looked for
 COMMON_WORDS = {"total", "ratio", "taux", "and", "with", "dans", "avec"}
@@ -142,9 +146,13 @@ def facts(report: Report, language: str) -> str:
             line += f"; {direction(ratio.change)}"
         lines.append(line)
     lines.append("Alerts:")
-    lines += [
-        f"- {alert.code.replace('_', ' ')}: {{{alert.subject}}}" for alert in report.alerts
-    ] or ["- none"]
+    alerts = [f"- {alert.code.replace('_', ' ')}: {{{alert.subject}}}" for alert in report.alerts]
+    if report.not_compared:
+        alerts.append(
+            "- comparison with the previous period impossible: its figures are not accepted by "
+            "the analyst, so no change can be described"
+        )
+    lines += alerts or ["- none"]
     return "\n".join(lines)
 
 
@@ -163,6 +171,9 @@ def problems(template: str, report: Report, language: str) -> list[str]:
     found += [f"recommendation: {m.group(0)}" for m in RECOMMENDATION.finditer(template)]
     found += [f"contradiction: {name}" for name in contradictions(template, report)]
     found += [f"wrong order: {m.group(1)}" for m in WRONG_ORDER.finditer(template)]
+    if report.not_compared and NO_ALERT.search(template):
+        found.append("says there is no alert, but the comparison is impossible")
+    found += [f"change not known: {name}" for name in unknown_changes(template, report)]
     return found
 
 
@@ -189,6 +200,18 @@ def contradictions(template: str, report: Report) -> list[str]:
         up, down = bool(UP.search(sentence)), bool(DOWN.search(sentence))
         if change is not None and up != down and (up and change < 0 or down and change > 0):
             found.append(name)
+    return found
+
+
+def unknown_changes(template: str, report: Report) -> list[str]:
+    """Ratios not compared, yet said to rise or fall in a sentence about them alone."""
+    not_compared = {ratio.id for ratio in report.not_compared}
+    found = []
+    for sentence in SENTENCE_END.split(template):
+        named = {m.group(1) for m in PLACEHOLDER.finditer(sentence)}
+        if len(named) == 1 and named <= not_compared:
+            if UP.search(sentence) or DOWN.search(sentence):
+                found += named
     return found
 
 

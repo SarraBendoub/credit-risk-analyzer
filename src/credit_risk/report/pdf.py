@@ -78,8 +78,12 @@ def render_pdf(report: Report, summary: str | None, summary_by: str, language: s
                 body,
             )
             story.append(line)
-    else:
+    elif not report.not_compared:
         story.append(p(t("report.no_alert")))
+    if report.not_compared:
+        names = ", ".join(word(language, "ratio", ratio.id) for ratio in report.not_compared)
+        year = report.previous_period.year
+        story.append(p(t("report.not_compared", year=year, names=names)))
 
     story.append(Paragraph(escape(t("report.figures")), styles["Heading2"]))
     rows = [[t("report.figure"), str(report.period_end), previous, t("column.on_page")]]

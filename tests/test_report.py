@@ -22,6 +22,7 @@ from credit_risk.report.summary import (
     SummaryWriter,
     alerts_mentioned,
     contradictions,
+    facts,
     fill,
     problems,
     values_named,
@@ -249,6 +250,56 @@ def test_a_figure_the_analyst_corrected_is_marked():
     built = report(now=now)
     assert [f.field for f in built.figures if f.corrected] == ["revenue"]
     assert "Corrigé par l'analyste" in pdf_text(built)
+
+
+def not_compared():
+    """A report whose previous figures are printed but not accepted."""
+    return report(before=figures(False, current_assets_total=300, current_liabilities_total=160))
+
+
+def test_a_previous_year_not_accepted_is_said_and_not_no_alert():
+    found = not_compared()
+    assert [line.id for line in found.not_compared] == ["current_ratio", "quick_ratio"]
+    assert ratio(found, "current_ratio").previous is None
+    text = " ".join(pdf_text(found).split())
+    assert "Comparaison impossible : chiffres de 2023 non acceptés" in text
+    assert "Aucune alerte" not in text
+    assert not report().not_compared
+    # Not printed at all: nothing to accept, so nothing is asked.
+    assert not report(before=figures(revenue=1)).not_compared
+
+
+def test_an_alert_is_kept_next_to_a_comparison_not_possible():
+    now = figures(current_assets_total=200, current_liabilities_total=160, net_income=-5)
+    before = figures(False, current_assets_total=300, current_liabilities_total=160)
+    text = " ".join(pdf_text(report(now, before)).split())
+    assert "Résultat net" in text and "perte" in text and "Comparaison impossible" in text
+
+
+def test_an_optional_previous_figure_not_accepted_does_not_count_as_zero():
+    now = figures(current_assets_total=200, current_liabilities_total=160, inventories=50)
+    before = figures(current_assets_total=150, current_liabilities_total=160)
+    before |= figures(False, inventories=70)
+    quick = ratio(report(now, before), "quick_ratio")
+    assert (quick.previous, quick.not_compared) == (None, True)
+    assert ratio(report(now, before), "current_ratio").previous == 0.9375
+
+
+@pytest.mark.parametrize(
+    ("summary", "problem"),
+    [
+        (
+            "Aucune alerte n'est signalée.",
+            "says there is no alert, but the comparison is impossible",
+        ),
+        ("La liquidité générale est en hausse, à {current_ratio}.", "change not known"),
+    ],
+)
+def test_a_summary_does_not_hide_a_comparison_not_possible(summary, problem):
+    found = not_compared()
+    assert "- none" not in facts(found, "fr")
+    assert any(line.startswith(problem) for line in problems(summary, found, "fr"))
+    assert problems("Aucune alerte.", report(), "fr") == []
 
 
 def pdf_text(built) -> str:

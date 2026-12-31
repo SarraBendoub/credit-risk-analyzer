@@ -227,6 +227,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.no_summary": "No summary.",
         "report.alerts": "Alerts",
         "report.no_alert": "No alert.",
+        "report.not_compared": (
+            "Comparison not possible: the {year} figures are not accepted. Ratios concerned: "
+            "{names}."
+        ),
+        "report.accept_before": (
+            "The report cannot compare with {year}: figures of {count} ratios are not accepted "
+            "for that year. Accept them in the Ratios tab: {names}."
+        ),
         "report.alert.negative_equity": "{subject} is negative.",
         "report.alert.net_loss": "{subject} is a loss.",
         "report.alert.negative_divisor": (
@@ -515,6 +523,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.no_summary": "Pas de résumé.",
         "report.alerts": "Alertes",
         "report.no_alert": "Aucune alerte.",
+        "report.not_compared": (
+            "Comparaison impossible : chiffres de {year} non acceptés. Ratios concernés : {names}."
+        ),
+        "report.accept_before": (
+            "Le rapport ne peut pas comparer avec {year} : les chiffres de {count} ratio(s) ne "
+            "sont pas acceptés pour cette année. Acceptez-les dans l'onglet Ratios : {names}."
+        ),
         "report.alert.negative_equity": "{subject} : négatif.",
         "report.alert.net_loss": "{subject} : perte.",
         "report.alert.negative_divisor": (

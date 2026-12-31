@@ -1,5 +1,6 @@
 import time
 import uuid
+from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -16,6 +17,8 @@ from credit_risk.agent.graph import Answer
 from credit_risk.api import main
 from credit_risk.api.main import app
 from credit_risk.config import settings
+from credit_risk.db.models import ExtractedValue
+from credit_risk.db.session import SessionLocal
 from credit_risk.report.summary import SummaryWriter
 from credit_risk.ui import client as api_client
 from credit_risk.ui.background import workshop
@@ -711,6 +714,48 @@ def test_the_figures_of_a_ratio_are_accepted_at_once(screen, reviewed_document):
         if value["accepted"]
     }
     assert accepted == {"current_assets_total", "current_liabilities_total"}
+
+
+def test_both_years_of_a_ratio_are_shown_and_accepted(screen, reviewed_document):
+    client = ApiClient(TestClient(app))
+    fields = ("current_assets_total", "current_liabilities_total")
+    with SessionLocal() as session:
+        session.add_all(
+            ExtractedValue(
+                document_id=reviewed_document,
+                field=field,
+                period_end=date(2022, 12, 31),
+                column_type="real",
+                value=Decimal(200),
+                raw_text="200",
+                page_number=2,
+                position={"box": [400.0, 300.0, 480.0, 310.0]},
+                source="rule",
+            )
+            for field in fields
+        )
+        session.commit()
+    for value in client.values(reviewed_document):
+        if value["field"] in fields and value["period_end"] == FIGURE_PERIOD:
+            client.accept(value["id"])
+    screen.run()
+    assert not screen.exception
+    # This year is accepted, last year is not: the report tab says what it cannot compare.
+    [warning] = [w.value for w in screen.tabs[3].warning]
+    assert "cannot compare with 2022" in warning and "Current ratio" in warning
+    headings = [m.value for m in screen.tabs[2].markdown]
+    assert "**31/12/2023**" in headings and "**31/12/2022**" in headings
+    button = screen.button(key="accept_ratio")
+    assert button.label == "Accept these figures (2)"
+    button.click().run()
+    assert not screen.exception
+    accepted = {
+        (value["field"], value["period_end"])
+        for value in client.values(reviewed_document)
+        if value["accepted"]
+    }
+    assert accepted == {(f, p) for f in fields for p in (FIGURE_PERIOD, "2022-12-31")}
+    assert not screen.tabs[3].warning
 
 
 def test_an_interim_period_is_compared_with_the_same_day_a_year_before():
