@@ -147,7 +147,8 @@ def show_formula(ratio: dict) -> None:
     numbers = calculation(ratio, language)
     if numbers:
         st.markdown(f"**{t('calculation')}** : {numbers}")
-    st.dataframe(terms_table(ratio, language), hide_index=True, width="stretch")
+    # A static table: it wraps the long texts, which a dataframe cuts.
+    st.table(terms_table(ratio, language).set_index(t("column.term")))
 
 
 def show_ratio(ratio: dict) -> None:

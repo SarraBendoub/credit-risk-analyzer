@@ -226,6 +226,13 @@ def calculation(ratio: dict, language: str = ENGLISH) -> str | None:
     return f"{numbers} = {ratio_text(ratio['value'], ratio['unit'], language)}"
 
 
+# Companies often print these two on one line, "Concours bancaires et autres passifs
+# financiers": the second one is then already counted with the first.
+GROUPED_WITH = {
+    "other_current_financial_liabilities": "bank_overdrafts_and_other_financial_liabilities"
+}
+
+
 def terms_table(ratio: dict, language: str = ENGLISH) -> pd.DataFrame:
     """Each term of the formula: the line of the statement it comes from, its amount and its
     page. A calculated value gives the terms it is made of. A term that is not in the tables
@@ -237,7 +244,13 @@ def terms_table(ratio: dict, language: str = ENGLISH) -> pd.DataFrame:
         else:
             line, where = f"« {term['label']} »", word(language, "kind", term["statement"])
             closest = word(language, "closest", term["name"])
-            if not term["found"] and closest != word(language, "", term["name"]):
+            grouped = GROUPED_WITH.get(term["name"])
+            if not term["found"] and any(
+                other["name"] == grouped and other["found"] for other in ratio["terms"]
+            ):
+                name = next(o["label"] for o in ratio["terms"] if o["name"] == grouped)
+                line, where = text(language, "already_in", line=name), ""
+            elif not term["found"] and closest != word(language, "", term["name"]):
                 line, where = text(language, "closest_line", line=closest), ""
         if term["value"] is None:
             amount = text(language, "not_found")

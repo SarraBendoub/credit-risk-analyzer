@@ -638,7 +638,32 @@ def test_a_formula_is_written_with_the_words_of_the_tables():
         ["Dettes financières", f"= Emprunts à long terme + {missing}", "", "10 557 460", ""],
         ["Emprunts à long terme", "« Emprunts »", kind, "10 557 460", "3"],
         [missing, f"ligne la plus proche : {closest}", "",
-         "non trouvé dans les tableaux : compté 0", ""],
+         "aucune ligne trouvée : compté 0", ""],
         ["Total des capitaux propres", "« Total des capitaux propres »", kind, "102 992 808", "3"],
     ]  # fmt: skip
     assert calculation({**gearing, "value": None}, FRENCH) is None
+
+
+def test_a_debt_printed_with_another_one_is_not_shown_as_missing():
+    overdrafts = {
+        "name": "bank_overdrafts_and_other_financial_liabilities",
+        "label": "Concours bancaires et autres passifs financiers",
+        "formula": None,
+        "statement": "balance_sheet_equity_liabilities",
+        "value": "355294.000",
+        "found": True,
+        "page_number": 3,
+    }
+    others = {
+        **overdrafts,
+        "name": "other_current_financial_liabilities",
+        "label": "Autres passifs financiers",
+        "value": "0.000",
+        "found": False,
+        "page_number": None,
+    }
+    line = terms_table({"terms": [overdrafts, others]}, FRENCH).iat[1, 1]
+    assert line == (
+        "pas de ligne séparée : normalement compris dans "
+        "« Concours bancaires et autres passifs financiers »"
+    )
