@@ -246,6 +246,20 @@ class FieldFinder:
         self.note_section(label)
         return None, UNKNOWN_LABEL
 
+    def without_title(self, label: str) -> str:
+        """The label without the section title read in front of it: "Passifs non courants
+        Emprunts" (Air Liquide, scanned) is the first row of its section. Only when the
+        whole is unknown and the rest is a known label."""
+        words = label.split()
+        if self.knows(label):
+            return label
+        for count in range(len(words) - 1, 0, -1):
+            title, rest = " ".join(words[:count]), " ".join(words[count:])
+            if normalize_label(title) in self.section_titles and self.knows(rest):
+                self.note_section(title)
+                return rest
+        return label
+
     def note_section(self, text: str) -> None:
         """When the text is a section title, the next rows are in that section."""
         key = normalize_label(text)
@@ -306,6 +320,7 @@ def map_table(
         for text in words[:-1]:
             finder.note_section(text)
         label = words[-1] if words and finder.knows(words[-1]) else " ".join(words)
+        label = finder.without_title(label)
         without_note = STUCK_NOTE.sub("", label)
         if not finder.knows(label) and finder.knows(without_note):
             label = without_note

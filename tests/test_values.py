@@ -540,3 +540,18 @@ def test_an_income_statement_by_function_is_read():
     for check in NON_FINANCIAL.checks:
         if check.id in ("gross_margin_adds_up", "operating_profit_by_function_adds_up"):
             assert evaluate(check.left, known) == evaluate(check.right, known)
+
+
+def test_a_section_title_read_with_its_first_row_is_told_apart():
+    # Air Liquide, scanned: without it, two debts were missing and the debt was too low.
+    read = table(
+        ["Passifs", "", ""],
+        ["Passifs non courants Emprunts", "476 025", "501 128"],
+        ["Autres passifs financiers", "9 726 141", "9 616 386"],
+    )
+    mapping = map_statements([(3, LIABILITIES, [read], TWO_YEARS)], NON_FINANCIAL)
+    assert values_of(mapping) == {
+        "long_term_borrowings": Decimal(476025),
+        "other_non_current_financial_liabilities": Decimal(9726141),
+    }
+    assert not mapping.unmatched
