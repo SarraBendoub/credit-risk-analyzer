@@ -189,6 +189,24 @@ def figure_table(rows: list[list[dict]], value_id: int | None) -> Styler:
     return texts.style.apply(lambda _: styles, axis=None)
 
 
+def split_ratios(ratios: list[dict]) -> tuple[list[dict], list[dict]]:
+    """The ratios the statement tables give, and those they do not."""
+    return (
+        [ratio for ratio in ratios if ratio["value"] is not None],
+        [ratio for ratio in ratios if ratio["value"] is None],
+    )
+
+
+def why_not_calculable(ratio: dict, language: str = ENGLISH) -> str:
+    """Why a ratio has no value, in the analyst's words."""
+    if ratio["missing"]:
+        fields = ", ".join(word(language, "field", field) for field in ratio["missing"])
+        return text(language, "missing_figures", fields=fields)
+    if ratio["ratio"] == "interest_coverage":
+        return text(language, "no_financial_expenses")
+    return text(language, "division_by_zero")
+
+
 def ratio_badge(ratio: dict) -> str:
     """❓ not calculable, ✅ every figure accepted, ⏳ a figure still to accept."""
     if ratio["value"] is None:

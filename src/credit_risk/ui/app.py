@@ -31,8 +31,10 @@ from credit_risk.ui.review import (
     ratio_figures,
     ratio_text,
     selected_cell,
+    split_ratios,
     styled_table,
     table_changes,
+    why_not_calculable,
 )
 from credit_risk.ui.texts import LANGUAGES, text, word
 
@@ -141,11 +143,6 @@ def show_ratio(ratio: dict) -> None:
     with st.expander(ratio_option(ratio)):
         st.write(word(language, "meaning", ratio["ratio"]))
         st.caption(f"{t('formula')} : `{ratio['formula']}`")
-        if ratio["missing"]:
-            missing = ", ".join(word(language, "field", field) for field in ratio["missing"])
-            st.warning(t("missing_figures", fields=missing))
-        elif ratio["value"] is None:
-            st.warning(t("division_by_zero"))
         if "negative_divisor" in ratio["warnings"]:
             st.warning(t("negative_divisor"))
         if ratio["inputs"]:
@@ -472,14 +469,20 @@ with ratios_tab:
         periods = sorted({ratio["period_end"] for ratio in ratios}, reverse=True)
         period = st.selectbox(t("period"), periods, format_func=day, key="ratio_period")
         shown = [ratio for ratio in ratios if ratio["period_end"] == period]
-        done = sum(1 for ratio in shown if ratio["accepted"])
-        st.caption(t("ratios_accepted", accepted=done, total=len(shown)))
+        calculable, others = split_ratios(shown)
+        done = sum(1 for ratio in calculable if ratio["accepted"])
+        st.caption(t("ratios_accepted", accepted=done, total=len(calculable)))
 
-        ratio = st.selectbox(t("ratio"), shown, format_func=ratio_option, key=f"ratio_{period}")
+        # The others come last: the analyst can still click a figure the pipeline missed.
+        ratio = st.selectbox(
+            t("ratio"), calculable + others, format_func=ratio_option, key=f"ratio_{period}"
+        )
         st.write(word(language, "meaning", ratio["ratio"]))
         st.caption(f"{t('formula')} : `{ratio['formula']}`")
         if "negative_divisor" in ratio["warnings"]:
             st.warning(t("negative_divisor"))
+        if ratio["value"] is None:
+            st.info(why_not_calculable(ratio, language))
 
         # The figures of this ratio: the proposed line of each, to accept or change.
         found = {figure["field"]: figure for figure in ratio["inputs"]}
@@ -496,11 +499,17 @@ with ratios_tab:
         st.divider()
         st.subheader(t("all_ratios"))
         for family in ("liquidity", "solvency", "profitability"):
-            in_family = [item for item in shown if item["family"] == family]
+            in_family = [item for item in calculable if item["family"] == family]
             if in_family:
                 st.markdown(f"**{word(language, 'family', family)}**")
                 for item in in_family:
                     show_ratio(item)
+        if others:
+            with st.expander(t("ratios_left_out", count=len(others))):
+                st.caption(t("ratios_left_out_explained"))
+                for item in others:
+                    name = word(language, "ratio", item["ratio"])
+                    st.markdown(f"- **{name}** : {why_not_calculable(item, language)}")
 
 # --- The report ----------------------------------------------------------------------------
 with report_tab:

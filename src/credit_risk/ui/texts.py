@@ -134,8 +134,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "period": "Period",
         "not_calculable": "not calculable",
         "formula": "Formula",
-        "missing_figures": "Not calculable, figures missing: {fields}",
-        "division_by_zero": "Not calculable: its divisor is zero.",
+        "missing_figures": "not in the statement tables: {fields}",
+        "division_by_zero": "its divisor is zero",
+        "no_financial_expenses": "no net financial expenses in the income statement",
+        "ratios_left_out": "Not calculable from the statement tables ({count})",
+        "ratios_left_out_explained": (
+            "Ratios use the figures of the statement tables only, not those of the notes."
+        ),
         "negative_divisor": (
             "Its divisor is negative: the sign of this ratio says the opposite of what it seems "
             "(a loss over negative equity gives a positive return)."
@@ -158,14 +163,14 @@ TEXTS: dict[str, dict[str, str]] = {
             "(dictionary and LLM) in blue in its table. Accept it, or click the right cell and "
             "take it instead. A figure accepted once is accepted for every ratio that uses it."
         ),
-        "ratios_accepted": "{accepted} of {total} ratios with all their figures accepted",
+        "ratios_accepted": "{accepted} of {total} calculable ratios fully accepted",
         "ratio": "Ratio",
         "figures": "Figures of this ratio",
         "figures_accepted": "{accepted} of {total} figures accepted",
         "figure_explained": (
             "In blue, the line proposed for this figure. If it is wrong, click the right cell."
         ),
-        "all_ratios": "All ratios",
+        "all_ratios": "Calculated ratios",
         # Report
         "tab.questions": "Questions",
         "questions.explained": (
@@ -216,7 +221,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.ratios": "Ratios",
         "report.change": "Change",
         "report.not_verified": "Not verified by the analyst (figures not accepted): {names}",
-        "report.not_calculable": "Not calculable (figure not in the document): {names}",
+        "report.not_calculable": "Not calculable (figure not in the statement tables): {names}",
         "report.accepted_only": (
             "Only the figures the analyst accepted are used. Ratios are calculated by code; "
             "the summary's numbers are put in by code, never written by the LLM."
@@ -373,8 +378,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "period": "Période",
         "not_calculable": "non calculable",
         "formula": "Formule",
-        "missing_figures": "Non calculable, chiffres manquants : {fields}",
-        "division_by_zero": "Non calculable : son diviseur est nul.",
+        "missing_figures": "absent des tableaux des états financiers : {fields}",
+        "division_by_zero": "son diviseur est nul",
+        "no_financial_expenses": "pas de charges financières nettes dans l'état de résultat",
+        "ratios_left_out": "Non calculables à partir des tableaux ({count})",
+        "ratios_left_out_explained": (
+            "Les ratios utilisent seulement les chiffres des tableaux des états financiers, pas "
+            "ceux des notes."
+        ),
         "negative_divisor": (
             "Son diviseur est négatif : le signe de ce ratio dit l'inverse de ce qu'il semble "
             "(une perte sur des capitaux propres négatifs donne une rentabilité positive)."
@@ -402,7 +413,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "cliquez sur la bonne cellule pour la prendre à sa place. Un chiffre accepté une fois"
             " l'est pour tous les ratios qui l'utilisent."
         ),
-        "ratios_accepted": "{accepted} ratios sur {total} avec tous leurs chiffres acceptés",
+        "ratios_accepted": "{accepted} ratios calculables acceptés sur {total}",
         "ratio": "Ratio",
         "figures": "Chiffres de ce ratio",
         "figures_accepted": "{accepted} chiffres acceptés sur {total}",
@@ -410,7 +421,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "En bleu, la ligne proposée pour ce chiffre. Si elle est fausse, cliquez sur la bonne"
             " cellule."
         ),
-        "all_ratios": "Tous les ratios",
+        "all_ratios": "Ratios calculés",
         # Rapport
         "tab.questions": "Questions",
         "questions.explained": (
@@ -466,7 +477,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.ratios": "Ratios",
         "report.change": "Évolution",
         "report.not_verified": "Non vérifiés par l'analyste (chiffres non acceptés) : {names}",
-        "report.not_calculable": "Non calculables (chiffre absent du document) : {names}",
+        "report.not_calculable": "Non calculables (chiffre absent des états financiers) : {names}",
         "report.accepted_only": (
             "Seuls les chiffres acceptés par l'analyste sont utilisés. Les ratios sont calculés "
             "par le code ; les nombres du résumé sont placés par le code, jamais écrits par le "

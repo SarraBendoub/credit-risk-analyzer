@@ -42,8 +42,10 @@ from credit_risk.ui.review import (
     ratio_figures,
     ratio_text,
     selected_cell,
+    split_ratios,
     styled_table,
     table_changes,
+    why_not_calculable,
 )
 from credit_risk.ui.texts import ENGLISH, FRENCH, TEXTS, WORDS, text, word
 
@@ -433,7 +435,10 @@ def figure_page_key(field: str) -> str:
 def test_the_analyst_accepts_a_line_or_takes_another_cell(screen, reviewed_document):
     client = ApiClient(TestClient(app))
     tab = screen.tabs[3]
-    assert [header.value for header in tab.subheader] == ["Figures of this ratio", "All ratios"]
+    assert [header.value for header in tab.subheader] == [
+        "Figures of this ratio",
+        "Calculated ratios",
+    ]
     ratio = next(box for box in tab.selectbox if box.label == "Ratio")
     assert ratio.value["ratio"] == "current_ratio"  # the first ratio
     figure = next(radio for radio in tab.radio if radio.label == "Figure")
@@ -565,3 +570,19 @@ def test_the_table_is_corrected_on_demand_and_the_page_accepted(screen, reviewed
     screen.button(key="accept_page_2").click().run()
     assert not screen.exception
     assert any("are accepted" in message.value for message in screen.success)
+
+
+def test_a_ratio_without_a_value_says_what_the_tables_do_not_give():
+    margin = {"ratio": "ebitda_margin", "value": None, "missing": ["depreciation_and_provisions"]}
+    coverage = {"ratio": "interest_coverage", "value": None, "missing": []}
+    current = {"ratio": "current_ratio", "value": "3.23", "missing": []}
+    assert split_ratios([margin, current, coverage]) == ([current], [margin, coverage])
+    name = word(ENGLISH, "field", "depreciation_and_provisions")
+    assert why_not_calculable(margin) == f"not in the statement tables: {name}"
+    assert "no net financial expenses" in why_not_calculable(coverage)
+
+
+def test_the_ratios_not_calculable_are_listed_apart(screen):
+    listed = [box.label for box in screen.tabs[3].expander]
+    assert not any("not calculable" in label for label in listed)
+    assert any(label.startswith("Not calculable from the statement tables") for label in listed)
