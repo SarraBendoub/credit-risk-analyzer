@@ -248,7 +248,7 @@ flowchart LR
 |---|---|
 | `get_values` | The figures of the document's real columns (pro forma left out), for the asked fields and period: as printed, in dinars, with their page and whether the analyst accepted them; the asked fields not found are listed |
 | `get_ratios` | The ratios of each real period, calculated by code from the current figures and written as text ("1,20x", "15,6 %"), with the previous period's value, the change (in points for a percentage, relative otherwise), the figures used with their page, and why a ratio has no value |
-| `search_notes` | The 5 most relevant note passages, with their heading and page. Search by meaning (cosine distance in pgvector) was measured better than by words or hybrid (see [evaluation](evaluation.md#search-of-the-notes)); without the question's embedding, PostgreSQL French full-text search. This is the retrieval (RAG) part of the agent. |
+| `search_notes` | The 5 most relevant note passages, with their heading and page, and before them the 2 with a row of amounts that the question names (`agent/rows.py`): a table of amounts has little meaning to search by, but its rows have names. When the topic of the question already names its note (stocks, loans, commitments), no row is searched. Search by meaning (cosine distance in pgvector) was measured better than by words or hybrid (see [evaluation](evaluation.md#search-of-the-notes)); without the question's embedding, PostgreSQL French full-text search. This is the retrieval (RAG) part of the agent. |
 
 The tools are plain functions (`agent/tools.py`); every fact they return carries its document and page. A wrong argument (an unknown field, ratio or period) gives the LLM a message listing what it can ask instead.
 

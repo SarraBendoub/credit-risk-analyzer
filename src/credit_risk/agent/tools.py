@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from credit_risk.agent import search
 from credit_risk.agent.dated import split_row, with_years
 from credit_risk.agent.meaning import with_sides
+from credit_risk.agent.rows import by_rows
 from credit_risk.db.models import Document, ExtractedValue, NoteChunk, Page
 from credit_risk.figures import ratio_fields, real_figures
 from credit_risk.pipeline.ratios import calculate_ratios, relative_change, to_dinars
@@ -27,6 +28,7 @@ from credit_risk.report.texts import amount_text, change_text, ratio_text
 from credit_risk.ui.texts import FRENCH
 
 PASSAGES = 5  # note passages found by a search, all cited by page
+ROWS = 2  # passages with a row the question names, before those found by meaning
 MAX_NOTE = 3500  # characters of one note given to the LLM, about a full page
 MAX_NAMED = 4  # notes given for their heading, before the others found
 MAX_LINES = 10  # lines given for their words
@@ -236,6 +238,7 @@ def search_notes(
     vector: list[float] | None,
     headings: str = "",
     lines: str = "",
+    rows_question: str = "",
 ) -> list[Passage]:
     """The notes that best answer the question, with their page; `vector` is the question's
     embedding (None: search by words).
@@ -257,8 +260,12 @@ def search_notes(
         found = {(p.page, p.heading): p for p in lines_about(session, document_id, lines)}
     size = sum(len(passage.text) for passage in found.values())
     hits = search.search_notes(session, document_id, question, vector, PASSAGES)
-    if headings:
-        hits = named_notes(session, document_id, question, vector, headings) + hits
+    named = named_notes(session, document_id, question, vector, headings) if headings else []
+    if not named:
+        # The notes of a known topic are enough: more tables made the LLM mix them up. The
+        # analyst's own words name the rows; `question` may hold words added for the search.
+        named = notes_with_rows(session, document_id, rows_question or question)
+    hits = named + hits
     for hit in hits:
         place = (hit.page_number, hit.heading)
         if place in found:
@@ -269,6 +276,22 @@ def search_notes(
         size += len(text)
         found[place] = Passage(document_id, hit.page_number, hit.heading, text)
     return list(found.values())
+
+
+def notes_with_rows(session: Session, document_id: int, question: str) -> list[search.Hit]:
+    """The notes with a row of amounts that the question names."""
+    chunks = {
+        chunk.id: chunk
+        for chunk in session.scalars(
+            select(NoteChunk).where(NoteChunk.document_id == document_id).order_by(NoteChunk.id)
+        )
+    }
+    found = by_rows([(c.id, c.heading, c.text) for c in chunks.values()], question)
+    return [
+        search.Hit(chunk_id, chunks[chunk_id].page_number, chunks[chunk_id].heading,
+                   chunks[chunk_id].text, 0.0)
+        for chunk_id in found[:ROWS]
+    ]  # fmt: skip
 
 
 def named_notes(

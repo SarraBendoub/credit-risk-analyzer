@@ -1,0 +1,124 @@
+# Questions on one row of a table of the notes, to measure whether the right table reaches the
+# agent. Three rows were drawn at random in each document (seed 3112); a draw that was not a
+# row of amounts was left out. Each question was written from its row in the words of an
+# analyst, before any result was seen. "amount" is the text printed in the right cell.
+
+"pdf/sah_efd311224.pdf":
+  - question: "Combien valent les agencements et installations de la société en 2024 ?"
+    amount: "20 893 535"
+  - question: "À combien s'élèvent les dotations aux amortissements en 2024 ?"
+    amount: "18 651 296"
+  - question: "Comment a varié le stock de matières premières en 2024 ?"
+    amount: "7 444 985"
+
+"pdf/sfbt_efd311225.pdf":
+  - question: "Combien la société doit-elle à ses créditeurs divers en 2025 ?"
+    amount: "90 978,651"
+  - question: "Pour quel montant la société a-t-elle acheté des bières en 2025 ?"
+    amount: "641 177,165"
+
+"pdf/telnet_holding_efi300625 (1).pdf":
+  - question: "Quels dividendes viennent de PLM Equipement ?"
+    amount: "1 500.000"
+
+"test/assad_efd311222.pdf":
+  - question: "Quel est le montant des autres crédits à long terme en 2022 ?"
+    amount: "4 197 307"
+  - question: "Quelle est la valeur des logiciels en 2022 ?"
+    amount: "2 127 253"
+  - question: "Combien ont rapporté les ventes de batteries de démarrage en Tunisie en 2022 ?"
+    amount: "50 010 114"
+
+"test/carthage_cement_efd311223.pdf":
+  - question: "Combien la société a-t-elle sur son compte à la Banque Nationale Agricole en 2023 ?"
+    amount: "65 004"
+  - question: "Que reste-t-il à rembourser de l'emprunt Attijari fin 2023 ?"
+    amount: "13 851 482"
+
+"test/efd_2025_sotuver_-annule_et_remplace.pdf":
+  - question: "Quels jetons de présence ont été accordés aux administrateurs en 2025 ?"
+    amount: "87 500"
+  - question: "Quel est le solde des emprunts auprès de l'ATB en 2025 ?"
+    amount: "7 871 429"
+  - question: "Quel était le stock au début de l'exercice 2025 ?"
+    amount: "13 617 988"
+
+"test/somocer_efindiv31.12.2023.pdf":
+  - question: "Combien la société a-t-elle placé dans SANILIT ?"
+    amount: "1 350 000"
+  - question: "À combien s'élève la prime d'émission ?"
+    amount: "14 755 568"
+
+"test/tpr_efd311222.pdf":
+  - question: "Quel est le stock de matières premières en 2022 ?"
+    amount: "46 100 163"
+
+"test/unimed_efd311223.pdf":
+  - question: "Quel montant est en cours d'encaissement auprès des clients en 2023 ?"
+    amount: "1 625 058"
+
+"test/adwya_efd311221.pdf":
+  - question: "Quels intérêts ont été payés sur les obligations cautionnées en 2021 ?"
+    amount: "7 478"
+  - question: "Combien la société doit-elle aux fournisseurs de matières premières et d'emballages en 2021 ?"
+    amount: "24 490 330"
+
+"test/artes_efd311223.pdf":
+  - question: "Quels dividendes la société a-t-elle reçus d'ADEV en 2023 ?"
+    amount: "2 293 360"
+  - question: "Quel est le montant des opérations avec DALMAS en 2023 ?"
+    amount: "61 476"
+
+"test/cellcom_efd31122025.pdf":
+  - question: "Quelle est la valeur des équipements de bureau en 2025 ?"
+    amount: "191 415"
+
+"test/cerealis_efd311221.pdf":
+  - question: "Quel est le montant des constructions en cours à la fin de 2021 ?"
+    amount: "90 882"
+
+"test/electrostar_efd311220.pdf":
+  - question: "Quelle est la valeur des titres de participation en 2020 ?"
+    amount: "36 340 943"
+  - question: "Quelle part du capital de 3STAR la société détient-elle ?"
+    amount: "99.87%"
+  - question: "Combien est dû aux fournisseurs étrangers en 2020 ?"
+    amount: "5 995 286"
+
+"test/eurocycles_efd311224.pdf":
+  - question: "Quelle provision couvre les clients en 2024 ?"
+    amount: "3 163 506,798"
+  - question: "Quelles avances ont été données aux fournisseurs en 2024 ?"
+    amount: "1 038 322,751"
+  - question: "De combien les stocks sont-ils dépréciés en 2024 ?"
+    amount: "1 766 319,498"
+
+"test/new_body_line_efd311225.pdf":
+  - question: "Quelle provision a été faite sur les stocks en 2025 ?"
+    amount: "16 742"
+  - question: "Combien ont coûté les commissions et frais bancaires en 2025 ?"
+    amount: "9 270"
+  - question: "Quels intérêts rapporte le prêt à LYTESS en 2025 ?"
+    amount: "28 004"
+
+"test/smart_tunisie_efd311224.pdf":
+  - question: "Combien la société a-t-elle dépensé en dons et subventions en 2024 ?"
+    amount: "98 120"
+
+"test/smg_efd311223.pdf":
+  - question: "Quelle provision a été passée sur les participations en 2023 ?"
+    amount: "8 668 945"
+  - question: "Quel est le montant des clients douteux en 2023 ?"
+    amount: "8 839 226"
+
+"test/sotetel_efd311224.pdf":
+  - question: "Combien coûtent les charges sociales en 2024 ?"
+    amount: "2 868 017"
+  - question: "Quelle provision couvre les créances douteuses en 2024 ?"
+    amount: "10 954 136"
+
+"test/sotipapier_efd311225.pdf":
+  - question: "Quel est le total des salaires bruts en 2025 ?"
+    amount: "9 430 263"
+  - question: "Quels intérêts ont été payés sur les financements en dinars en 2025 ?"
+    amount: "1 832 510"

@@ -5,6 +5,7 @@ from credit_risk.agent.graph import (
     FIGURES_NOT_READ,
     NO_ANSWER,
     NOTES_NOT_READ,
+    READ_IN_PART,
     DocumentAgent,
     known_numbers,
     problems_of,
@@ -112,6 +113,21 @@ def test_without_a_tool_call_the_code_searches_the_notes_first(ask, reviewed_doc
     assert [call["name"] for call in answer.tool_calls] == ["search_notes"]
     assert answer.tool_calls[0]["args"]["question"].startswith(question)
     assert answer.checked and answer.attempts == 1
+
+
+def test_not_found_is_not_said_as_absent_from_the_document(ask, reviewed_document):
+    with SessionLocal() as session:
+        text = "Les stocks sont valorisés au coût moyen pondéré."
+        session.add(NoteChunk(document_id=reviewed_document, page_number=2, text=text))
+        session.commit()
+    draft = "L'âge des stocks n'est pas mentionné dans le document."
+    answer = ask(ScriptedLLM(AIMessage(draft)), "Quel est l'âge des stocks ?", notes_only=True)
+    assert (answer.text, answer.checked) == (f"{draft}\n\n{READ_IN_PART['fr']}", True)
+    found = "Les stocks sont valorisés au coût moyen pondéré (page 2)."
+    answer = ask(
+        ScriptedLLM(AIMessage(found)), "Comment sont évalués les stocks ?", notes_only=True
+    )
+    assert answer.text == found
 
 
 def test_page_citations_and_the_question_numbers_are_not_invented_figures():

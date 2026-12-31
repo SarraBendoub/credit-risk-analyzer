@@ -180,6 +180,29 @@ The rule fixed before measuring broke ties by the fewest characters returned. Ch
 
 Limits: a right page is not a full answer; the agent's evaluation measures the answers, and the passage size can be checked again there. A question is embedded without the "query" prefix some models recommend.
 
+### Search by the names of the rows
+
+**Question:** does the right table reach the agent when a question is about one row of it?
+
+The questions above are about whole notes. An analyst's question about one row ("la créance brute sur la filiale") failed on a scan: the table was ranked 11th by meaning, behind a long note that repeats the name of the subsidiary. The search now also compares the words of the question with the names of the rows of amounts and the heading of their note, a rare word counting more (`agent/rows.py`), and gives the 2 best passages before the 5 found by meaning.
+
+Rows were drawn at random and a question written for each in an analyst's words, before any result was seen ([row_questions.yaml](../evaluation/row_questions.yaml), [scan_row_questions.yaml](../evaluation/scan_row_questions.yaml)). *Found*: the amount is in what the agent reads. *Right*: the local LLM gives it in a checked answer, in the mode that searches the notes only.
+
+| | Found, before | Found, after | Right, before | Right, after |
+|---|---|---|---|---|
+| Scans, test (8 documents, 21 questions) | 15 | **21** | 12 | **17** |
+| Digital, test (10 documents, 21 questions) | 18 | **21** | 17 | **18** |
+| Digital, development (19 questions) | 17 | 18 | not asked | not asked |
+| The scan that showed the problem (9 questions) | 4 | 9 | 4 | 8 |
+
+The older note and analyst questions were asked again: 67 of 81 right without the rows, 66 with them. Two answers of one document were lost, because its topic had already given the right note and one more table was mixed up with it. The rows are now searched only when the topic of the question names no note; asked again, these two answers are right.
+
+**Limits:**
+- The rule that repaired the two answers was written after seeing them, and the full set was not asked again after it.
+- The questions share words with the tables more often than a real analyst's would. A synonym ("ordinateurs" for "matériel informatique") is left to the search by meaning.
+- Of the 8 wrong answers left, at least one is right but refused by the scoring (an amount printed with both a point and a space), and some questions do not say which of two amounts they ask for. The scores were not changed for it.
+- A table with several columns is still misread: the acquisitions of the year were said to be missing, with the right table given.
+
 ## Answers of the agent
 
 **Question:** how many of the agent's answers are right, on questions a credit analyst asks?

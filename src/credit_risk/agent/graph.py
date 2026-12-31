@@ -106,6 +106,21 @@ NOTES_NOT_READ = {
     "them. The information may be there.",
 }
 
+# The LLM reads the passages closest to the question, not every note, yet it concludes that
+# the information "is not in the document". The code adds what was really read.
+NOT_FOUND = re.compile(
+    r"pas (?:\w+ment )?(?:mentionn|disponible|présent|précis|fourni|indiqu|donn|dans le document)"
+    r"|ne (?:mentionn|contien|précis|fourni|donn|figur|indiqu)\w* pas"
+    r"|not (?:\w+ly )?(?:mentioned|available|provided|given|stated|in the document)",
+    re.IGNORECASE,
+)
+READ_IN_PART = {
+    "fr": "(Je n'ai lu que les passages des notes les plus proches de la question : "
+    "l'information peut être ailleurs dans le document, vérifiez dans le PDF.)",
+    "en": "(I read only the passages of the notes closest to the question: the information may "
+    "be elsewhere in the document, check the PDF.)",
+}
+
 # The LLM says a figure the pipeline did not read "is not in the document", though it can
 # be printed there: the code gives this answer instead.
 FIGURES_NOT_READ = {
@@ -563,6 +578,7 @@ class DocumentAgent:
                 self.embed_question(searched),
                 "|".join(topic.headings for topic in topics if topic.headings),
                 "|".join(topic.lines for topic in topics if topic.lines),
+                question,
             )
         )
 
@@ -682,6 +698,8 @@ class DocumentAgent:
                 names = ", ".join(f"« {self.labels.get(name, name)} »" for name in not_read)
                 message = FIGURES_NOT_READ.get(language, FIGURES_NOT_READ["fr"])
                 checked, text = False, message.format(fields=names)
+            if checked and searched and NOT_FOUND.search(text):
+                text = f"{text.rstrip()}\n\n{READ_IN_PART.get(language, READ_IN_PART['fr'])}"
             answer = Answer(
                 text=text,
                 pages=sorted(cited_pages(text)),
