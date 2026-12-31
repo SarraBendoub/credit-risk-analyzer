@@ -24,6 +24,7 @@ from docling.document_converter import DocumentConverter, PdfFormatOption
 
 from credit_risk.config import settings
 from credit_risk.pipeline.digital import PageContent, consecutive_runs, document_to_pages
+from credit_risk.pipeline.tidy import tidy_tables
 
 # Read the whole page image, even if the page has a few characters of text.
 OCR_OPTIONS = {
@@ -54,4 +55,6 @@ def read_scanned_pages(
     for first, last in consecutive_runs(page_numbers):
         document = converter.convert(pdf_path, page_range=(first, last)).document
         pages.update(document_to_pages(document))
+    for page in pages.values():
+        tidy_tables(page.tables)
     return pages

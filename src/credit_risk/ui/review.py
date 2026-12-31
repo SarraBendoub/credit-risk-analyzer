@@ -5,6 +5,7 @@ amount, and the table as extracted, as printed. Only the amounts the pipeline co
 use are coloured, in both; the analyst compares every other amount with the page.
 """
 
+import re
 from decimal import Decimal
 from io import BytesIO
 
@@ -19,7 +20,9 @@ NOT_READ = "not_read"
 # run in the pipeline (they confirm the LLM's proposals) but are not shown: a value is
 # shown as read, and the analyst compares it with the PDF.
 FRAMES = {NOT_READ: (234, 88, 12)}
-BACKGROUNDS = {NOT_READ: "#fed7aa"}
+CORRECTED = "corrected"  # the analyst corrected the text of the cell
+BACKGROUNDS = {NOT_READ: "#fed7aa", CORRECTED: "#bbf7d0"}
+ADDED_LABEL = "font-style: italic; color: #6b7280"  # a name that is not in the PDF
 SELECTED = (37, 99, 235)
 # The line proposed for a figure, in the ratios tab: the whole row, its amount darker.
 PROPOSED_ROW = "#dbeafe"
@@ -187,6 +190,95 @@ def figure_table(rows: list[list[dict]], value_id: int | None) -> Styler:
     return texts.style.apply(lambda _: styles, axis=None)
 
 
+def split_ratios(ratios: list[dict]) -> tuple[list[dict], list[dict]]:
+    """The ratios the statement tables give, and those they do not."""
+    return (
+        [ratio for ratio in ratios if ratio["value"] is not None],
+        [ratio for ratio in ratios if ratio["value"] is None],
+    )
+
+
+def term_name(ratio: dict, name: str, language: str = ENGLISH) -> str:
+    """The general name of a term of a formula: "Financial debt", "Total equity"."""
+    term = next((term for term in ratio.get("terms", []) if term["name"] == name), None)
+    return word(language, "derived" if term and term["formula"] else "field", name)
+
+
+def in_words(ratio: dict, formula: str, language: str = ENGLISH) -> str:
+    """A formula in general words: "Financial debt ÷ Total equity"."""
+    named = re.sub(r"[a-z_]+", lambda found: term_name(ratio, found.group(), language), formula)
+    return named.replace(" / ", " ÷ ")
+
+
+def calculation(ratio: dict, language: str = ENGLISH) -> str | None:
+    """The formula with its amounts: "10 557 460 ÷ 102 992 808 = 0,10x"."""
+    if ratio["value"] is None:
+        return None
+    amounts = {term["name"]: term["value"] for term in ratio["terms"]}
+    if any(amounts[name] is None for name in re.findall(r"[a-z_]+", ratio["formula"])):
+        return None
+
+    def amount(found: re.Match) -> str:
+        shown = amount_text(amounts[found.group()])
+        return f"({shown})" if shown.startswith("-") else shown
+
+    numbers = re.sub(r"[a-z_]+", amount, ratio["formula"]).replace(" / ", " ÷ ")
+    return f"{numbers} = {ratio_text(ratio['value'], ratio['unit'], language)}"
+
+
+# Companies often print these two on one line, "Concours bancaires et autres passifs
+# financiers": the second one is then already counted with the first.
+GROUPED_WITH = {
+    "other_current_financial_liabilities": "bank_overdrafts_and_other_financial_liabilities"
+}
+
+
+def terms_table(ratio: dict, language: str = ENGLISH) -> pd.DataFrame:
+    """Each term of the formula: the line of the statement it comes from, its amount and its
+    page. A calculated value gives the terms it is made of. A term that is not in the tables
+    gives the closest line, to understand it only: its amount is not used."""
+    rows = []
+    for term in ratio["terms"]:
+        if term["formula"]:
+            line, where = f"= {in_words(ratio, term['formula'], language)}", ""
+        else:
+            line, where = f"« {term['label']} »", word(language, "kind", term["statement"])
+            closest = word(language, "closest", term["name"])
+            grouped = GROUPED_WITH.get(term["name"])
+            if not term["found"] and any(
+                other["name"] == grouped and other["found"] for other in ratio["terms"]
+            ):
+                name = next(o["label"] for o in ratio["terms"] if o["name"] == grouped)
+                line, where = text(language, "already_in", line=name), ""
+            elif not term["found"] and closest != word(language, "", term["name"]):
+                line, where = text(language, "closest_line", line=closest), ""
+        if term["value"] is None:
+            amount = text(language, "not_found")
+        elif not term["found"]:
+            amount = text(language, "counted_as_zero")
+        else:
+            amount = amount_text(term["value"])
+        page = "" if term["page_number"] is None else str(term["page_number"])
+        rows.append([term_name(ratio, term["name"], language), line, where, amount, page])
+    return pd.DataFrame(
+        rows,
+        columns=[
+            text(language, f"column.{key}")
+            for key in ("term", "table_line", "statement", "used_amount", "on_page")
+        ],
+    )
+
+
+def why_not_calculable(ratio: dict, language: str = ENGLISH) -> str:
+    """Why a ratio has no value, in the analyst's words."""
+    if ratio["missing"]:
+        fields = ", ".join(term_name(ratio, field, language) for field in ratio["missing"])
+        return text(language, "missing_figures", fields=fields)
+    if ratio["ratio"] == "interest_coverage":
+        return text(language, "no_financial_expenses")
+    return text(language, "division_by_zero")
+
+
 def ratio_badge(ratio: dict) -> str:
     """❓ not calculable, ✅ every figure accepted, ⏳ a figure still to accept."""
     if ratio["value"] is None:
@@ -195,8 +287,24 @@ def ratio_badge(ratio: dict) -> str:
 
 
 def shown_text(cell: dict) -> str:
-    """What a cell shows after processing: the amount read from it, else its printed text."""
-    return amount_text(cell["value"]) if cell["value"] is not None else cell["text"]
+    """What a cell shows after processing: the amount read from it, written the same way
+    whether or not it gave a value, else its printed text; for a row printed without a
+    label, the name of its figure."""
+    amount = cell["value"] if cell["value"] is not None else cell.get("amount")
+    if amount is not None:
+        return amount_text(amount)
+    return cell["text"] or cell.get("added_label") or ""
+
+
+def table_changes(rows: list[list[dict]], corrected: pd.DataFrame) -> list[dict]:
+    """The cells whose text the analyst changed in the editable table."""
+    corrected = corrected.fillna("")  # an emptied cell
+    return [
+        {"row": r, "column": c, "text": text}
+        for r, row in enumerate(rows)
+        for c, cell in enumerate(row)
+        if (text := str(corrected.iat[r, c]).strip()) != cell["text"].strip()
+    ]
 
 
 def column_names(count: int) -> list[str]:
@@ -205,14 +313,16 @@ def column_names(count: int) -> list[str]:
 
 
 def styled_table(rows: list[list[dict]]) -> Styler:
-    """The table as extracted, each cell coloured by its state."""
+    """The table as extracted, each cell coloured by its state; green when corrected."""
     names = column_names(len(rows[0]) if rows else 0)
     texts = pd.DataFrame([[shown_text(cell) for cell in row] for row in rows], columns=names)
     css = pd.DataFrame(
         [
             [
                 f"background-color: {BACKGROUNDS[state]}; color: #111827"
-                if (state := cell_state(cell))
+                if (state := CORRECTED if cell.get("printed") is not None else cell_state(cell))
+                else ADDED_LABEL
+                if cell.get("added_label") and not cell["text"]
                 else ""
                 for cell in row
             ]

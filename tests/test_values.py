@@ -13,7 +13,7 @@ from credit_risk.pipeline.values import (
     UNREADABLE_AMOUNT,
     map_statements,
 )
-from credit_risk.statement_types import get_statement_type
+from credit_risk.statement_types import evaluate, get_statement_type
 
 NON_FINANCIAL = get_statement_type("non_financial")
 DEC_2024 = date(2024, 12, 31)
@@ -513,3 +513,45 @@ def test_a_label_read_as_two_rows_is_joined_when_the_whole_is_known():
         "equity_net_income": Decimal("-24476773"),
         "total_liabilities": Decimal("105840884"),
     }
+
+
+def test_an_income_statement_by_function_is_read():
+    # Air Liquide, Sitex, Artes: charges by function (cost of sales, distribution...)
+    # instead of by nature (purchases, staff, depreciation).
+    rows = table(
+        ["Notes", "2024", "2023"],
+        ["Revenus", "36 808 536", "37 119 208"],
+        ["Coût des ventes", "<32 150 794>", "<30 863 798>"],
+        ["Marge brute", "4 657 742", "6 255 410"],
+        ["Autres produits d'exploitation (*)", "2 004 929", "1 937 635"],
+        ["Frais de distribution", "<1 408 828>", "<1 257 520>"],
+        ["Frais d'administration (*)", "<3 558 977>", "<3 670 525>"],
+        ["Autres charges d'exploitation", "<520 025>", "<331 005>"],
+        ["Résultat d'exploitation", "1 174 841", "2 933 995"],
+        ["Produits financiers nets", "2 320 989", "3 526 771"],
+        ["Produits des participations", "14 998 800", "12 748 980"],
+    )
+    mapping = map_statements([(4, "income_statement", [rows], TWO_YEARS)], NON_FINANCIAL)
+    assert mapping.unmatched == []
+    current = values_of(mapping)
+    assert current["cost_of_sales"] == Decimal("-32150794")
+    assert current["participation_income"] == Decimal("14998800")
+    known = NON_FINANCIAL.values_for_formulas({k: float(v) for k, v in current.items()})
+    for check in NON_FINANCIAL.checks:
+        if check.id in ("gross_margin_adds_up", "operating_profit_by_function_adds_up"):
+            assert evaluate(check.left, known) == evaluate(check.right, known)
+
+
+def test_a_section_title_read_with_its_first_row_is_told_apart():
+    # Air Liquide, scanned: without it, two debts were missing and the debt was too low.
+    read = table(
+        ["Passifs", "", ""],
+        ["Passifs non courants Emprunts", "476 025", "501 128"],
+        ["Autres passifs financiers", "9 726 141", "9 616 386"],
+    )
+    mapping = map_statements([(3, LIABILITIES, [read], TWO_YEARS)], NON_FINANCIAL)
+    assert values_of(mapping) == {
+        "long_term_borrowings": Decimal(476025),
+        "other_non_current_financial_liabilities": Decimal(9726141),
+    }
+    assert not mapping.unmatched

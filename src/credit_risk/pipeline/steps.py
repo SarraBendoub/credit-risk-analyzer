@@ -17,7 +17,7 @@ from credit_risk.pipeline.llm_labels import CONFIRMED, LabelMapper, map_unknown_
 from credit_risk.pipeline.metadata import Column, detect_metadata
 from credit_risk.pipeline.pages import detect_page_types
 from credit_risk.pipeline.statements import NOTES, OTHER, classify_pages
-from credit_risk.pipeline.values import map_statements
+from credit_risk.pipeline.values import join_signs, map_statements
 from credit_risk.statement_types import StatementType, get_statement_type
 
 DEFAULT_STATEMENT_TYPE = "non_financial"
@@ -161,6 +161,10 @@ def map_values(session: Session, document: Document) -> None:
         .where(Page.document_id == document.id, Page.statement_type.not_in([OTHER, NOTES]))
         .order_by(Page.number)
     ).all()
+    for page in pages:
+        columns = columns_of(page)
+        if columns:
+            page.raw_tables = [join_signs(table, columns) for table in page.raw_tables or []]
     inputs = [
         (page.number, page.statement_type, page.raw_tables or [], columns_of(page))
         for page in pages

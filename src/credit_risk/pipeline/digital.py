@@ -19,7 +19,8 @@ so the table of that page is rebuilt from the positions of its characters instea
 (word_tables.py), as is a page full of numbers where neither layout model finds a table
 (Somocer's income statement), or where Docling skipped printed rows (Sotipapier). The
 characters also split a label that Docling merged across two printed rows ("Total des actifs
-courants TOTAL DES ACTIFS").
+courants TOTAL DES ACTIFS"). The tables are then tidied (tidy.py), so that each printed row
+is one row of the table.
 
 Docling reads the tables of the statement pages only (read_pages): the pages are first
 classified from the text layer of the PDF, which is how page classification is measured.
@@ -43,6 +44,7 @@ from docling.datamodel.pipeline_options import LayoutOptions, PdfPipelineOptions
 from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling_core.types.doc import BoundingBox, DoclingDocument, TableItem
 
+from credit_risk.pipeline.tidy import tidy_tables
 from credit_risk.pipeline.word_tables import (
     holds_stuck_signs,
     loses_rows,
@@ -172,6 +174,7 @@ def finish_page(pdf_path: str, number: int, page: PageContent) -> PageContent:
         for table in page.tables:
             split_merged_rows(table, characters)
             split_merged_labels(table, characters)
+        tidy_tables(page.tables, characters)
     return page
 
 

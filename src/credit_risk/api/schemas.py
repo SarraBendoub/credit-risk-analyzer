@@ -77,6 +77,14 @@ class ValueOut(BaseModel):
 class CellOut(BaseModel):
     text: str
     box: list[float] | None
+    # The text read from the PDF, when the analyst corrected the cell.
+    printed: str | None = None
+    # The amount printed in the cell, also when it gave no value: detail rows are written
+    # the same way as the others.
+    amount: Decimal | None = None
+    # A name for a row printed without a label, such as the net amount below "Moins :
+    # amortissements"; shown apart, as it is not in the PDF.
+    added_label: str | None = None
     # The value read from this cell, when the cell gave one.
     value_id: int | None = None
     value: Decimal | None = None
@@ -134,6 +142,18 @@ class CellChoiceIn(BaseModel):
     column: int
 
 
+class CellEdit(BaseModel):
+    row: int = Field(ge=0)
+    column: int = Field(ge=0)
+    text: str = Field(max_length=300)
+
+
+class TableEditIn(BaseModel):
+    """The cells of a statement table the analyst corrects, with their new text."""
+
+    cells: list[CellEdit] = Field(min_length=1)
+
+
 class RatioInput(BaseModel):
     """A figure a ratio uses, with where it was read and whether the analyst accepted it."""
 
@@ -144,6 +164,19 @@ class RatioInput(BaseModel):
     raw_text: str
     page_number: int | None
     accepted: bool
+
+
+class RatioTerm(BaseModel):
+    """A name of a ratio's formula, in the words of the statement tables. A derived value,
+    such as the financial debt, has its own formula and is on no line of the tables."""
+
+    name: str
+    formula: str | None
+    label: str | None  # the line of the tables; None for a derived value
+    statement: str | None  # the statement the line is in
+    value: Decimal | None  # as used by the formula: in dinars, a charge is positive
+    found: bool  # False for a line not in the document: an optional one counts as zero
+    page_number: int | None
 
 
 class RatioOut(BaseModel):
@@ -157,6 +190,7 @@ class RatioOut(BaseModel):
     unit: str
     meaning: str
     formula: str
+    terms: list[RatioTerm]
     period_end: date
     value: Decimal | None
     needs: list[str]  # every field it uses; an optional one not found counts as zero

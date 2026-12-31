@@ -79,7 +79,10 @@ statements:
             synonyms: [Autres actifs courants nets]
           - id: short_term_investments
             label: Placements et autres actifs financiers
-            synonyms: [Placement et autres actifs financiers]
+            synonyms:
+              - Placement et autres actifs financiers
+              - Placements courants
+              - Placements courants nets
             optional: true
           - id: cash
             label: Liquidités et équivalents de liquidités
@@ -229,6 +232,10 @@ statements:
           - id: operating_income_total
             label: Total des produits d'exploitation
             synonyms: [Total produits d'exploitation]
+          # A company may present its charges by function (cost of sales, distribution,
+          # administration) instead of by nature (purchases, staff, depreciation).
+          - id: gross_margin
+            label: Marge brute
       - id: operating_expenses
         name: Operating expenses
         titles: [Charges d'exploitation]
@@ -273,6 +280,24 @@ statements:
             label: Total des charges d'exploitation
             expense: true
             synonyms: [Total charges d'exploitation]
+          - id: cost_of_sales
+            label: Coût des ventes
+            expense: true
+            synonyms: [Coûts des ventes]
+          - id: distribution_costs
+            label: Frais de distribution
+            expense: true
+            optional: true
+          - id: administrative_costs
+            label: Frais d'administration
+            expense: true
+            optional: true
+          - id: idle_capacity_costs
+            # Fixed production costs left out of the stock when the plant runs below normal.
+            label: Sous-activité
+            expense: true
+            synonyms: [Sous activité]
+            optional: true
       - id: results
         name: Results
         titles: [Autres charges et produits ordinaires]
@@ -288,6 +313,13 @@ statements:
           - id: investment_income
             label: Produits des placements
             synonyms: [Produits de placements]
+            optional: true
+          - id: net_financial_income
+            label: Produits financiers nets
+            synonyms: [Produits financiers]
+            optional: true
+          - id: participation_income
+            label: Produits des participations
             optional: true
           - id: other_ordinary_gains
             label: Autres gains ordinaires
@@ -461,6 +493,18 @@ checks:
     left: operating_profit
     right: operating_income_total - operating_expenses_total
     tolerance: 1
+  - id: gross_margin_adds_up
+    description: Gross margin equals revenue minus the cost of sales
+    left: gross_margin
+    right: revenue - cost_of_sales
+    tolerance: 1
+  - id: operating_profit_by_function_adds_up
+    description: Operating profit equals gross margin plus other income minus the other costs
+    left: operating_profit
+    right: >-
+      gross_margin + other_operating_income - distribution_costs - administrative_costs
+      - idle_capacity_costs - other_operating_expenses
+    tolerance: 3
   - id: profit_after_tax_adds_up
     description: Profit after tax equals profit before tax minus the tax and contributions
     left: profit_after_tax

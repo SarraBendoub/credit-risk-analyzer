@@ -96,6 +96,26 @@ Every stored amount of these documents was also compared before and after, not o
 
 **Limits:** what is still missing is Alkimia's total assets (columns not found), GIF's total assets and revenue (amounts the OCR misread) and Elbene's revenue ("Ventes de produits", not added because it can be one part of the revenue). Some amounts other than the key ones are still wrong or gross: AMS's total liabilities of the previous year, read as 75, and Office Plast, which prints no net amount. The accounting checks flag them.
 
+### Tidying the tables
+
+**Question:** can every printed row be one row of the table, with its label, its note and its amounts in their own cells, without changing an amount?
+
+Measured on the 145 statement tables (about 3,800 rows) of the 36 documents in scope, before and after `pipeline/tidy.py`:
+
+| | Before | After |
+|---|---|---|
+| Amounts the parser refuses | 31 | **4** |
+| Values read | 3,581 | **3,615** |
+| Values lost or changed | | 0 |
+| Checks passed, development | 217 of 228 | **224 of 234** |
+| Checks passed, test | 141 of 145 | **142 of 147** |
+
+The 4 amounts left are refused on purpose: one is printed with a lost decimal point (Telnet), one is misprinted in the PDF (New Body Line) and two lack a digit in the OCR text (GIF). They stay orange for the analyst.
+
+Each of the 34 new values was compared with its row and with the text of its document (the OCR text for a scan). A first version gave a wrong one that the key amounts did not show: AMS's other current assets took the net amount of the row below. The rule was corrected before these figures were measured.
+
+**Limits:** the rules were written from the faults of these same documents, so this shows that the faults are repaired, not that every new PDF will be tidy. The analyst can correct a table that is not.
+
 ## Pages whose tables Docling reads
 
 Reading the tables of every page took most of the processing time, while statement pages are about 10% of the pages. On the 19 digital development documents, with Docling on the GPU:

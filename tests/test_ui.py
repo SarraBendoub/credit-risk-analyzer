@@ -25,6 +25,7 @@ from credit_risk.ui.review import (
     SCANNED_DOCUMENTS,
     SELECTED,
     amount_text,
+    calculation,
     cell_state,
     columns_text,
     day,
@@ -34,6 +35,7 @@ from credit_risk.ui.review import (
     draw_frames,
     figure_table,
     group_of,
+    in_words,
     page_frames,
     pages_table,
     plain_table,
@@ -42,7 +44,11 @@ from credit_risk.ui.review import (
     ratio_figures,
     ratio_text,
     selected_cell,
+    split_ratios,
     styled_table,
+    table_changes,
+    terms_table,
+    why_not_calculable,
 )
 from credit_risk.ui.texts import ENGLISH, FRENCH, TEXTS, WORDS, text, word
 
@@ -432,7 +438,10 @@ def figure_page_key(field: str) -> str:
 def test_the_analyst_accepts_a_line_or_takes_another_cell(screen, reviewed_document):
     client = ApiClient(TestClient(app))
     tab = screen.tabs[3]
-    assert [header.value for header in tab.subheader] == ["Figures of this ratio", "All ratios"]
+    assert [header.value for header in tab.subheader] == [
+        "Figures of this ratio",
+        "Calculated ratios",
+    ]
     ratio = next(box for box in tab.selectbox if box.label == "Ratio")
     assert ratio.value["ratio"] == "current_ratio"  # the first ratio
     figure = next(radio for radio in tab.radio if radio.label == "Figure")
@@ -534,3 +543,127 @@ def test_a_question_is_answered_with_its_pages_and_kept(screen, reviewed_documen
     assert asked[1] == ("Quel est le total du bilan ?", "en", True)
     history = screen.session_state[f"questions_{reviewed_document}"]
     assert [item["question"] for item in history] == [asked[1][0], asked[0][0]]
+
+
+def test_the_changed_cells_of_the_table_are_found():
+    rows = [[{"text": "Revenus"}, {"text": "293 152"}], [{"text": "Stocks"}, {"text": ""}]]
+    corrected = plain_table(rows)
+    assert table_changes(rows, corrected) == []
+    corrected.iat[0, 1] = " 298 152 "
+    corrected.iat[1, 0] = None  # an emptied cell
+    assert table_changes(rows, corrected) == [
+        {"row": 0, "column": 1, "text": "298 152"},
+        {"row": 1, "column": 0, "text": ""},
+    ]
+
+
+def test_the_table_is_corrected_on_demand_and_the_page_accepted(screen, reviewed_document):
+    processed = screen.tabs[2]
+    assert not [b for b in processed.button if b.label == "Save the corrections"]
+    screen.toggle(key=f"edit_{reviewed_document}_2").set_value(True).run()
+    assert not screen.exception
+    save = next(b for b in screen.tabs[2].button if b.label == "Save the corrections")
+    assert save.disabled  # nothing changed yet
+    ApiClient(TestClient(app)).correct_table(
+        reviewed_document, 2, 0, [{"row": 0, "column": 1, "text": "874 050 701"}]
+    )
+    screen.toggle(key=f"edit_{reviewed_document}_2").set_value(False).run()
+    click(screen, reviewed_document, 0, 2)
+    assert any("874 050 799" in message.value for message in screen.success)  # as read
+    screen.button(key="accept_page_2").click().run()
+    assert not screen.exception
+    assert any("are accepted" in message.value for message in screen.success)
+
+
+def test_a_ratio_without_a_value_says_what_the_tables_do_not_give():
+    margin = {"ratio": "ebitda_margin", "value": None, "missing": ["depreciation_and_provisions"]}
+    coverage = {"ratio": "interest_coverage", "value": None, "missing": []}
+    current = {"ratio": "current_ratio", "value": "3.23", "missing": []}
+    assert split_ratios([margin, current, coverage]) == ([current], [margin, coverage])
+    name = word(ENGLISH, "field", "depreciation_and_provisions")
+    assert why_not_calculable(margin) == f"not found in the statement tables: {name}"
+    assert "no net financial expenses" in why_not_calculable(coverage)
+
+
+def test_the_ratios_not_calculable_are_listed_apart(screen):
+    def choices() -> list[str]:
+        return next(box for box in screen.tabs[3].selectbox if box.label == "Ratio").options
+
+    assert choices()
+    assert not any("not calculable" in option for option in choices())
+    screen.toggle(key="ratio_others").set_value(True).run()
+    assert any("not calculable" in option for option in choices())
+    listed = [box.label for box in screen.tabs[3].expander]
+    assert not any("not calculable" in label for label in listed)
+    assert any(label.startswith("Not calculable from the statement tables") for label in listed)
+
+
+def test_a_formula_is_written_with_the_words_of_the_tables():
+    def term(name, label=None, formula=None, value="0.000", found=True, page=3) -> dict:
+        return {
+            "name": name,
+            "label": label,
+            "formula": formula,
+            "statement": None if formula else "balance_sheet_equity_liabilities",
+            "value": value,
+            "found": found,
+            "page_number": page if found and not formula else None,
+        }
+
+    gearing = {
+        "ratio": "gearing",
+        "formula": "financial_debt / total_equity",
+        "value": "0.102507",
+        "unit": "ratio",
+        "terms": [
+            term(
+                "financial_debt",
+                formula="long_term_borrowings + depreciation_and_provisions",
+                value="10557460.000",
+            ),
+            term("long_term_borrowings", "Emprunts", value="10557460.000"),
+            term("depreciation_and_provisions", "Dotations", found=False),
+            term("total_equity", "Total des capitaux propres", value="102992808.000"),
+        ],
+    }
+    assert (
+        in_words(gearing, gearing["formula"], FRENCH)
+        == "Dettes financières ÷ Total des capitaux propres"
+    )
+    assert calculation(gearing, FRENCH) == "10 557 460 ÷ 102 992 808 = 0,10x"
+    kind = word(FRENCH, "kind", "balance_sheet_equity_liabilities")
+    missing = word(FRENCH, "field", "depreciation_and_provisions")
+    closest = word(FRENCH, "closest", "depreciation_and_provisions")
+    assert terms_table(gearing, FRENCH).values.tolist() == [
+        ["Dettes financières", f"= Emprunts à long terme + {missing}", "", "10 557 460", ""],
+        ["Emprunts à long terme", "« Emprunts »", kind, "10 557 460", "3"],
+        [missing, f"ligne la plus proche : {closest}", "",
+         "aucune ligne trouvée : compté 0", ""],
+        ["Total des capitaux propres", "« Total des capitaux propres »", kind, "102 992 808", "3"],
+    ]  # fmt: skip
+    assert calculation({**gearing, "value": None}, FRENCH) is None
+
+
+def test_a_debt_printed_with_another_one_is_not_shown_as_missing():
+    overdrafts = {
+        "name": "bank_overdrafts_and_other_financial_liabilities",
+        "label": "Concours bancaires et autres passifs financiers",
+        "formula": None,
+        "statement": "balance_sheet_equity_liabilities",
+        "value": "355294.000",
+        "found": True,
+        "page_number": 3,
+    }
+    others = {
+        **overdrafts,
+        "name": "other_current_financial_liabilities",
+        "label": "Autres passifs financiers",
+        "value": "0.000",
+        "found": False,
+        "page_number": None,
+    }
+    line = terms_table({"terms": [overdrafts, others]}, FRENCH).iat[1, 1]
+    assert line == (
+        "pas de ligne séparée : normalement compris dans "
+        "« Concours bancaires et autres passifs financiers »"
+    )

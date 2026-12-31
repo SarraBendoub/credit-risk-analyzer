@@ -1,5 +1,6 @@
 """The REST API: the single entry point of the application."""
 
+import re
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -28,10 +29,12 @@ from credit_risk.api.schemas import (
     QuestionIn,
     RatioInput,
     RatioOut,
+    RatioTerm,
     ReportIn,
     ReportOut,
     StatementPage,
     SummaryOut,
+    TableEditIn,
     ValueOut,
 )
 from credit_risk.config import settings
@@ -49,16 +52,17 @@ from credit_risk.db.models import (
 from credit_risk.db.session import get_session
 from credit_risk.figures import ratio_fields, real_figures
 from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBLE
+from credit_risk.pipeline.edits import EditError, edit_table
 from credit_risk.pipeline.metadata import REAL
 from credit_risk.pipeline.numbers import AmountError, parse_amount
-from credit_risk.pipeline.ratios import calculate_ratios
+from credit_risk.pipeline.ratios import calculate_ratios, formula_terms, formula_values
 from credit_risk.pipeline.statements import NOTES, OTHER
 from credit_risk.pipeline.steps import STEPS, run_checks, statement_type_of
 from credit_risk.report.content import FigureIn, OutOfScope, build_report
 from credit_risk.report.content import Report as ReportContent
 from credit_risk.report.pdf import render_pdf
 from credit_risk.report.summary import SummaryWriter
-from credit_risk.statement_types import StatementType
+from credit_risk.statement_types import StatementType, normalize_label
 from credit_risk.storage import compute_hash, save_file
 from credit_risk.tracing import start_tracing
 
@@ -297,9 +301,12 @@ def page_image(
     return Response(buffer.getvalue(), media_type="image/png")
 
 
-def cell_grid(table: dict, values: dict, unmatched: list[dict]) -> list[list[CellOut]]:
+def cell_grid(
+    table: dict, values: dict, unmatched: list[dict], fields: dict[str, str] | None = None
+) -> list[list[CellOut]]:
     """A table as rows of cells. Each cell is linked to the value read from it (same page,
-    same position); the amounts of a row that gave no value carry the pipeline's reason."""
+    same position); the amounts of a row that gave no value carry the pipeline's reason.
+    `fields` gives the name of each field, for the rows printed without a label."""
     grid = [
         [CellOut(text="", box=None) for _ in range(table["columns"])] for _ in range(table["rows"])
     ]
@@ -309,6 +316,7 @@ def cell_grid(table: dict, values: dict, unmatched: list[dict]) -> list[list[Cel
         grid[cell["row"]][cell["column"]] = CellOut(
             text=cell["text"],
             box=box,
+            printed=cell.get("printed"),
             value_id=value.id if value else None,
             value=value.value if value else None,
             check_status=value.check_status if value else None,
@@ -316,7 +324,45 @@ def cell_grid(table: dict, values: dict, unmatched: list[dict]) -> list[list[Cel
     for row in grid:
         if not any(cell.value_id for cell in row):
             mark_not_read(row, unmatched)
+    # An amount without a value is still an amount in the columns that gave values, unlike a
+    # note number: "(13)" is not -13.
+    for column in range(table["columns"]):
+        if any(row[column].value_id for row in grid):
+            for row in grid:
+                row[column].amount = printed_amount(row[column].text)
+    for index, row in enumerate(grid):
+        found = [values[tuple(cell.box)] for cell in row if cell.value_id]
+        if fields and found and not any(re.search(r"[^\W\d_]{3}", cell.text) for cell in row):
+            row[0].added_label = name_of_row(grid, index, fields.get(found[0].field))
     return grid
+
+
+def name_of_row(grid: list[list[CellOut]], index: int, name: str | None) -> str | None:
+    """The name of a row printed without a label: "Immobilisations corporelles (net)" below
+    the gross amount and its deductions, "(total)" below parts that add up to more."""
+    if name is None:
+        return None
+    for row in reversed(grid[:index]):
+        if normalize_label(row[0].text) == normalize_label(name):
+            pairs = [
+                (above.amount, cell.amount)
+                for above, cell in zip(row, grid[index], strict=True)
+                if above.amount is not None and cell.amount is not None
+            ]
+            if pairs:
+                larger = all(abs(amount) > abs(above) for above, amount in pairs)
+                return f"{name} ({'total' if larger else 'net'})"
+    return name
+
+
+def printed_amount(text: str) -> Decimal | None:
+    """The amount a cell holds; None for a label, a year of the header or a lone dash."""
+    if not re.search(r"\d", text) or re.fullmatch(r"(?:19|20)\d\d", text.strip()):
+        return None
+    try:
+        return parse_amount(text)
+    except AmountError:
+        return None
 
 
 def mark_not_read(row: list[CellOut], unmatched: list[dict]) -> None:
@@ -355,7 +401,9 @@ def raw_grid(table: dict) -> list[list[CellOut]]:
         [CellOut(text="", box=None) for _ in range(table["columns"])] for _ in range(table["rows"])
     ]
     for cell in table["cells"]:
-        grid[cell["row"]][cell["column"]] = CellOut(text=cell["text"], box=cell.get("position"))
+        grid[cell["row"]][cell["column"]] = CellOut(
+            text=cell.get("printed", cell["text"]), box=cell.get("position")
+        )
     return grid
 
 
@@ -406,9 +454,13 @@ def read_statements(document_id: int, session: SessionDependency) -> list[Statem
     """The statement pages of a document with their tables as extracted, for the analyst
     to compare with the PDF page by page."""
     document = get_document(session, document_id)
-    names = {
-        statement.id: statement.name
-        for statement in statement_type_of(session, document).statements
+    statements = statement_type_of(session, document).statements
+    names = {statement.id: statement.name for statement in statements}
+    fields = {
+        item.id: item.label
+        for statement in statements
+        for section in statement.sections
+        for item in section.fields
     }
     pages = session.scalars(
         select(Page)
@@ -427,7 +479,7 @@ def read_statements(document_id: int, session: SessionDependency) -> list[Statem
             statement=page.statement_type,
             name=names.get(page.statement_type, page.statement_type),
             tables=[
-                cell_grid(table, values.get(page.number, {}), page.unmatched_rows or [])
+                cell_grid(table, values.get(page.number, {}), page.unmatched_rows or [], fields)
                 for table in page.raw_tables or []
             ],
         )
@@ -562,6 +614,85 @@ def choose_cell(document_id: int, choice: CellChoiceIn, session: SessionDependen
     return values_out(session, document, [value])[0]
 
 
+def statement_page(session: Session, document_id: int, number: int) -> tuple[Document, Page]:
+    """A statement page the analyst can work on."""
+    document = get_document(session, document_id)
+    require_review(document)
+    page = session.scalar(
+        select(Page).where(
+            Page.document_id == document.id,
+            Page.number == number,
+            Page.statement_type.not_in([OTHER, NOTES]),
+        )
+    )
+    if page is None:
+        raise HTTPException(404, f"Page {number} is not a statement page.")
+    return document, page
+
+
+@app.put("/documents/{document_id}/pages/{number}/tables/{table}", status_code=204)
+def correct_table(
+    document_id: int, number: int, table: int, change: TableEditIn, session: SessionDependency
+) -> None:
+    """The analyst corrects cells of a statement table. The text read from the PDF is kept,
+    the figures of the corrected rows are read again, and the checks run again; the
+    corrected figures wait for the analyst to accept them."""
+    document, page = statement_page(session, document_id, number)
+    if not 0 <= table < len(page.raw_tables or []):
+        raise HTTPException(422, f"Page {number} has no table {table}.")
+    changes = {(cell.row, cell.column): cell.text for cell in change.cells}
+    try:
+        edit_table(session, document, page, table, changes)
+    except EditError as error:
+        raise HTTPException(422, str(error)) from None
+    session.commit()
+
+
+@app.post("/documents/{document_id}/pages/{number}/accept")
+def accept_page(document_id: int, number: int, session: SessionDependency) -> dict:
+    """The analyst compared the whole page with the PDF: every figure read on it is
+    accepted. The amounts without a field stay as they are."""
+    document, page = statement_page(session, document_id, number)
+    values = session.scalars(
+        select(ExtractedValue).where(
+            ExtractedValue.document_id == document.id, ExtractedValue.page_number == page.number
+        )
+    ).all()
+    for value in values:
+        value.accepted = True
+    session.commit()
+    return {"accepted": len(values)}
+
+
+def ratio_terms(statement_type: StatementType, formula: str, known: dict, found: dict) -> list:
+    """What each name of a formula stands for in the statement tables, with its value."""
+    lines = {}
+    for statement in statement_type.statements:
+        labels = [item.label for section in statement.sections for item in section.fields]
+        for section in statement.sections:
+            for item in section.fields:
+                label = item.label
+                if labels.count(label) > 1 and section.titles:  # one wording, two sections
+                    label = f"{label} ({section.titles[0].lower()})"
+                lines[item.id] = (label, statement.id)
+    terms = []
+    for name, derived in formula_terms(statement_type, formula):
+        label, statement_id = lines.get(name, (None, None))
+        value = known.get(name)
+        terms.append(
+            RatioTerm(
+                name=name,
+                formula=derived,
+                label=label,
+                statement=statement_id,
+                value=None if value is None else round(Decimal(value), 3),
+                found=name in found or (derived is not None and value is not None),
+                page_number=found[name].page_number if name in found else None,
+            )
+        )
+    return terms
+
+
 @app.get("/documents/{document_id}/ratios")
 def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
     """The ratios of each real period, calculated now from the current figures, each
@@ -575,6 +706,7 @@ def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
     for period_end in sorted(figures, reverse=True):
         found = figures[period_end]
         values = {field: value.value for field, value in found.items()}
+        known = formula_values(statement_type, values, document.unit)
         for calculated in calculate_ratios(statement_type, values, document.unit):
             about = described[calculated.id]
             fields = ratio_fields(statement_type, about.formula, found)
@@ -599,6 +731,7 @@ def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
                     unit=about.unit,
                     meaning=about.meaning,
                     formula=about.formula,
+                    terms=ratio_terms(statement_type, about.formula, known, found),
                     period_end=period_end,
                     value=None if calculated.value is None else round(Decimal(calculated.value), 6),
                     needs=fields,
@@ -660,7 +793,13 @@ def report_content(session: Session, document: Document) -> ReportContent:
     require_review(document)
     figures = {
         period_end: {
-            field: FigureIn(value.value, value.raw_text, value.page_number, value.accepted)
+            field: FigureIn(
+                value.value,
+                value.raw_text,
+                value.page_number,
+                value.accepted,
+                corrected="printed" in (value.position or {}),
+            )
             for field, value in found.items()
         }
         for period_end, found in real_figures(session, document).items()

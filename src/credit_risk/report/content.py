@@ -67,6 +67,7 @@ class FigureIn:
     raw_text: str
     page_number: int
     accepted: bool
+    corrected: bool = False  # the analyst corrected its text in the table
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,7 @@ class KeyFigure:
     previous: Decimal | None
     raw_text: str
     page_number: int
+    corrected: bool = False  # one of its amounts was corrected by the analyst
 
 
 @dataclass(frozen=True)
@@ -178,8 +180,16 @@ def key_figures(
         if value is None:
             continue
         source = current.get(name) or current["profit_after_tax"]  # net income fallback
+        earlier = previous.get(name) if name in before else None
         figures.append(
-            KeyFigure(name, value, in_dinars(before, name), source.raw_text, source.page_number)
+            KeyFigure(
+                name,
+                value,
+                in_dinars(before, name),
+                source.raw_text,
+                source.page_number,
+                source.corrected or (earlier is not None and earlier.corrected),
+            )
         )
     return figures
 

@@ -105,9 +105,21 @@ TEXTS: dict[str, dict[str, str]] = {
         "statement_page": "Statement page",
         "statement_option": "Page {number} · {name}",
         "legend": (
-            "Orange: amount the pipeline did not read · Other amounts: read as printed. "
+            "Orange: amount the pipeline did not use · Green: corrected by you · Grey: name "
+            "added to a row printed without one · Other amounts: read as printed. "
             "Compare them with the PDF page."
         ),
+        "edit.toggle": "Correct the table",
+        "edit.explained": (
+            "Double-click a cell to correct its text, as printed in the PDF. The text read "
+            "from the PDF is kept, and the corrected figures wait to be accepted."
+        ),
+        "edit.count": "{count} cell(s) changed, not saved yet.",
+        "edit.save": "Save the corrections",
+        "edit.corrected": "Corrected by the analyst: **{text}** · read from the PDF: {printed}",
+        "accept_page": "Accept the {count} figure(s) of this page",
+        "page_accepted": "The {count} figures of this page are accepted.",
+        "report.corrected": "* Corrected by the analyst: the automatic reading was different.",
         "no_table": "No table was found on this page.",
         "click_amount": "Click an amount in the table: it is framed in blue on the page.",
         "not_read_cell": (
@@ -122,8 +134,22 @@ TEXTS: dict[str, dict[str, str]] = {
         "period": "Period",
         "not_calculable": "not calculable",
         "formula": "Formula",
-        "missing_figures": "Not calculable, figures missing: {fields}",
-        "division_by_zero": "Not calculable: its divisor is zero.",
+        "calculation": "Calculation",
+        "closest_line": "closest line: {line}",
+        "already_in": "no separate line: normally included in « {line} »",
+        "counted_as_zero": "no line found: counted as 0",
+        "column.term": "Term of the formula",
+        "column.table_line": "Line in the tables",
+        "column.statement": "Statement",
+        "column.used_amount": "Amount used (TND)",
+        "missing_figures": "not found in the statement tables: {fields}",
+        "division_by_zero": "its divisor is zero",
+        "no_financial_expenses": "no net financial expenses in the income statement",
+        "ratios_show_others": "A figure is in a table but was missed: show the other ratios too",
+        "ratios_left_out": "Not calculable from the statement tables ({count})",
+        "ratios_left_out_explained": (
+            "Ratios use the figures of the statement tables only, not those of the notes."
+        ),
         "negative_divisor": (
             "Its divisor is negative: the sign of this ratio says the opposite of what it seems "
             "(a loss over negative equity gives a positive return)."
@@ -146,14 +172,14 @@ TEXTS: dict[str, dict[str, str]] = {
             "(dictionary and LLM) in blue in its table. Accept it, or click the right cell and "
             "take it instead. A figure accepted once is accepted for every ratio that uses it."
         ),
-        "ratios_accepted": "{accepted} of {total} ratios with all their figures accepted",
+        "ratios_accepted": "{accepted} of {total} calculable ratios fully accepted",
         "ratio": "Ratio",
         "figures": "Figures of this ratio",
         "figures_accepted": "{accepted} of {total} figures accepted",
         "figure_explained": (
             "In blue, the line proposed for this figure. If it is wrong, click the right cell."
         ),
-        "all_ratios": "All ratios",
+        "all_ratios": "Calculated ratios",
         # Report
         "tab.questions": "Questions",
         "questions.explained": (
@@ -204,7 +230,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.ratios": "Ratios",
         "report.change": "Change",
         "report.not_verified": "Not verified by the analyst (figures not accepted): {names}",
-        "report.not_calculable": "Not calculable (figure not in the document): {names}",
+        "report.not_calculable": "Not calculable (figure not in the statement tables): {names}",
         "report.accepted_only": (
             "Only the figures the analyst accepted are used. Ratios are calculated by code; "
             "the summary's numbers are put in by code, never written by the LLM."
@@ -330,9 +356,21 @@ TEXTS: dict[str, dict[str, str]] = {
         "statement_page": "Page d'état financier",
         "statement_option": "Page {number} · {name}",
         "legend": (
-            "Orange : montant non utilisé par le pipeline · Autres montants : lus tels "
+            "Orange : montant non utilisé par le pipeline · Vert : corrigé par vous · Gris : nom "
+            "ajouté à une ligne imprimée sans libellé · Autres montants : lus tels "
             "qu'imprimés. Comparez-les avec la page du PDF."
         ),
+        "edit.toggle": "Corriger le tableau",
+        "edit.explained": (
+            "Double-cliquez sur une cellule pour corriger son texte, comme imprimé dans le PDF. "
+            "Le texte lu dans le PDF est gardé, et les chiffres corrigés restent à accepter."
+        ),
+        "edit.count": "{count} cellule(s) modifiée(s), pas encore enregistrée(s).",
+        "edit.save": "Enregistrer les corrections",
+        "edit.corrected": "Corrigé par l'analyste : **{text}** · lu dans le PDF : {printed}",
+        "accept_page": "Valider les {count} chiffre(s) de cette page",
+        "page_accepted": "Les {count} chiffres de cette page sont validés.",
+        "report.corrected": "* Corrigé par l'analyste : la lecture automatique était différente.",
         "no_table": "Aucun tableau n'a été trouvé sur cette page.",
         "click_amount": "Cliquez sur un montant du tableau : il est encadré en bleu sur la page.",
         "not_read_cell": (
@@ -349,8 +387,25 @@ TEXTS: dict[str, dict[str, str]] = {
         "period": "Période",
         "not_calculable": "non calculable",
         "formula": "Formule",
-        "missing_figures": "Non calculable, chiffres manquants : {fields}",
-        "division_by_zero": "Non calculable : son diviseur est nul.",
+        "calculation": "Calcul",
+        "closest_line": "ligne la plus proche : {line}",
+        "already_in": "pas de ligne séparée : normalement compris dans « {line} »",
+        "counted_as_zero": "aucune ligne trouvée : compté 0",
+        "column.term": "Terme de la formule",
+        "column.table_line": "Ligne dans les tableaux",
+        "column.statement": "État financier",
+        "column.used_amount": "Montant utilisé (TND)",
+        "missing_figures": "non trouvé dans les tableaux des états financiers : {fields}",
+        "division_by_zero": "son diviseur est nul",
+        "no_financial_expenses": "pas de charges financières nettes dans l'état de résultat",
+        "ratios_show_others": (
+            "Un chiffre est dans un tableau mais n'a pas été lu : montrer aussi les autres ratios"
+        ),
+        "ratios_left_out": "Non calculables à partir des tableaux ({count})",
+        "ratios_left_out_explained": (
+            "Les ratios utilisent seulement les chiffres des tableaux des états financiers, pas "
+            "ceux des notes."
+        ),
         "negative_divisor": (
             "Son diviseur est négatif : le signe de ce ratio dit l'inverse de ce qu'il semble "
             "(une perte sur des capitaux propres négatifs donne une rentabilité positive)."
@@ -378,7 +433,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "cliquez sur la bonne cellule pour la prendre à sa place. Un chiffre accepté une fois"
             " l'est pour tous les ratios qui l'utilisent."
         ),
-        "ratios_accepted": "{accepted} ratios sur {total} avec tous leurs chiffres acceptés",
+        "ratios_accepted": "{accepted} ratios calculables acceptés sur {total}",
         "ratio": "Ratio",
         "figures": "Chiffres de ce ratio",
         "figures_accepted": "{accepted} chiffres acceptés sur {total}",
@@ -386,7 +441,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "En bleu, la ligne proposée pour ce chiffre. Si elle est fausse, cliquez sur la bonne"
             " cellule."
         ),
-        "all_ratios": "Tous les ratios",
+        "all_ratios": "Ratios calculés",
         # Rapport
         "tab.questions": "Questions",
         "questions.explained": (
@@ -442,7 +497,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.ratios": "Ratios",
         "report.change": "Évolution",
         "report.not_verified": "Non vérifiés par l'analyste (chiffres non acceptés) : {names}",
-        "report.not_calculable": "Non calculables (chiffre absent du document) : {names}",
+        "report.not_calculable": "Non calculables (chiffre absent des états financiers) : {names}",
         "report.accepted_only": (
             "Seuls les chiffres acceptés par l'analyste sont utilisés. Les ratios sont calculés "
             "par le code ; les nombres du résumé sont placés par le code, jamais écrits par le "
@@ -548,7 +603,39 @@ WORDS: dict[str, dict[str, str]] = {
         "field.net_income": "Net income",
         "field.operating_profit": "Operating profit",
         "field.cash": "Cash",
+        "field.inventories": "Inventories",
+        "field.non_current_assets_total": "Total non-current assets",
+        "field.non_current_liabilities_total": "Total non-current liabilities",
+        "field.long_term_borrowings": "Long-term borrowings",
+        "field.other_non_current_financial_liabilities": "Other long-term financial debt",
+        "field.bank_overdrafts_and_other_financial_liabilities": "Bank overdrafts",
+        "field.other_current_financial_liabilities": "Other short-term financial debt",
+        "field.depreciation_and_provisions": "Depreciation and provisions of the year",
+        "field.net_financial_expenses": "Net financial expenses",
+        "closest.long_term_borrowings": (
+            "« Emprunts » or « Crédits », in the non-current liabilities"
+        ),
+        "closest.other_non_current_financial_liabilities": (
+            "« Emprunts », in the non-current liabilities"
+        ),
+        "closest.bank_overdrafts_and_other_financial_liabilities": (
+            "« Concours bancaires », in the current liabilities"
+        ),
+        "closest.other_current_financial_liabilities": (
+            "« Concours bancaires et autres passifs financiers », in the current liabilities"
+        ),
+        "closest.depreciation_and_provisions": (
+            "« Moins : amortissements », in the assets (the "
+            "total of all years, not the charge of the year)"
+        ),
+        "closest.net_financial_expenses": (
+            "« Intérêts payés » (cash flows) or « Produits financiers nets » (income statement)"
+        ),
         # Ratios
+        "derived.ebitda": "EBITDA",
+        "derived.financial_debt": "Financial debt",
+        "derived.net_debt": "Net financial debt",
+        "derived.simplified_cash_earnings": "Simplified cash earnings",
         "family.liquidity": "Liquidity",
         "family.solvency": "Solvency and debt",
         "family.profitability": "Profitability",
@@ -651,7 +738,42 @@ WORDS: dict[str, dict[str, str]] = {
         "field.net_income": "Résultat net",
         "field.operating_profit": "Résultat d'exploitation",
         "field.cash": "Liquidités et équivalents",
+        "field.inventories": "Stocks",
+        "field.non_current_assets_total": "Total des actifs non courants",
+        "field.non_current_liabilities_total": "Total des passifs non courants",
+        "field.long_term_borrowings": "Emprunts à long terme",
+        "field.other_non_current_financial_liabilities": "Autres dettes financières à long terme",
+        "field.bank_overdrafts_and_other_financial_liabilities": "Concours bancaires (découverts)",
+        "field.other_current_financial_liabilities": "Autres dettes financières à court terme",
+        "field.depreciation_and_provisions": (
+            "Dotations aux amortissements et provisions de l'année"
+        ),
+        "field.net_financial_expenses": "Charges financières nettes",
+        "closest.long_term_borrowings": (
+            "« Emprunts » ou « Crédits », dans les passifs non courants"
+        ),
+        "closest.other_non_current_financial_liabilities": (
+            "« Emprunts », dans les passifs non courants"
+        ),
+        "closest.bank_overdrafts_and_other_financial_liabilities": (
+            "« Concours bancaires », dans les passifs courants"
+        ),
+        "closest.other_current_financial_liabilities": (
+            "« Concours bancaires et autres passifs financiers », dans les passifs courants"
+        ),
+        "closest.depreciation_and_provisions": (
+            "« Moins : amortissements », à l'actif (le cumul "
+            "de toutes les années, pas la charge de l'année)"
+        ),
+        "closest.net_financial_expenses": (
+            "« Intérêts payés » (flux de trésorerie) ou "
+            "« Produits financiers nets » (état de résultat)"
+        ),
         # Ratios
+        "derived.ebitda": "EBITDA (excédent brut d'exploitation)",
+        "derived.financial_debt": "Dettes financières",
+        "derived.net_debt": "Dette financière nette",
+        "derived.simplified_cash_earnings": "Capacité d'autofinancement simplifiée",
         "family.liquidity": "Liquidité",
         "family.solvency": "Solvabilité et endettement",
         "family.profitability": "Rentabilité",
