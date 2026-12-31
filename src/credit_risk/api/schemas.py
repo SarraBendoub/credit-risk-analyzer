@@ -79,6 +79,9 @@ class CellOut(BaseModel):
     box: list[float] | None
     # The text read from the PDF, when the analyst corrected the cell.
     printed: str | None = None
+    # The amount printed in the cell, also when it gave no value: detail rows are written
+    # the same way as the others.
+    amount: Decimal | None = None
     # The value read from this cell, when the cell gave one.
     value_id: int | None = None
     value: Decimal | None = None

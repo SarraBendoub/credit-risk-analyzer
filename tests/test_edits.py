@@ -3,16 +3,18 @@
 import uuid
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from credit_risk.api.main import app
+from credit_risk.api.main import app, cell_grid
 from credit_risk.db.models import Correction, Document, ExtractedValue, Page
 from credit_risk.db.session import SessionLocal
 from credit_risk.pipeline.edits import EditError, edited
 from credit_risk.pipeline.steps import run_checks
+from credit_risk.ui.review import shown_text
 
 client = TestClient(app)
 PERIOD = date(2023, 12, 31)
@@ -198,3 +200,18 @@ def test_an_amount_added_in_an_empty_cell_gets_its_place_on_the_page():
     assert len(read["cells"]) == 3  # the table given is not changed
     with pytest.raises(EditError):
         edited(read, {(5, 0): "x"})
+
+
+def test_amounts_without_a_field_are_written_like_the_others():
+    read = table(
+        ["", "Notes", "2024"],
+        ["Clients", "(13)", "<36 808 536>"],
+        ["Moins: provisions", "(14)", "<868 897>"],
+        ["Moins: provisions", "", "-"],
+    )
+    value = SimpleNamespace(id=1, value=Decimal(-36808536), check_status="passed")
+    grid = cell_grid(read, {tuple(box(1, 2)): value}, [])
+    assert [row[2].amount for row in grid] == [None, -36808536, -868897, None]
+    assert [row[1].amount for row in grid] == [None] * 4  # note numbers
+    shown = [shown_text(row[2].model_dump(mode="json")) for row in grid]
+    assert shown == ["2024", "-36 808 536", "-868 897", "-"]

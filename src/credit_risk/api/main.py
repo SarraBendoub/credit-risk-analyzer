@@ -1,5 +1,6 @@
 """The REST API: the single entry point of the application."""
 
+import re
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -319,7 +320,23 @@ def cell_grid(table: dict, values: dict, unmatched: list[dict]) -> list[list[Cel
     for row in grid:
         if not any(cell.value_id for cell in row):
             mark_not_read(row, unmatched)
+    # An amount without a value is still an amount in the columns that gave values, unlike a
+    # note number: "(13)" is not -13.
+    for column in range(table["columns"]):
+        if any(row[column].value_id for row in grid):
+            for row in grid:
+                row[column].amount = printed_amount(row[column].text)
     return grid
+
+
+def printed_amount(text: str) -> Decimal | None:
+    """The amount a cell holds; None for a label, a year of the header or a lone dash."""
+    if not re.search(r"\d", text) or re.fullmatch(r"(?:19|20)\d\d", text.strip()):
+        return None
+    try:
+        return parse_amount(text)
+    except AmountError:
+        return None
 
 
 def mark_not_read(row: list[CellOut], unmatched: list[dict]) -> None:

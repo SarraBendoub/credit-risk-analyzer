@@ -196,8 +196,10 @@ def ratio_badge(ratio: dict) -> str:
 
 
 def shown_text(cell: dict) -> str:
-    """What a cell shows after processing: the amount read from it, else its printed text."""
-    return amount_text(cell["value"]) if cell["value"] is not None else cell["text"]
+    """What a cell shows after processing: the amount read from it, written the same way
+    whether or not it gave a value, else its printed text."""
+    amount = cell["value"] if cell["value"] is not None else cell.get("amount")
+    return amount_text(amount) if amount is not None else cell["text"]
 
 
 def table_changes(rows: list[list[dict]], corrected: pd.DataFrame) -> list[dict]:
