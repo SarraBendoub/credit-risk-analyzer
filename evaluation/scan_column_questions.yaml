@@ -1,0 +1,125 @@
+# As scan_row_questions.yaml, for one cell of a table with at least three columns of numbers:
+# the right row is not enough, the right column is needed too. Rows drawn at random (seed 3114),
+# questions written before any result was seen; a draw without a readable header was left out.
+# "held_out": a second draw (seed 3115), made after the search and the columns were corrected on
+# the answers to the first one, and asked once.
+
+d3110349003a77c8e0fd4cc791a88adf14b270813aaabbf5537164b654c6ce85:  # SOCIETE DE FABRICATION DES BOISSONS DE TUNISIE
+  test:
+    - question: "Quelle part du capital de la SCI La Siesta la société détient-elle ?"
+      amount: "12.53%"
+    - question: "Quelle est la valeur nette du contentieux fiscal avec l'État en 2025 ?"
+      amount: "5 811 920,41"
+  held_out:
+    - question: "Quel est le solde des autres impôts et taxes fin 2025 ?"
+      amount: "26 309 322,573"
+    - question: "De combien ont varié les stocks de marchandises en 2024 ?"
+      amount: "733 476,053"
+    - question: "Quelles autres charges d'exploitation concernent SFBT DIS ?"
+      amount: "831 600,000"
+
+4faf45017f64234331e94b0534f1273bce00ef87a2b326db02cf825ab36ddaf4:  # TELNETHOLDING
+  test:
+    - question: "Quelle part de Telnet Smart la société détient-elle ?"
+      amount: "50.01%"
+    - question: "Quelle provision couvre les actions de Telnet Electronics au 30 juin 2025 ?"
+      amount: "111 863.000"
+  held_out:
+    - question: "Combien ont coûté l'entretien et les réparations au 30 juin 2025 ?"
+      amount: "5 960.994"
+    - question: "Quelle est la valeur des titres Telnet Inc au 30 juin 2025 ?"
+      amount: "5 989 470.300"
+    - question: "À combien s'élevaient les cotisations CNSS fin 2024 ?"
+      amount: "129 319.668"
+
+bdcca409b294026f295783c0616dcaf47b99dd8ce0f855338a7205c52dcb5a88:  # ESSOUKNA
+  test:
+    - question: "Quelle part de la société ZIED est détenue ?"
+      amount: "62,01%"
+    - question: "Combien de titres SOIVM SICAF la société possède-t-elle ?"
+      amount: "45714"
+  held_out:
+    - question: "Quelle part de SICAR INVEST la société détient-elle ?"
+      amount: "5,90%"
+    - question: "Quelle est la valeur nette des titres BTS ?"
+      amount: "2000"
+
+1004865fed3f385b1dcfe4593ed592df9c8aa5d5d126e80cf66cc54feb012e4c:  # OFFICEPLAST
+  test:
+    - question: "Combien d'actions M. Anis Belhaj détient-il après l'augmentation de capital ?"
+      amount: "510"
+    - question: "Quelle part du capital le FCPR Maxula retournement détient-il après l'augmentation ?"
+      amount: "20%"
+  held_out:
+    - question: "Quelle part d'Office Distribution le FCPR Capital retournement détient-il après l'augmentation de capital ?"
+      amount: "26.8%"
+
+eda315a9421d60b2376e875d243884657f684b0f30da42952cf6f6f6b5292b9d:  # SOCIETE LAND'OR
+  test:
+    - question: "Quelle est la valeur nette des installations techniques en crédit-bail en 2024 ?"
+      amount: "4316 099"
+    - question: "Quelle part des charges de personnel vient de l'activité commerce en 2024 ?"
+      amount: "2 759 027"
+    - question: "Combien de produits de placements viennent de l'activité distribution en 2024 ?"
+      amount: "118 339"
+  held_out:
+    - question: "Quel est le résultat net total des trois activités en 2024 ?"
+      amount: "12 631 291"
+    - question: "Quelle était la valeur brute du matériel industriel en 2023 ?"
+      amount: "62 101 808"
+    - question: "Quel est l'effet de conversion sur les terrains nus ?"
+      amount: "42 057"
+
+55079ee4beca8cb9179b76e1f0cebfba516f6cf248d061cb97f2298715100c67:  # SERVICOMSA
+  test:
+    - question: "Quelle provision a été constituée sur les titres SERVITRADE ?"
+      amount: "5 602 008"
+    - question: "Quel pourcentage de SERVITEL la société détient-elle ?"
+      amount: "64.70%"
+  held_out:
+    - question: "Combien valent les titres de participation dans Europe ?"
+      amount: "587 920"
+    - question: "Quel montant est investi dans les titres SERVITEL ?"
+      amount: "2 199 950"
+
+e5787e013743ab470bf3accaf00ca6f058b08810faa76072c56f88c11ddf9d54:  # L'ACCUMULATEUR TUNISIENASSAD
+  test:
+    - question: "Pour quel montant du matériel de transport a-t-il été acquis en 2022 ?"
+      amount: "42 000"
+    - question: "Quelle est la dotation aux amortissements de l'équipement de bureau en 2022 ?"
+      amount: "38 122"
+    - question: "Pour quel montant du matériel de transport a-t-il été mis au rebut en 2022 ?"
+      amount: "83 102"
+  held_out:
+    - question: "Quelle était la valeur brute des aménagements de terrains et bâtiments fin 2021 ?"
+      amount: "4 569 094"
+    - question: "De combien le poste clients et comptes rattachés a-t-il varié en 2022 ?"
+      amount: "6 701 820"
+
+9fd77cbca82fa8952f8faaa4758dd7f0fb44f428bd24b437f7235537838e32bd:  # SOCIETE LES ATELIERS MECANIQUES DU SAHEL -AMS SA
+  test:
+    - question: "Pour quel montant de l'outillage industriel a-t-il été acquis en 2019 ?"
+      amount: "451 363"
+    - question: "Quelle est la valeur comptable nette des logiciels fin 2019 ?"
+      amount: "13 217"
+    - question: "Quelle est la dotation aux amortissements des équipements de bureau en 2019 ?"
+      amount: "4794"
+  held_out:
+    - question: "Quels étaient les intérêts sur les crédits de financement des exportations en 2018 ?"
+      amount: "13 187"
+    - question: "Combien de produits à recevoir y avait-il fin 2018 ?"
+      amount: "5000"
+
+b02b2ee223d2dac58ea36a4535cc8e5512660fce32de52cb65ed6df0c3e34d8f:  # AIR LIQUIDE TUNISIE
+  development:
+    - question: "Pour quel montant du matériel de transport a-t-il été acquis en 2024 ?"
+      amount: "609 836"
+    - question: "Quelle est la dotation aux amortissements du matériel de transport en 2024 ?"
+      amount: "403 334"
+    - question: "Quel montant a été viré vers le matériel et outillage en 2024 ?"
+      amount: "2 268 442"
+  held_out:
+    - question: "Quel montant du résultat 2023 a été affecté au report à nouveau ?"
+      amount: "8 113 087"
+    - question: "Quelles charges de personnel sont incluses dans le coût des ventes ?"
+      amount: "5 060 162"

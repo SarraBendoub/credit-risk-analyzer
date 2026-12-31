@@ -45,6 +45,21 @@ def test_the_heading_of_the_note_chooses_between_two_rows_with_the_same_name():
     assert by_rows(CHUNKS, "Quelle provision pour dépréciation des clients ?")[0] == 2
 
 
+def test_a_rate_answers_only_a_question_on_a_rate():
+    rates = (4, "Méthodes", "Matériel de transport 20 %")
+    balances = (5, "Immobilisations", "Matériel de transport 5 118 579 4 755 242")
+    asked = "Quelle est la valeur du matériel de transport ?"
+    assert by_rows([rates, balances], asked) == [5]
+    assert set(by_rows([rates, balances], "Quel taux pour le matériel de transport ?")) == {4, 5}
+
+
+def test_the_column_asked_for_chooses_the_table():
+    balances = "| Rubriques | 2024 | 2023 |\n|---|---|---|\n| Matériel | 5 118 579 | 4 755 242 |"
+    moves = "| Rubriques | Dotations | Cessions |\n|---|---|---|\n| Matériel | 403 334 | 108 505 |"
+    chunks = [(6, "Note 1", balances), (7, "Note 1", moves)]
+    assert by_rows(chunks, "Quelles dotations pour le matériel ?")[0] == 7
+
+
 def test_no_row_is_given_when_the_question_names_none():
     assert by_rows(CHUNKS, "Y a-t-il des litiges en cours ?") == []
     assert by_rows(CHUNKS, "") == []

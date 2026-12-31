@@ -201,7 +201,31 @@ The older note and analyst questions were asked again: 67 of 81 right without th
 - The rule that repaired the two answers was written after seeing them, and the full set was not asked again after it.
 - The questions share words with the tables more often than a real analyst's would. A synonym ("ordinateurs" for "matériel informatique") is left to the search by meaning.
 - Of the 8 wrong answers left, at least one is right but refused by the scoring (an amount printed with both a point and a space), and some questions do not say which of two amounts they ask for. The scores were not changed for it.
-- A table with several columns is still misread: the acquisitions of the year were said to be missing, with the right table given.
+- A table with several columns was still misread: the acquisitions of the year were said to be missing, with the right table given. The next section corrects it on scans.
+
+### Names of the columns
+
+**Question:** does the agent give the amount of the right column, when a table has several (gross value, acquisitions, depreciation, net value)?
+
+A long table is cut into several passages and only the first keeps the names of the columns: on the scans, 187 of 494 passages with a table (38%) had none. The LLM then read a row of amounts with nothing to tell them apart. The code (`agent/columns.py`) now finds the header the row belongs to and writes the name and year of its column beside each amount. A table whose columns cannot be told apart is left as printed. The names of the columns also count in the search by rows.
+
+Questions name one row and one column ([scan_column_questions.yaml](../evaluation/scan_column_questions.yaml)). The held-out questions were written before any result was seen and asked once, after the last change to the code. The others were used to correct it. Scoring accepts the same amount in another number format.
+
+| Scans, right answers | Before | After |
+|---|---|---|
+| **Held-out questions (20)** | 16 | **18** |
+| Test questions, used for corrections (19) | 9 | 15 |
+| The document that showed the problem (3) | 0 | 3 |
+| Questions on simple rows, test (21) | 18 | 19 |
+| Questions on simple rows, the document that showed the problem (9) | 8 | 9 |
+
+No held-out answer was lost. The right table was found for the 20 questions before and after, so the gain comes from the reading, not from the search.
+
+**Limits:**
+- The honest result is the first row: 2 more answers out of 20, which is a small difference on few questions. The larger gain on the other rows comes partly from having corrected the code on them.
+- The held-out questions are new, but the documents are not: they had been used in earlier measures.
+- Scans only. The passages of digital PDFs are plain text without columns, and are not changed.
+- The 2 held-out answers still wrong: a balance given for a variation, and an amount removed by the check of the numbers. In the other sets, 6 are wrong; at least 2 of these questions are ambiguous (two companies, or two years, fit).
 
 ## Answers of the agent
 

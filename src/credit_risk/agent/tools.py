@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from credit_risk.agent import search
+from credit_risk.agent.columns import with_columns_named, with_header
 from credit_risk.agent.dated import split_row, with_years
 from credit_risk.agent.meaning import with_sides
 from credit_risk.agent.rows import by_rows
@@ -29,6 +30,7 @@ from credit_risk.ui.texts import FRENCH
 
 PASSAGES = 5  # note passages found by a search, all cited by page
 ROWS = 2  # passages with a row the question names, before those found by meaning
+NAME_COLUMNS = True  # write the name of its column beside each amount of a table
 MAX_NOTE = 3500  # characters of one note given to the LLM, about a full page
 MAX_NAMED = 4  # notes given for their heading, before the others found
 MAX_LINES = 10  # lines given for their words
@@ -286,7 +288,13 @@ def notes_with_rows(session: Session, document_id: int, question: str) -> list[s
             select(NoteChunk).where(NoteChunk.document_id == document_id).order_by(NoteChunk.id)
         )
     }
-    found = by_rows([(c.id, c.heading, c.text) for c in chunks.values()], question)
+    whole = []
+    parts: dict[tuple[int, str | None], list[str]] = {}  # the passages of each note so far
+    for chunk in chunks.values():
+        before = parts.setdefault((chunk.page_number, chunk.heading), [])
+        whole.append((chunk.id, chunk.heading, with_header(chunk.text, before)))
+        before.append(chunk.text)
+    found = by_rows(whole, question)
     return [
         search.Hit(chunk_id, chunks[chunk_id].page_number, chunks[chunk_id].heading,
                    chunks[chunk_id].text, 0.0)
@@ -373,4 +381,10 @@ def whole_note(session: Session, document_id: int, hit: search.Hit) -> str:
         .order_by(NoteChunk.id)
     ).all()
     text = "\n".join(part for _, part in parts)
-    return text if len(text) <= MAX_NOTE else hit.text
+    if not NAME_COLUMNS:
+        return text if len(text) <= MAX_NOTE else hit.text
+    for whole in (with_columns_named(text), text):  # the first is often shorter: no padding
+        if len(whole) <= MAX_NOTE:
+            return whole
+    before = [part for chunk_id, part in parts if chunk_id < hit.chunk_id]
+    return with_columns_named(with_header(hit.text, before))
