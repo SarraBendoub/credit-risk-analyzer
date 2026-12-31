@@ -21,6 +21,7 @@ NOT_READ = "not_read"
 FRAMES = {NOT_READ: (234, 88, 12)}
 CORRECTED = "corrected"  # the analyst corrected the text of the cell
 BACKGROUNDS = {NOT_READ: "#fed7aa", CORRECTED: "#bbf7d0"}
+ADDED_LABEL = "font-style: italic; color: #6b7280"  # a name that is not in the PDF
 SELECTED = (37, 99, 235)
 # The line proposed for a figure, in the ratios tab: the whole row, its amount darker.
 PROPOSED_ROW = "#dbeafe"
@@ -197,9 +198,12 @@ def ratio_badge(ratio: dict) -> str:
 
 def shown_text(cell: dict) -> str:
     """What a cell shows after processing: the amount read from it, written the same way
-    whether or not it gave a value, else its printed text."""
+    whether or not it gave a value, else its printed text; for a row printed without a
+    label, the name of its figure."""
     amount = cell["value"] if cell["value"] is not None else cell.get("amount")
-    return amount_text(amount) if amount is not None else cell["text"]
+    if amount is not None:
+        return amount_text(amount)
+    return cell["text"] or cell.get("added_label") or ""
 
 
 def table_changes(rows: list[list[dict]], corrected: pd.DataFrame) -> list[dict]:
@@ -227,6 +231,8 @@ def styled_table(rows: list[list[dict]]) -> Styler:
             [
                 f"background-color: {BACKGROUNDS[state]}; color: #111827"
                 if (state := CORRECTED if cell.get("printed") is not None else cell_state(cell))
+                else ADDED_LABEL
+                if cell.get("added_label") and not cell["text"]
                 else ""
                 for cell in row
             ]

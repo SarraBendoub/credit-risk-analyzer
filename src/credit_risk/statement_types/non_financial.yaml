@@ -79,7 +79,10 @@ statements:
             synonyms: [Autres actifs courants nets]
           - id: short_term_investments
             label: Placements et autres actifs financiers
-            synonyms: [Placement et autres actifs financiers]
+            synonyms:
+              - Placement et autres actifs financiers
+              - Placements courants
+              - Placements courants nets
             optional: true
           - id: cash
             label: Liquidités et équivalents de liquidités

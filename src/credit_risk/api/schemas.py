@@ -82,6 +82,9 @@ class CellOut(BaseModel):
     # The amount printed in the cell, also when it gave no value: detail rows are written
     # the same way as the others.
     amount: Decimal | None = None
+    # A name for a row printed without a label, such as the net amount below "Moins :
+    # amortissements"; shown apart, as it is not in the PDF.
+    added_label: str | None = None
     # The value read from this cell, when the cell gave one.
     value_id: int | None = None
     value: Decimal | None = None

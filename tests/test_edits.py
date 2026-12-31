@@ -215,3 +215,31 @@ def test_amounts_without_a_field_are_written_like_the_others():
     assert [row[1].amount for row in grid] == [None] * 4  # note numbers
     shown = [shown_text(row[2].model_dump(mode="json")) for row in grid]
     assert shown == ["2024", "-36 808 536", "-868 897", "-"]
+
+
+def test_a_row_printed_without_a_label_shows_the_name_of_its_figure():
+    read = table(
+        ["Immobilisations corporelles", "309 814"],
+        ["Moins : amortissements", "(156 296)"],
+        ["", "153 518"],
+        ["Immobilisations financières", "724 387"],
+        ["Autres immobilisations financières", "28 563"],
+        ["", "752 950"],
+        ["", "1 699"],  # no figure: nothing is made up
+    )
+    values = {
+        tuple(box(row, 1)): SimpleNamespace(id=row, value=Decimal(1), check_status=None, field=name)
+        for row, name in ((2, "tangible"), (5, "financial"))
+    }
+    names = {
+        "tangible": "Immobilisations corporelles",
+        "financial": "Immobilisations financières",
+    }
+    grid = cell_grid(read, values, [], names)
+    assert [row[0].added_label for row in grid if not row[0].text] == [
+        "Immobilisations corporelles (net)",
+        "Immobilisations financières (total)",
+        None,
+    ]
+    assert grid[2][0].text == ""  # the table itself is as printed
+    assert shown_text(grid[2][0].model_dump(mode="json")) == "Immobilisations corporelles (net)"

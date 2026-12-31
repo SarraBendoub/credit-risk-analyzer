@@ -105,8 +105,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "statement_page": "Statement page",
         "statement_option": "Page {number} · {name}",
         "legend": (
-            "Orange: amount the pipeline did not use · Green: corrected by you · Other amounts: "
-            "read as printed. Compare them with the PDF page."
+            "Orange: amount the pipeline did not use · Green: corrected by you · Grey: name "
+            "added to a row printed without one · Other amounts: read as printed. "
+            "Compare them with the PDF page."
         ),
         "edit.toggle": "Correct the table",
         "edit.explained": (
@@ -341,8 +342,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "statement_page": "Page d'état financier",
         "statement_option": "Page {number} · {name}",
         "legend": (
-            "Orange : montant non utilisé par le pipeline · Vert : corrigé par vous · Autres "
-            "montants : lus tels qu'imprimés. Comparez-les avec la page du PDF."
+            "Orange : montant non utilisé par le pipeline · Vert : corrigé par vous · Gris : nom "
+            "ajouté à une ligne imprimée sans libellé · Autres montants : lus tels "
+            "qu'imprimés. Comparez-les avec la page du PDF."
         ),
         "edit.toggle": "Corriger le tableau",
         "edit.explained": (

@@ -24,10 +24,11 @@ DUPLICATE = "field already found with another value"
 NO_COLUMNS = "amount columns not found"
 
 NOTE_HEADER = re.compile(r"^notes?$")
-# Note references: "3.1", "II.1", "AC01", "(B.1)", "II-1-2", "6 & 11". A small whole number
-# ("1", "12") is also a note when it sits in the note column.
+# Note references: "3.1", "II.1", "AC01", "(B.1)", "II-1-2", "6 & 11", "1-1 & 1-2". A small
+# whole number ("1", "12") is also a note when it sits in the note column.
 NOTE_REFERENCE = re.compile(
-    r"^\(?([a-z]{0,4}[.\-]?\d{1,3}([.\-]\d{1,3})*|\d{1,3} ?(&|et|,) ?\d{1,3})\s?\)?$"
+    r"^\(?([a-z]{0,4}[.\-]?\d{1,3}([.\-]\d{1,3})*"
+    r"|\d{1,3}([.\-]\d{1,3})? ?(&|et|,) ?\d{1,3}([.\-]\d{1,3})?)\s?\)?$"
 )
 # "Liquidités et équivalents de liquidités 11": OCR stuck the note number to the label.
 STUCK_NOTE = re.compile(r"\s+\d{1,2}$")
@@ -168,6 +169,40 @@ def sign_columns(rows: list[list[Cell]], value_columns: list[int]) -> dict[int, 
     return signs
 
 
+def join_signs(table: dict, columns: list[Column]) -> dict:
+    """The table with the signs printed in a column of their own written with their amount:
+    "- | 3 063 371" becomes "- 3 063 371". The same table when it has no such column, or when
+    a sign is unclear."""
+    rows = table_rows(table)
+    value_columns = amount_columns(rows)
+    signs = sign_columns(rows, value_columns) if len(value_columns) > len(columns) else {}
+    if not signs or len(value_columns) - len(signs) < len(columns):
+        return table
+    cells = {(cell["row"], cell["column"]): dict(cell) for cell in table["cells"]}
+    for amount_column, sign_column in signs.items():
+        for index, row in enumerate(rows):
+            sign, amount = row[sign_column].text, row[amount_column].text
+            if not sign:
+                continue
+            header = not DASHES.match(sign)
+            text = f"{sign} {amount}".strip() if header else signed_text(amount, sign)
+            if text is None or not (header or is_amount(text)):
+                return table
+            moved = cells.pop((index, sign_column))
+            target = cells.get((index, amount_column), moved)
+            cells[index, amount_column] = {**target, "column": amount_column, "text": text}
+    removed = set(signs.values())
+    return {
+        **table,
+        "columns": table["columns"] - len(removed),
+        "cells": [
+            {**cell, "column": column - sum(sign < column for sign in removed)}
+            for (_, column), cell in sorted(cells.items())
+            if column not in removed
+        ],
+    }
+
+
 class FieldFinder:
     """Finds the field of a row label in one statement, keeping track of the section."""
 
@@ -245,6 +280,8 @@ def map_table(
     group: MappedRow | None = None
     gross: MappedRow | None = None  # a group followed by deductions: its net row comes next
     deductions: list[UnmatchedRow] = []  # kept back until we know a net row follows
+    row_above = ""  # the label of the last row with amounts that is not a deduction
+    deducted = ""  # the label of the row the deductions follow
     # A field split over rows: a heading names it, its rows are parts, and a row without
     # label prints their total ("Immobilisations financières" then "Autres ...").
     heading_field: str | None = None  # the field the heading just above names
@@ -289,6 +326,8 @@ def map_table(
         # Gross, "Moins : amortissements", net: the deductions are details of the net
         # amount, and the field takes the net row instead of the gross rows.
         if (gross or group) and finder.is_deduction(label):
+            if not gross:
+                deducted = row_above
             gross, group, parts = gross or group, None, None
             positions = tuple(cell.position for cell in cells)
             deductions.append(
@@ -300,9 +339,16 @@ def map_table(
         took_net = False
         if net_of:
             own_field = finder.find(label)[0] if normalize_label(label) else None
+            # "Autres actifs courants", "Placements courants", "Moins : provisions",
+            # "Placements courants nets": the net row names the unknown row, not the field.
+            of_the_row_above = (
+                own_field is None
+                and normalize_label(deducted) not in ("", normalize_label(net_of.label))
+                and normalize_label(label).startswith(normalize_label(deducted))
+            )
             # The net row has no field of its own, or the gross row's, or the gross row had
             # none ("Clients et comptes rattachés AV" then "... nets").
-            if own_field is None or net_of.field in (None, own_field):
+            if not of_the_row_above and (own_field is None or net_of.field in (None, own_field)):
                 del mapping.values[net_of.values_from :]
                 del mapping.unmatched[net_of.unmatched_from :]
                 forced_field = net_of.field or own_field
@@ -312,6 +358,7 @@ def map_table(
             else:  # no net row after the deductions: they stay rows without a value
                 mapping.unmatched.extend(deductions)
             deductions = []
+        row_above = label
         start = MappedRow(None, label, len(mapping.values), len(mapping.unmatched))
 
         headed, heading_field = heading_field, None

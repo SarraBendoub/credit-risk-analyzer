@@ -61,7 +61,7 @@ from credit_risk.report.content import FigureIn, OutOfScope, build_report
 from credit_risk.report.content import Report as ReportContent
 from credit_risk.report.pdf import render_pdf
 from credit_risk.report.summary import SummaryWriter
-from credit_risk.statement_types import StatementType
+from credit_risk.statement_types import StatementType, normalize_label
 from credit_risk.storage import compute_hash, save_file
 from credit_risk.tracing import start_tracing
 
@@ -300,9 +300,12 @@ def page_image(
     return Response(buffer.getvalue(), media_type="image/png")
 
 
-def cell_grid(table: dict, values: dict, unmatched: list[dict]) -> list[list[CellOut]]:
+def cell_grid(
+    table: dict, values: dict, unmatched: list[dict], fields: dict[str, str] | None = None
+) -> list[list[CellOut]]:
     """A table as rows of cells. Each cell is linked to the value read from it (same page,
-    same position); the amounts of a row that gave no value carry the pipeline's reason."""
+    same position); the amounts of a row that gave no value carry the pipeline's reason.
+    `fields` gives the name of each field, for the rows printed without a label."""
     grid = [
         [CellOut(text="", box=None) for _ in range(table["columns"])] for _ in range(table["rows"])
     ]
@@ -326,7 +329,29 @@ def cell_grid(table: dict, values: dict, unmatched: list[dict]) -> list[list[Cel
         if any(row[column].value_id for row in grid):
             for row in grid:
                 row[column].amount = printed_amount(row[column].text)
+    for index, row in enumerate(grid):
+        found = [values[tuple(cell.box)] for cell in row if cell.value_id]
+        if fields and found and not any(re.search(r"[^\W\d_]{3}", cell.text) for cell in row):
+            row[0].added_label = name_of_row(grid, index, fields.get(found[0].field))
     return grid
+
+
+def name_of_row(grid: list[list[CellOut]], index: int, name: str | None) -> str | None:
+    """The name of a row printed without a label: "Immobilisations corporelles (net)" below
+    the gross amount and its deductions, "(total)" below parts that add up to more."""
+    if name is None:
+        return None
+    for row in reversed(grid[:index]):
+        if normalize_label(row[0].text) == normalize_label(name):
+            pairs = [
+                (above.amount, cell.amount)
+                for above, cell in zip(row, grid[index], strict=True)
+                if above.amount is not None and cell.amount is not None
+            ]
+            if pairs:
+                larger = all(abs(amount) > abs(above) for above, amount in pairs)
+                return f"{name} ({'total' if larger else 'net'})"
+    return name
 
 
 def printed_amount(text: str) -> Decimal | None:
@@ -428,9 +453,13 @@ def read_statements(document_id: int, session: SessionDependency) -> list[Statem
     """The statement pages of a document with their tables as extracted, for the analyst
     to compare with the PDF page by page."""
     document = get_document(session, document_id)
-    names = {
-        statement.id: statement.name
-        for statement in statement_type_of(session, document).statements
+    statements = statement_type_of(session, document).statements
+    names = {statement.id: statement.name for statement in statements}
+    fields = {
+        item.id: item.label
+        for statement in statements
+        for section in statement.sections
+        for item in section.fields
     }
     pages = session.scalars(
         select(Page)
@@ -449,7 +478,7 @@ def read_statements(document_id: int, session: SessionDependency) -> list[Statem
             statement=page.statement_type,
             name=names.get(page.statement_type, page.statement_type),
             tables=[
-                cell_grid(table, values.get(page.number, {}), page.unmatched_rows or [])
+                cell_grid(table, values.get(page.number, {}), page.unmatched_rows or [], fields)
                 for table in page.raw_tables or []
             ],
         )

@@ -38,6 +38,7 @@ MIN_LOST_DIGITS = 5  # shorter numbers are years and notes
 
 STUCK_SIGN = re.compile(r"\d\s+[-−–—]$")
 DASH = re.compile(r"^[-−–—]$")
+ZERO_OR_RULE = re.compile(r"^(?:0|_{3,})$")
 NUMBER = re.compile(r"^[-−–—(<]?\s*\d[\d\s.,]*[)>]?$")
 NOTE = re.compile(r"^[A-Z]{0,3}[\d.\-]{1,6}$")  # "17", "3.1", "IV.2": not an amount
 
@@ -173,8 +174,12 @@ def split_merged_rows(table: dict, characters: list[Box]) -> int:
     printed at two heights are always two rows; the other cells of the row, on one line or
     two, go to the row at their height. Nothing is split when a line is at neither height."""
 
+    def is_amount_or_zero(word: Box) -> bool:
+        # A zero is too short for is_amount_word; a rule stands for an empty column (STIP).
+        return is_amount_word(word) or bool(ZERO_OR_RULE.match(word.text))
+
     def only_amounts(words: list[Box]) -> bool:
-        return all(is_amount_word(word) or DASH.match(word.text) for word in words)
+        return all(is_amount_or_zero(word) or DASH.match(word.text) for word in words)
 
     split = 0
     row = 0
@@ -186,7 +191,8 @@ def split_merged_rows(table: dict, characters: list[Box]) -> int:
             for item, found in zip(cells, lines, strict=True)
             if item["column"] > 0
             and len(found) == 2
-            and all(only_amounts(words) and any(map(is_amount_word, words)) for words in found)
+            and all(only_amounts(words) and any(map(is_amount_or_zero, words)) for words in found)
+            and any(is_amount_word(word) for words in found for word in words)
         ]
         heights = [words[0].middle for words in pairs[0]] if pairs else []
         placed = [
