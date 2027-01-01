@@ -25,14 +25,17 @@ is one row of the table.
 Docling reads the tables of the statement pages only (read_pages): the pages are first
 classified from the text layer of the PDF, which is how page classification is measured.
 The other pages keep that text; reading the tables of dozens of note pages took most of
-the processing time.
+the processing time. Only the wide tables of the notes are read too, for the agent
+(read_note_tables).
 """
 
 import re
 import sys
+import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import cache
+from pathlib import Path
 
 import pypdfium2 as pdfium
 from docling.datamodel.base_models import InputFormat
@@ -185,6 +188,57 @@ def read_pages(pdf_path: str, numbers: Iterable[int]) -> dict[int, PageContent]:
         document = get_converter("default").convert(pdf_path, page_range=(first, last)).document
         pages.update(document_to_pages(document))
     return {number: finish_page(pdf_path, number, page) for number, page in pages.items()}
+
+
+# An amount, a zero or the dash of an empty cell, in a row of a table.
+ROW_AMOUNT = re.compile(
+    r"[(<-]?\s?\d{1,3}(?:[ .\u202f\xa0]\d{3})+(?:[.,]\d+)?[)>]?|\b0(?:[.,]000?)?\b|(?<=\s)-(?=\s|$)"
+)
+WIDE = 4  # amounts in a row: a table of two years and their change reads well without columns
+
+
+def has_wide_table(text: str) -> bool:
+    return sum(len(ROW_AMOUNT.findall(line)) >= WIDE for line in text.splitlines()) >= 2
+
+
+def save_upright(pdf_path: str, numbers: list[int], destination: str) -> None:
+    """Copy these pages in a new PDF, the landscape ones turned upright. A wide table is often
+    on a page stored in portrait with a rotation of 90 degrees, whose letters Docling reads
+    one by one in the wrong direction."""
+    source, copy = pdfium.PdfDocument(pdf_path), pdfium.PdfDocument.new()
+    try:
+        for number in numbers:
+            page = source[number - 1]
+            if not page.get_rotation():
+                copy.import_pages(source, [number - 1])
+                continue
+            turned = copy.new_page(*page.get_size())  # the size as displayed
+            turned.insert_obj(source.page_as_xobject(number - 1, copy).as_pageobject())
+            turned.gen_content()
+        copy.save(destination)
+    finally:
+        copy.close()
+        source.close()
+
+
+def read_note_tables(pdf_path: str, numbers: Iterable[int]) -> dict[int, list[dict]]:
+    """The tables of these notes pages, by page number. The slow repairs of the statement
+    pages are left out: where a table is missed, the agent still has the text. Positions are
+    those of the page as displayed."""
+    numbers = sorted(set(numbers))
+    if not numbers:
+        return {}
+    with tempfile.TemporaryDirectory() as folder:
+        copy = str(Path(folder) / "notes.pdf")
+        save_upright(pdf_path, numbers, copy)
+        pages = document_to_pages(get_converter("default").convert(copy).document)
+        tables = {}
+        for index, page in pages.items():
+            characters = page_characters(copy, index)
+            for table in page.tables:
+                split_merged_rows(table, characters)
+            tables[numbers[index - 1]] = [] if collapsed(page) else page.tables
+    return tables
 
 
 def read_pdf(pdf_path: str, first: int = 1, last: int = sys.maxsize) -> dict[int, PageContent]:

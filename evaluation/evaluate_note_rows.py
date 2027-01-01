@@ -39,7 +39,8 @@ from credit_risk.tracing import start_tracing
 
 ROW_QUESTIONS = Path(__file__).parent / "row_questions.yaml"
 SCAN_QUESTIONS = Path(__file__).parent / "scan_row_questions.yaml"
-COLUMN_QUESTIONS = Path(__file__).parent / "scan_column_questions.yaml"
+COLUMN_QUESTIONS = Path(__file__).parent / "column_questions.yaml"
+SCAN_COLUMN_QUESTIONS = Path(__file__).parent / "scan_column_questions.yaml"
 APPLICATION = "postgresql+psycopg://credit_risk:credit_risk@localhost:5433/credit_risk"
 
 
@@ -68,11 +69,11 @@ def scans(split: str, questions: Path = SCAN_QUESTIONS) -> tuple[dict, dict]:
     return {key: asked[key] for key in asked if key in ids}, ids
 
 
-def digital(split: str) -> tuple[dict, dict]:
+def digital(split: str, questions: Path = ROW_QUESTIONS) -> tuple[dict, dict]:
     splits = {
         f: entry["split"] for f, entry in yaml.safe_load(QUESTIONS.read_text("utf-8")).items()
     }
-    asked = yaml.safe_load(ROW_QUESTIONS.read_text("utf-8"))
+    asked = yaml.safe_load(questions.read_text("utf-8"))
     asked = {file: entry for file, entry in asked.items() if splits[file] == split}
     create_database()
     return asked, processed(list(asked))
@@ -98,7 +99,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("split", choices=["development", "test", "held_out"])
     parser.add_argument("--scans", action="store_true", help="the scanned documents")
-    parser.add_argument("--columns", action="store_true", help="the tables with columns (scans)")
+    parser.add_argument("--columns", action="store_true", help="the tables with columns")
     parser.add_argument(
         "--unnamed", action="store_true", help="give the tables without the names of the columns"
     )
@@ -106,13 +107,15 @@ def main() -> None:
     parser.add_argument("--answers", action="store_true", help="ask the LLM too")
     arguments = parser.parse_args()
     tools.NAME_COLUMNS = not arguments.unnamed
-    if arguments.columns:
-        arguments.scans = True
-        questions, ids = scans(arguments.split, COLUMN_QUESTIONS)
+    if arguments.scans:
+        file = SCAN_COLUMN_QUESTIONS if arguments.columns else SCAN_QUESTIONS
+        questions, ids = scans(arguments.split, file)
     else:
-        questions, ids = (scans if arguments.scans else digital)(arguments.split)
+        file = COLUMN_QUESTIONS if arguments.columns else ROW_QUESTIONS
+        questions, ids = digital(arguments.split, file)
     database = create_engine(APPLICATION) if arguments.scans else engine
-    kind = "columns" if arguments.columns else "scans" if arguments.scans else "digital"
+    kind = "scans" if arguments.scans else "digital"
+    kind += " columns" if arguments.columns else ""
     kind += " unnamed" if arguments.unnamed else ""
     count = sum(map(len, questions.values()))
     tracking = start_tracing("note-rows")

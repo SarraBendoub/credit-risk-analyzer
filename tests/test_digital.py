@@ -3,6 +3,9 @@
 The Docling models are not run here: the tests build a small Docling document by hand.
 """
 
+import ctypes
+
+import pypdfium2 as pdfium
 from docling_core.types.doc import (
     BoundingBox,
     CoordOrigin,
@@ -109,3 +112,38 @@ def test_a_page_where_no_layout_model_finds_a_table_is_rebuilt(monkeypatch):
     monkeypatch.setattr(digital, "page_characters", lambda path, number: [])
     monkeypatch.setattr(digital, "table_from_characters", lambda characters: rebuilt)
     assert digital.finish_page("statement.pdf", 4, page).tables == [rebuilt]
+
+
+def test_only_rows_of_many_amounts_make_a_wide_table():
+    wide = "BH 50 427 229 46 654 353 3 772 876 - 0\nATB 7 255 814 6 325 581 0 -1 744 186"
+    assert digital.has_wide_table(wide)
+    assert not digital.has_wide_table("Clients 28 519 027 24 032 843 4 486 184\n" * 5)
+    assert not digital.has_wide_table(wide.split("\n")[0])  # one row is not a table
+
+
+def test_a_page_stored_turned_is_copied_upright(tmp_path):
+    path, copy = str(tmp_path / "turned.pdf"), str(tmp_path / "upright.pdf")
+    pdf = pdfium.PdfDocument.new()
+    pdf.new_page(595, 842)
+    page = pdf.new_page(595, 842)
+    text = pdfium.raw.FPDFPageObj_NewTextObj(pdf, b"Helvetica", 12)
+    pdfium.raw.FPDFText_SetText(text, (ctypes.c_ushort * 8)(*b"Clients", 0))
+    # Written upwards, as in a landscape table on a portrait page shown turned by 90 degrees.
+    pdfium.raw.FPDFPageObj_Transform(text, 0, 1, -1, 0, 300, 400)
+    pdfium.raw.FPDFPage_InsertObject(page, text)
+    page.gen_content()
+    page.set_rotation(90)
+    pdf.save(path)
+
+    digital.save_upright(path, [2], copy)
+
+    upright = pdfium.PdfDocument(copy)
+    assert len(upright) == 1
+    assert upright[0].get_rotation() == 0
+    assert upright[0].get_size() == (842, 595)
+    words = upright[0].get_textpage()
+    assert words.get_text_range().strip() == "Clients"
+    left, bottom, _, _ = words.get_charbox(0)
+    last_left, last_bottom, _, _ = words.get_charbox(6)
+    assert last_left > left + 20  # the letters follow each other along the line
+    assert abs(last_bottom - bottom) < 5

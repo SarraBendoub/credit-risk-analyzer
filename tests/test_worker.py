@@ -666,3 +666,46 @@ def test_without_the_embedding_model_the_notes_are_searched_by_words(
         assert "notes_not_embedded" in session.get(Document, job.document_id).warnings
     finally:
         session.close()
+
+
+WIDE_NOTE = "Note 10 : Emprunts\n" + "BH 46 654 353 3 772 876 42 860 081 4 096 588\n" * 2
+
+
+def note_page() -> int:
+    """A document whose only page holds a note with a wide table."""
+    with SessionLocal() as session:
+        document = Document(file_path="notes.pdf", file_hash=uuid.uuid4().hex)
+        session.add(document)
+        session.flush()
+        session.add(
+            Page(
+                document_id=document.id,
+                number=1,
+                is_scanned=False,
+                text=WIDE_NOTE,
+                statement_type="notes",
+            )
+        )
+        session.commit()
+        return document.id
+
+
+def tables_after_the_step(document_id: int) -> list | None:
+    with SessionLocal() as session:
+        steps.read_note_tables(session, session.get(Document, document_id))
+        session.commit()
+        return session.scalar(select(Page.raw_tables).where(Page.document_id == document_id))
+
+
+def test_the_wide_tables_of_the_notes_are_saved(monkeypatch):
+    found = [{"rows": 1, "columns": 1, "cells": []}]
+    monkeypatch.setattr(digital, "read_note_tables", lambda path, pages: {n: found for n in pages})
+    assert tables_after_the_step(note_page()) == found
+
+
+def test_a_note_table_that_cannot_be_read_does_not_stop_the_document(monkeypatch):
+    def fail(path, pages):
+        raise RuntimeError("out of memory")
+
+    monkeypatch.setattr(digital, "read_note_tables", fail)
+    assert tables_after_the_step(note_page()) is None

@@ -19,6 +19,7 @@ from credit_risk.agent import search
 from credit_risk.agent.columns import with_columns_named, with_header
 from credit_risk.agent.dated import split_row, with_years
 from credit_risk.agent.meaning import with_sides
+from credit_risk.agent.note_tables import with_tables
 from credit_risk.agent.rows import by_rows
 from credit_risk.db.models import Document, ExtractedValue, NoteChunk, Page
 from credit_risk.figures import ratio_fields, real_figures
@@ -354,9 +355,14 @@ def lines_about(session: Session, document_id: int, words: str) -> list[Passage]
     pages.sort(key=lambda page: page.statement_type == NOTES)
     left, passages = MAX_LINES, []
     for page in pages:
+        text = page.text.replace("\r", "")
+        named = set()  # rows with the names of their columns: given whole
+        if NAME_COLUMNS and page.statement_type == NOTES:
+            printed, text = set(text.split("\n")), with_tables(text, page.raw_tables or [])
+            named = set(text.split("\n")) - printed
         kept = [
-            plain_line(line, words)
-            for line in with_years(page.text.replace("\r", "")).split("\n")
+            line if line in named else plain_line(line, words)
+            for line in with_years(text).split("\n")
             if re.search(words, line, re.IGNORECASE)
         ][:left]
         if kept:
@@ -383,6 +389,16 @@ def whole_note(session: Session, document_id: int, hit: search.Hit) -> str:
     text = "\n".join(part for _, part in parts)
     if not NAME_COLUMNS:
         return text if len(text) <= MAX_NOTE else hit.text
+    tables = session.scalar(
+        select(Page.raw_tables).where(
+            Page.document_id == document_id,
+            Page.number == hit.page_number,
+            Page.is_scanned.is_(False),
+        )
+    )
+    if tables:
+        text = with_tables(text, tables)
+        return text if len(text) <= MAX_NOTE else with_tables(hit.text, tables)
     for whole in (with_columns_named(text), text):  # the first is often shorter: no padding
         if len(whole) <= MAX_NOTE:
             return whole

@@ -1,0 +1,121 @@
+# As row_questions.yaml, for one cell of a table with several columns of amounts, in digital
+# PDFs: the right row is not enough, the right column is needed too. Two or three rows were
+# drawn at random in each document (seeds 3116 and 3117); a draw whose amounts are all the same,
+# or whose column could not be told, was left out. Questions written before any answer was seen.
+# The documents of the test split are asked once, after the last change to the code.
+
+"pdf/sah_efd311224.pdf":
+  - question: "Quel était l'excédent brut d'exploitation en 2023 ?"
+    amount: "88 734 319"
+  - question: "Combien valaient les produits des placements en 2023 ?"
+    amount: "150 202"
+
+"pdf/sfbt_efd311225.pdf":
+  - question: "Quelle était la valeur nette des stocks de pièces de rechange fin 2024 ?"
+    amount: "45 732 340,92"
+
+"pdf/telnet_holding_efi300625 (1).pdf":
+  - question: "À combien s'élevaient les agios débiteurs au 30 juin 2024 ?"
+    amount: "310.067"
+
+"test/alkimia_ef_31.12.2025.pdf":
+  - question: "Quel était le montant des réserves légales fin 2024 ?"
+    amount: "1 947 253"
+
+"test/assad_efd311222.pdf":
+  - question: "À combien s'élèvent les dotations aux amortissements de l'ensemble des immobilisations en 2022 ?"
+    amount: "3 131 888"
+  - question: "De combien ont varié les autres actifs financiers ?"
+    amount: "14 704"
+
+"test/carthage_cement_efd311223.pdf":
+  - question: "Quel est le total des intérêts à payer sur les crédits-bails ?"
+    amount: "549 050"
+  - question: "Quelle part de l'emprunt BH est à rembourser à moins d'un an fin 2023 ?"
+    amount: "4 096 588"
+
+"test/cellcom_efd31122025.pdf":
+  - question: "Quelles sont les acquisitions d'immobilisations incorporelles en 2025 ?"
+    amount: "150 653"
+  - question: "Quelle est la variation des immobilisations corporelles et incorporelles en 2025 ?"
+    amount: "271 326"
+
+"test/efd_2025_sotuver_-annule_et_remplace.pdf":
+  - question: "À combien s'élevaient les résultats reportés fin 2023, avant affectation ?"
+    amount: "34 544 685"
+
+"test/somocer_efindiv31.12.2023.pdf":
+  - question: "À combien s'élevaient les autres pertes ordinaires en 2022 ?"
+    amount: "574 944"
+
+"test/tpr_efd311222.pdf":
+  - question: "Quel est le total des provisions sur les clients en 2022 ?"
+    amount: "11 429 498"
+  - question: "Quelle est la valeur brute des titres TPR ANODAL ?"
+    amount: "5 499 400"
+
+"test/unimed_efd311223.pdf":
+  - question: "Quel montant des dividendes distribués a été prélevé sur les autres réserves ?"
+    amount: "7 177 904"
+
+"test/adwya_efd311221.pdf":
+  - question: "Quelle était la marge sur coût matières en 2020 ?"
+    amount: "40 502 826"
+  - question: "Quelle part des charges diverses ordinaires va aux frais de distribution ?"
+    amount: "206 503"
+  - question: "Quelle est la valeur nette des rayonnages métalliques en 2021 ?"
+    amount: "13 784"
+
+"test/artes_efd311223.pdf":
+  - question: "Pour quel montant du matériel de transport a-t-il été acquis en 2023 ?"
+    amount: "121 162"
+  - question: "Quelle est la dotation aux amortissements des agencements des constructions en 2023 ?"
+    amount: "219 370"
+
+"test/cerealis_efd311221.pdf":
+  - question: "De combien ont varié les emprunts courants liés au cycle d'exploitation ?"
+    amount: "901 200"
+  - question: "À combien s'élevaient les autres charges externes en 2020 ?"
+    amount: "1 212 665"
+
+"test/electrostar_efd311220.pdf":
+  - question: "Pour quel montant du matériel de transport de personnes a-t-il été cédé en 2020 ?"
+    amount: "742 717"
+  - question: "Quels sont les amortissements cumulés des aménagements des terrains fin 2020 ?"
+    amount: "35 314"
+
+"test/eurocycles_efd311224.pdf":
+  - question: "Combien la société devait-elle à son personnel en rémunérations fin 2023 ?"
+    amount: "679 049,763"
+  - question: "Quel était le total brut des clients fin 2023 ?"
+    amount: "12 498 669,093"
+
+"test/new_body_line_efd311225.pdf":
+  - question: "À combien s'élevaient les résultats reportés fin 2024 ?"
+    amount: "4 434 820"
+  - question: "Quelle est la dotation de l'exercice sur l'ensemble des immobilisations corporelles ?"
+    amount: "147 805"
+
+"test/smart_tunisie_efd311224.pdf":
+  - question: "Quelle part de l'emprunt BIAT reste à rembourser à plus d'un an fin 2024 ?"
+    amount: "315 789"
+  - question: "De combien ont varié les charges à répartir en 2024 ?"
+    amount: "783 426"
+
+"test/smg_efd311223.pdf":
+  - question: "De combien ont varié les liquidités et équivalents de liquidités en 2023 ?"
+    amount: "1 018 703"
+  - question: "Quelles étaient les provisions des clients fin 2022 ?"
+    amount: "7 651 104"
+
+"test/sotetel_efd311224.pdf":
+  - question: "Quelle est la valeur nette du matériel de transport fin 2024 ?"
+    amount: "2 226 742"
+  - question: "Quel était le total des produits d'exploitation, ventes et travaux, en 2023 ?"
+    amount: "64 925 872"
+
+"test/sotipapier_efd311225.pdf":
+  - question: "Combien de CSS restait-il à payer fin 2024 ?"
+    amount: "342 967"
+  - question: "Quelle est la dotation 2025 aux amortissements du total des immobilisations corporelles ?"
+    amount: "8 218 870"
