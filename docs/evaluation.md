@@ -157,6 +157,8 @@ Ten statements of companies not used in the project were taken from the CMF site
 
 **The result to keep is 90%.** The last two rows are measured on the documents that were used for the repairs: they show that the faults are fixed, not what the next document will score.
 
+The 8 wrong figures were all in an accounting check that failed, so the analyst would have seen an alert on each of them.
+
 What was wrong, and repaired in general terms:
 
 | Cause | Documents |
