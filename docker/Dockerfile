@@ -12,9 +12,10 @@ FROM base AS app
 # "2.15.0+cpu" is preferred to the plain 2.15.0 of PyPI, which the other libraries come from.
 ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
 RUN pip install torch torchvision -c /tmp/constraints.txt --extra-index-url ${TORCH_INDEX}
-# The libraries first, with an empty package: changing the code does not install them again.
-COPY pyproject.toml README.md ./
-RUN mkdir -p src/credit_risk && touch src/credit_risk/__init__.py \
+# The libraries first, with an empty package: changing the code or the README does not
+# install them again.
+COPY pyproject.toml ./
+RUN mkdir -p src/credit_risk && touch README.md src/credit_risk/__init__.py \
     && pip install -c /tmp/constraints.txt .
 ENV HF_HOME=/models
 COPY docker/load_models.py /tmp/load_models.py
@@ -27,7 +28,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 # Nothing is fetched from now on: the documents and their reading stay on the machine.
 ENV HF_HUB_OFFLINE=1
-COPY alembic.ini ./
+COPY alembic.ini README.md ./
 COPY migrations migrations
 COPY src src
 RUN pip install --no-deps --force-reinstall . && python -c "import credit_risk.worker, credit_risk.api.main"
