@@ -46,6 +46,7 @@ def tidy_tables(tables: list[dict], characters: list[Box] | None = None) -> None
         rows = rows_of_cells(table)
         if characters:
             rows = realign_rows(rows)
+            return_strays(rows)
             fill_lost_rows(rows, characters)
             return_digits(rows, characters)
             swap_label_pieces(rows, characters)
@@ -151,6 +152,26 @@ def realign_rows(rows: list[Row]) -> list[Row]:
             else:
                 result.append(piece)
     return result
+
+
+def return_strays(rows: list[Row]) -> None:
+    """Put the cells of a row without label beside the label printed at their height, when
+    that place is empty: the provision of the inventories, read two rows above them (City
+    Cars). A net row has no label at its height, and stays."""
+
+    def middle(cell: dict) -> float:
+        return (cell["position"][1] + cell["position"][3]) / 2
+
+    labels = [row for row in rows if row.get(0, {}).get("position")]
+    for row in rows:
+        if 0 in row:
+            continue
+        for column, cell in list(row.items()):
+            if not cell.get("position"):
+                continue
+            owners = [other for other in labels if abs(middle(other[0]) - middle(cell)) <= 3]
+            if len(owners) == 1 and column not in owners[0]:
+                owners[0][column] = row.pop(column)
 
 
 def fill_lost_rows(rows: list[Row], characters: list[Box]) -> None:

@@ -1,0 +1,11 @@
+# Only what the images need: never the documents, the stored files or the settings.
+*
+!docker
+!src
+!migrations
+!alembic.ini
+!pyproject.toml
+!README.md
+!.streamlit
+**/__pycache__
+**/*.egg-info

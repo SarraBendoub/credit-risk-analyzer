@@ -309,7 +309,7 @@ The « medium » level is the closest to the real scans, so it is the reference 
 
 | Need | Tool |
 |---|---|
-| One-command start | Docker Compose: interface, API, worker, PostgreSQL, MLflow. Ollama runs on the host to use the GPU directly. |
+| One-command start | `docker compose up`: interface, API, worker, PostgreSQL, MLflow. A `migrate` container updates the tables first; the API and the worker wait for it. Ollama runs on the host to use the GPU directly. Two images: one for the API and the worker, with the reading models inside so that nothing is downloaded at run time, and a lighter one for the interface. The library versions are fixed (`docker/constraints.txt`), because another version of a reading model can read a page differently. PyTorch uses the processor by default, the GPU with `docker-compose.gpu.yml`. The ports are open to the machine only: the application has no login. |
 | Automatic tests (CI) | GitHub Actions: code style and unit tests on every push. The LLM-based evaluation runs locally, because the CI machines have no GPU. |
 | Automatic packaging (CD) | GitHub Actions: on every merge into `main`, build the Docker images of the API, worker and interface and publish them to GitHub Container Registry, tagged with the commit. Anyone can run the latest version without building it. |
 | Data versioning | DVC for the test set and sample documents |

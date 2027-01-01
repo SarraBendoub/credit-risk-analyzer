@@ -180,6 +180,12 @@ On the 48 documents already stored, no value was lost or changed by these repair
 - In One Tech, two rows were read as one: their amounts can be parted in several ways, so they are refused, and the total of the current assets is printed without a label. These 4 figures are left to the analyst.
 - Two other new documents (Sotumag, Tunisair) have not been read by the pipeline. They are kept for the next held-out measure.
 
+### The same reading in Docker
+
+The same ten documents were read again inside the container, on the processor: 374 of 380, 0 wrong, the same figures as on the development machine. The first try gave only 24 of 38 on Sanimed. Most PDFs name Arial or Times without holding them; the container had no fonts, so the pages were drawn differently and the table model found other columns. The image now holds free fonts of the same widths.
+
+**Limit:** the drawing still differs slightly from Windows. It showed two faults of the table repairs (cells read on a row without label, two notes in one cell), now corrected, and it can show others on a new document.
+
 ### Tidying the tables
 
 **Question:** can every printed row be one row of the table, with its label, its note and its amounts in their own cells, without changing an amount?

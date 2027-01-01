@@ -73,7 +73,7 @@ from credit_risk.report.content import Report as ReportContent
 from credit_risk.report.pdf import render_pdf
 from credit_risk.report.summary import SummaryWriter
 from credit_risk.statement_types import StatementType, normalize_label
-from credit_risk.storage import compute_hash, save_file
+from credit_risk.storage import compute_hash, save_file, stored_path
 from credit_risk.tracing import start_tracing
 
 logger = logging.getLogger(__name__)
@@ -534,7 +534,7 @@ def delete_document(document_id: int, session: SessionDependency) -> None:
     if running is not None:
         raise HTTPException(409, "The document is being processed: delete it once it is done.")
     stored = Path(document.file_path)
-    reports = [Path(path) for path in session.scalars(
+    reports = [stored_path(path) for path in session.scalars(
         select(Report.file_path).where(Report.document_id == document.id)
     )]  # fmt: skip
     session.delete(document)
@@ -957,7 +957,7 @@ def create_report(document_id: int, choice: ReportIn, session: SessionDependency
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"document_{document.id}_report_{report.id}.pdf"
     path.write_bytes(pdf)
-    report.file_path = str(path)
+    report.file_path = path.as_posix()
     session.commit()
     return report_out(report)
 
@@ -975,6 +975,6 @@ def list_reports(document_id: int, session: SessionDependency) -> list[ReportOut
 @app.get("/reports/{report_id}/file")
 def report_file(report_id: int, session: SessionDependency) -> Response:
     report = session.get(Report, report_id)
-    if report is None or not Path(report.file_path).is_file():
+    if report is None or not stored_path(report.file_path).is_file():
         raise HTTPException(404, f"Report {report_id} not found.")
-    return Response(Path(report.file_path).read_bytes(), media_type="application/pdf")
+    return Response(stored_path(report.file_path).read_bytes(), media_type="application/pdf")

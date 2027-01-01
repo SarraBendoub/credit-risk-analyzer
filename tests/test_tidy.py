@@ -373,3 +373,26 @@ def test_two_amounts_in_one_cell_are_parted_when_there_is_one_way_only():
     ]
     several = ["TOTAL", "", "21 718 975 561 292 100"]
     assert tidied(*rows, several)[-1] == several
+
+
+def test_cells_read_above_their_label_go_back_beside_it():
+    page = Page()  # City Cars
+    gross, net = page.print(300, 0, "112 903 881"), page.print(300, 40, "112 874 812")
+    read = {
+        "rows": 4,
+        "columns": 3,
+        "cells": [
+            cell(0, 1, "A - 4", page.print(200, 0, "A - 4")),
+            cell(0, 2, "(29 069)", page.print(300, 20, "(29 069)")),
+            cell(1, 0, "Stocks", page.print(0, 0, "Stocks")),
+            cell(1, 2, "112 903 881", gross),
+            cell(2, 0, "Provisions", page.print(0, 20, "Provisions")),
+            cell(3, 2, "112 874 812", net),
+        ],
+    }
+    tidy_tables([read], page.characters)
+    assert texts(read) == [
+        ["Stocks", "A - 4", "112 903 881"],
+        ["Provisions", "", "(29 069)"],
+        ["", "", "112 874 812"],
+    ]

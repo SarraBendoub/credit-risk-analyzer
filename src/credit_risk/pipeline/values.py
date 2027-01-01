@@ -103,7 +103,12 @@ def is_amount(text: str) -> bool:
 
 
 def is_note(text: str) -> bool:
-    return bool(NOTE_REFERENCE.match(normalize_label(text)))
+    """A note number, or several read in one cell: "F-14 F-15" (MPBS)."""
+    key = normalize_label(text)
+    parts = key.split()
+    return bool(NOTE_REFERENCE.match(key)) or (
+        len(parts) > 1 and all(map(NOTE_REFERENCE.match, parts))
+    )
 
 
 def note_shaped(text: str) -> bool:

@@ -1,3 +1,21 @@
+# The whole application: docker compose up
+# Ollama runs on the host, where it reaches the GPU. Every port is open to this machine only.
+
+x-app: &app
+  image: credit-risk-app
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+    target: app
+  environment: &app-environment
+    CREDIT_RISK_DATABASE_URL: postgresql+psycopg://credit_risk:credit_risk@db:5432/credit_risk
+    CREDIT_RISK_OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    CREDIT_RISK_MLFLOW_TRACKING_URI: http://mlflow:5000
+  extra_hosts:
+    - "host.docker.internal:host-gateway"  # on Linux; Docker Desktop knows the name
+  volumes:
+    - ./storage:/app/storage  # the same documents as without Docker
+
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -7,13 +25,20 @@ services:
       POSTGRES_PASSWORD: credit_risk
       POSTGRES_DB: credit_risk
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the first start answers on its socket before the database is ready.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "credit_risk"]
+      interval: 3s
+      retries: 20
 
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.18.2
     container_name: credit-risk-mlflow
+    environment:
+      MLFLOW_SERVER_ALLOWED_HOSTS: "localhost:*,127.0.0.1:*,mlflow:*"
     # Upgrade the tables of an existing database first (no-op on a new one).
     command: >
       sh -c "mlflow db upgrade sqlite:////mlflow/mlflow.db;
@@ -23,9 +48,61 @@ services:
       --backend-store-uri sqlite:////mlflow/mlflow.db
       --artifacts-destination /mlflow/artifacts"
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     volumes:
       - mlflow_data:/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:5000/health')"]
+      interval: 5s
+      start_period: 60s
+      retries: 20
+
+  # Creates or updates the tables, then stops. The API and the worker wait for it.
+  migrate:
+    <<: *app
+    command: alembic upgrade head
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    command: uvicorn credit_risk.api.main:app --host 0.0.0.0 --port 8000
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on: &after-migration
+      migrate:
+        condition: service_completed_successfully
+      mlflow:  # the traces of the LLM calls are decided once, at the start
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/documents')"]
+      interval: 5s
+      start_period: 60s
+      retries: 20
+
+  worker:
+    <<: *app
+    command: python -m credit_risk.worker
+    restart: unless-stopped
+    depends_on: *after-migration
+
+  ui:
+    image: credit-risk-ui
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: ui
+    environment:
+      CREDIT_RISK_API_URL: http://api:8000
+      CREDIT_RISK_UI_LANGUAGE: ${UI_LANGUAGE:-en}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   db_data:

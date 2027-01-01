@@ -605,3 +605,9 @@ def test_the_part_of_the_group_comes_before_the_result_of_the_whole():
     mapping = map_statements([(4, "income_statement", [rows], TWO_YEARS)], NON_FINANCIAL)
     assert values_of(mapping)["net_income"] == Decimal("101013371")
     assert {row.reason for row in mapping.unmatched} == {DUPLICATE}
+
+
+def test_two_notes_in_one_cell_are_not_part_of_the_label():
+    rows = table(["Trésorerie à la fin de l'exercice", "F-14 F-15", "-421 706", "-341 492"])
+    mapping = map_statements([(5, "cash_flow_statement", [rows], TWO_YEARS)], NON_FINANCIAL)
+    assert values_of(mapping) == {"cash_at_end": Decimal("-421706")}  # MPBS
