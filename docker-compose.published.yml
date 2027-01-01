@@ -1,0 +1,17 @@
+# The application from the images published at every merge into main, without building them:
+#   docker compose -f docker-compose.yml -f docker-compose.published.yml up
+# Another version than the latest: set VERSION to the commit it was built from.
+
+x-app: &app
+  image: ghcr.io/sarrabendoub/credit-risk-app:${VERSION:-latest}
+  build: !reset null
+  pull_policy: always
+
+services:
+  migrate: *app
+  api: *app
+  worker: *app
+  ui:
+    image: ghcr.io/sarrabendoub/credit-risk-ui:${VERSION:-latest}
+    build: !reset null
+    pull_policy: always

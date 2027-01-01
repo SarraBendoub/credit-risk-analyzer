@@ -41,6 +41,14 @@ Every address is open to this machine only, because the application has no login
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up
 ```
 
+**Without building:** the images of every version merged into `main` are published to GitHub Container Registry.
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.published.yml up
+```
+
+Set `VERSION` to a commit to run the version built from it instead of the latest.
+
 **After changing the code or getting a new version:** `docker compose up --build`.
 
 **On Linux**, Ollama only listens to the machine itself by default, and the containers cannot reach it: start it with `OLLAMA_HOST=0.0.0.0`, behind a firewall.
