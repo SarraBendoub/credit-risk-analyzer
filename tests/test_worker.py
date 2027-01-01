@@ -449,7 +449,11 @@ def test_values_and_unmatched_rows_are_saved(tmp_path, monkeypatch):
         assert job.status == "done"
         total = {(v.period_end.isoformat(), v.value) for v in values if v.field == "total_assets"}
         assert total == {("2025-06-30", 650), ("2024-06-30", 590), ("2024-12-31", 620)}
-        stock = next(v for v in values if v.field == "inventories")
+        stock = next(  # the database gives the values in any order
+            v
+            for v in values
+            if v.field == "inventories" and v.period_end.isoformat() == "2025-06-30"
+        )
         assert (stock.raw_text, stock.page_number, stock.source, stock.column_type) == (
             "300",
             2,
