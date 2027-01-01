@@ -26,9 +26,10 @@ SPACES = re.compile(r"\s+")  # \s also matches non-breaking and narrow spaces
 MINUS_SIGNS = "-−–—"  # hyphen, minus sign, en dash, em dash
 # Digits in groups separated by spaces, points or commas; no space next to a point or comma.
 AMOUNT_SHAPE = re.compile(r"\d+( \d+)*([.,]\d+)*")
-# No company figure reaches a million billion dinars: a number this large is two amounts that
-# ended up in one cell, with well-formed groups ("149 458 965 138 358 240", Air Liquide scan).
-TOO_LARGE = Decimal(10) ** 15
+# No company figure reaches ten thousand billion dinars: a number this large is two amounts that
+# ended up in one cell, with well-formed groups ("149 458 965 138 358 240", Air Liquide scan;
+# "21 718 975 561 292", One Tech).
+TOO_LARGE = Decimal(10) ** 13
 
 
 class AmountError(ValueError):

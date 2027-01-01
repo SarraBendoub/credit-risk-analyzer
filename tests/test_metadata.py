@@ -128,6 +128,12 @@ def test_the_length_of_the_period_in_a_header_is_not_an_amount():
     assert header_columns(page, None) == columns((REAL, DEC_2024), (REAL, DEC_2023))
 
 
+def test_a_header_title_spread_over_the_notes_column_is_not_an_amount():
+    # Alkimia scan: the title of the two year columns was read above "Notes" as well.
+    page = "| Actifs | au 31 Décembre - Notes | au 31 Décembre - 2025 | au 31 Décembre - 2024 |"
+    assert header_columns(page, None) == columns((REAL, date(2025, 12, 31)), (REAL, DEC_2024))
+
+
 def test_a_year_followed_by_the_date_of_another_year_stays_a_column():
     assert header_columns("Notes 2024 31/12/2023", None) == columns(
         (REAL, DEC_2024), (REAL, DEC_2023)
@@ -164,6 +170,18 @@ def test_a_header_merged_into_one_cell_is_read_when_there_is_no_other():
     title = "Comparaison 31/12/2020 et 31/12/2021"
     page = f"| {title} | {title} | {title} |\n| Actif | 31/12/2021 | 31/12/2020 |"
     assert header_columns(page, None) == years
+
+
+def test_a_sentence_with_two_dates_above_the_table_is_not_its_header():
+    # GIF Filter: the assets are on the cover page.
+    page = (
+        "ses états financiers arrêtés au 31 décembre 2020 tels qu'ils seront soumis à "
+        "l'Assemblée qui se tiendra en date du 26 décembre 2022.\n\n"
+        "| ACTIFS | | 31 Décembre 2020 | 31 décembre 2019 | Var. |\n|---|---|---|---|---|"
+    )
+    assert header_columns(page, None) == columns(
+        (REAL, date(2020, 12, 31)), (REAL, date(2019, 12, 31)), (VARIATION, None)
+    )
 
 
 def test_a_header_row_without_a_shared_title_is_kept_whole():
@@ -305,3 +323,9 @@ def test_period_end_falls_back_on_the_first_column():
 
 def test_no_company_name_when_page_one_is_not_a_cover():
     assert company_name("Bilan\nActifs 2024 2023\nStocks 1 000 900") is None
+
+
+def test_a_header_cell_repeated_over_two_columns_counts_once():
+    # SIAME: both dates were read as one cell over the two columns.
+    page = "| | Notes | 31/12/2024 31/12/2023 | 31/12/2024 31/12/2023 |\n| Stocks | 2.1 | 10 | 9 |"
+    assert header_columns(page, DEC_2024) == columns((REAL, DEC_2024), (REAL, DEC_2023))

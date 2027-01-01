@@ -24,14 +24,14 @@ DUPLICATE = "field already found with another value"
 NO_COLUMNS = "amount columns not found"
 
 NOTE_HEADER = re.compile(r"^notes?$")
-# Note references: "3.1", "II.1", "AC01", "(B.1)", "II-1-2", "6 & 11", "1-1 & 1-2". A small
+# Note references: "3.1", "II.1", "AC01", "A - 4", "(B.1)", "II-1-2", "6 & 11", "1-1 & 1-2". A small
 # whole number ("1", "12") is also a note when it sits in the note column.
 NOTE_REFERENCE = re.compile(
-    r"^\(?([a-z]{0,4}[.\-]?\d{1,3}([.\-]\d{1,3})*"
+    r"^\(?([a-z]{0,4}( ?[.\-] ?)?\d{1,3}([.\-]\d{1,3})*"
     r"|\d{1,3}([.\-]\d{1,3})? ?(&|et|,) ?\d{1,3}([.\-]\d{1,3})?)\s?\)?$"
 )
-# "Liquidités et équivalents de liquidités 11": OCR stuck the note number to the label.
-STUCK_NOTE = re.compile(r"\s+\d{1,2}$")
+# "Liquidités et équivalents de liquidités 11", "provisions 211 22": OCR stuck notes to the label.
+STUCK_NOTE = re.compile(r"(?:\s+\d{1,3})+$")
 MIN_AMOUNT_SHARE = 0.5  # share of a column's filled cells that must be amounts
 
 
@@ -203,11 +203,19 @@ def join_signs(table: dict, columns: list[Column]) -> dict:
     }
 
 
+def look_alike(key: str) -> str:
+    """The label without what is easily misread or misprinted: i, l and 1, apostrophes
+    ("lexercice") and the s of a plural ("activités ordinaire")."""
+    words = re.sub(r"[i1|]", "l", key.replace("'", "")).split()
+    return " ".join(word.removesuffix("s") if len(word) > 3 else word for word in words)
+
+
 class FieldFinder:
     """Finds the field of a row label in one statement, keeping track of the section."""
 
     def __init__(self, statement_type: StatementType, statement_id: str) -> None:
         self.fields: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        self.look_alikes: dict[str, list[tuple[str, str]]] = defaultdict(list)
         self.section_titles: dict[str, str] = {}
         self.deductions: list[str] = []
         for statement in statement_type.statements:
@@ -219,11 +227,22 @@ class FieldFinder:
                     self.section_titles[normalize_label(title)] = section.id
                 for item in section.fields:
                     for wording in (item.label, *item.synonyms):
-                        self.fields[normalize_label(wording)].append((section.id, item.id))
+                        key = normalize_label(wording)
+                        self.fields[key].append((section.id, item.id))
+                        alike = self.look_alikes[look_alike(key)]
+                        if (section.id, item.id) not in alike:  # two synonyms can look alike
+                            alike.append((section.id, item.id))
         self.section: str | None = None
 
     def knows(self, label: str) -> bool:
-        return normalize_label(label) in self.fields
+        return bool(self.fields_of(label))
+
+    def fields_of(self, label: str) -> list[tuple[str, str]]:
+        """The (section, field) pairs a label can stand for. The OCR takes i, l and 1 for one
+        another ("trésorerle", "Fiux"), and a plural can miss its s: a label unknown as read is
+        compared without them."""
+        key = normalize_label(label)
+        return self.fields.get(key) or self.look_alikes.get(look_alike(key), [])
 
     def is_deduction(self, label: str) -> bool:
         """A row that deducts from the row above: "Moins : Amortissements"."""
@@ -234,8 +253,7 @@ class FieldFinder:
 
     def find(self, label: str) -> tuple[str | None, str | None]:
         """(field id, None) when found, else (None, the reason)."""
-        key = normalize_label(label)
-        candidates = self.fields.get(key, [])
+        candidates = self.fields_of(label)
         if len(candidates) > 1:
             candidates = [c for c in candidates if c[0] == self.section] or candidates
         if len(candidates) == 1:
@@ -491,11 +509,17 @@ def is_header_text(text: str) -> bool:
     return bool(HEADER_TEXT.search(text))
 
 
+# "Résultat net consolidé (part revenant au groupe)", under the result of the whole (Délice).
+GROUP_PART = re.compile(r"\bpart (du|revenant au) groupe\b")
+
+
 def remove_duplicates(mapping: Mapping) -> Mapping:
-    """Keep the first value of a field in a column; a different later value is unmatched."""
+    """Keep the first value of a field in a column; a different later value is unmatched. The
+    group's own part, when printed, comes before the amount with the minority interests."""
     kept: dict[tuple, Value] = {}
     result = Mapping(unmatched=list(mapping.unmatched))
-    for value in mapping.values:
+    values = sorted(mapping.values, key=lambda v: not GROUP_PART.search(normalize_label(v.label)))
+    for value in values:
         key = (value.field, value.column)
         first = kept.get(key)
         if first is None:

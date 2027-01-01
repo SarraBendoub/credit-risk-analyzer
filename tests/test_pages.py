@@ -43,19 +43,26 @@ def save(pdf: pdfium.PdfDocument, path) -> str:
 
 
 @pytest.mark.parametrize(
-    ("character_count", "cover", "expected"),
+    ("text", "cover", "expected"),
     [
-        (2000, 0.0, False),  # a normal digital page
-        (15, 0.0, False),  # a short section title page, like "Rapport Général"
-        (2000, 1.0, False),  # a scan with a full text layer: the text can be used
-        (0, 1.0, True),  # a scanned page
-        (6, 1.0, True),  # a scanned page with a small stamp such as "Page 3"
-        (0, 0.0, False),  # an empty page: nothing to read anyway
-        (0, 0.2, False),  # a page with only a logo
+        ("Stocks 1 250 300 " * 100, 0.0, False),  # a normal digital page
+        ("Rapport Général", 0.0, False),  # a short section title page, like "Rapport Général"
+        (
+            "Stocks 1 250 300 " * 100,
+            1.0,
+            False,
+        ),  # a scan with a full text layer: the text can be used
+        ("", 1.0, True),  # a scanned page
+        ("Page 3", 1.0, True),  # a scanned page with a small stamp such as "Page 3"
+        ("", 0.0, False),  # an empty page: nothing to read anyway
+        ("", 0.2, False),  # a page with only a logo
+        # The assets as a picture under the text of the cover page (GIF Filter).
+        ("publie ses états financiers arrêtés au 31 décembre 2020 " * 8, 0.42, True),
+        ("publie ses états financiers arrêtés au 31 décembre 2020 " * 8, 0.25, False),
     ],
 )
-def test_is_scanned(character_count, cover, expected):
-    assert is_scanned(character_count, cover) is expected
+def test_is_scanned(text, cover, expected):
+    assert is_scanned(text, cover) is expected
 
 
 def test_detects_digital_and_scanned_pages(tmp_path):

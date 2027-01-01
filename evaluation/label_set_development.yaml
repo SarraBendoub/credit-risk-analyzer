@@ -794,7 +794,7 @@
   - purchases_consumed
   - revenue
   - staff_costs
-  field: none
+  field: profit_before_tax
 - file: office_plast_efc311224.pdf
   statement: income_statement
   section: results
@@ -815,7 +815,7 @@
   - purchases_consumed
   - revenue
   - staff_costs
-  field: none
+  field: income_tax
 - file: office_plast_efc311224.pdf
   statement: income_statement
   section: results
@@ -836,7 +836,7 @@
   - purchases_consumed
   - revenue
   - staff_costs
-  field: none
+  field: deferred_tax
 - file: office_plast_efc311224.pdf
   statement: income_statement
   section: results
@@ -857,7 +857,7 @@
   - purchases_consumed
   - revenue
   - staff_costs
-  field: none
+  field: integrated_result
 - file: office_plast_efc311224.pdf
   statement: income_statement
   section: results
@@ -878,7 +878,7 @@
   - purchases_consumed
   - revenue
   - staff_costs
-  field: none
+  field: equity_method_result
 - file: office_plast_efc311224.pdf
   statement: income_statement
   section: results
@@ -899,7 +899,7 @@
   - purchases_consumed
   - revenue
   - staff_costs
-  field: none
+  field: minority_result
 - file: office_plast_efc311224.pdf
   statement: income_statement
   section: results

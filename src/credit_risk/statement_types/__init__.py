@@ -23,6 +23,11 @@ DIRECTORY = Path(__file__).parent
 LEADING_SIGNS = re.compile(r"^[\s+\-*•·./]+")
 TRAILING_MARKS = re.compile(r"(\s*\(\*\)|[\s:.,;])+$")
 APOSTROPHES = re.compile(r"[’‘ʼ´`]")
+# "provenant de (affecté à) l'exploitation", "des (affectés aux) activités": the other way the
+# flow can go, printed between brackets.
+OTHER_WAY = re.compile(r"\bde?s? \(affecte?e?s? (a|aux) ?\)")
+# "Résultat d'exploitation (I - II)": how the line is calculated (SIAME).
+ROMAN_FORMULA = re.compile(r"\( ?[ivx]+(?: ?[-+] ?[ivx]+)+ ?\)")
 # "affectés au <provenant du> financement": the words between < > are an alternative.
 ALTERNATIVE = re.compile(r"\s*<[^>]*>")
 
@@ -31,14 +36,17 @@ def normalize_label(text: str) -> str:
     """Return a row label in a form where printing differences no longer matter.
 
     Case, accents, leading "+ - * ." signs, trailing ":" or "(*)", alternatives
-    written between < > and repeated spaces are removed; "&" becomes "et" and
-    typographic apostrophes become "'".
+    written between < > or as "(affectés aux)" and repeated spaces are removed; "&"
+    becomes "et" and typographic apostrophes become "'".
     """
     # Apostrophes first: removing the accents would also remove "’".
     text = APOSTROPHES.sub("'", text)
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
     text = text.replace("&", " et ")
     text = ALTERNATIVE.sub("", text)
+    text = re.sub(r"\s+", " ", text)
+    text = OTHER_WAY.sub(lambda found: "des" if found[1] == "aux" else "de", text)
+    text = ROMAN_FORMULA.sub("", text)
     text = LEADING_SIGNS.sub("", text)
     text = TRAILING_MARKS.sub("", text)
     return re.sub(r"\s+", " ", text).strip()

@@ -49,7 +49,7 @@ from credit_risk.pipeline.numbers import AmountError, parse_amount
         # Spaces around the cell text.
         ("  6 086 550 \n", "6086550"),
         # The largest amount accepted: larger ones are two amounts in one cell.
-        ("999 999 999 999 999,999", "999999999999999.999"),
+        ("9 999 999 999 999,999", "9999999999999.999"),
     ],
 )
 def test_amounts(text, value):
@@ -90,6 +90,7 @@ def test_the_value_keeps_its_decimals_exactly():
         ("(5 453 688) 51 039 811", "unexpected characters"),
         # Two columns in one cell whose groups all have 3 digits (Air Liquide scan).
         ("149 458 965 138 358 240", "too large"),
+        ("21 718 975 561 292", "too large"),  # One Tech, two rows in one cell
         ("1 000 000 000 000 000", "too large"),
         ("(1 000 000 000 000 000)", "too large"),
     ],

@@ -63,6 +63,75 @@ def cell(row: int, column: int, text: str, position: list[float]) -> dict:
     return {"row": row, "column": column, "text": text, "position": position}
 
 
+SERVICOM = [
+    ["Capital social", "11 874 000", "11 874 000"],
+    ["Total des capitaux propres", "12 32 857 030", "29 893 471"],
+    ["Emprunts", "13 3 936 920", "5 905 380"],
+    ["Fournisseurs", "14 879 867", "977 500"],
+    ["Autres passifs courants", "15 25 874 802", "24 739 200"],
+    ["Total des passifs", "40 205 586", "38 232 314"],
+]
+
+
+def test_notes_stuck_to_the_amounts_of_a_scan_get_their_own_column():
+    assert tidied(*SERVICOM) == [
+        ["Capital social", "", "11 874 000", "11 874 000"],
+        ["Total des capitaux propres", "12", "32 857 030", "29 893 471"],
+        ["Emprunts", "13", "3 936 920", "5 905 380"],
+        ["Fournisseurs", "14", "879 867", "977 500"],  # not fourteen million
+        ["Autres passifs courants", "15", "25 874 802", "24 739 200"],
+        ["Total des passifs", "", "40 205 586", "38 232 314"],
+    ]
+
+
+def test_a_few_unreadable_amounts_are_not_notes():
+    rows = SERVICOM[:4]  # two cells only: not enough to say they are notes
+    assert tidied(*rows) == rows
+
+
+def test_notes_that_do_not_follow_one_another_are_not_notes():
+    rows = [list(row) for row in SERVICOM]
+    rows[1][1] = "18 32 857 030"
+    assert tidied(*rows) == rows
+
+
+def test_a_digit_read_on_the_next_row_goes_back_to_its_amount():
+    # Office Plast: the "1" of "1 699" was read at the start of the amount below.
+    page = Page()
+    minority, group = page.print(0, 0, "Intérêts"), page.print(0, 20, "Résultat")
+    first, second = page.print(300, 0, "  1 699"), page.print(300, 20, "101 621")
+    rest = [first[0] + 4 * WIDTH, *first[1:]]  # the box of "699" only
+    read = {
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+            cell(0, 0, "Intérêts", minority),
+            cell(0, 1, "699", rest),
+            cell(1, 0, "Résultat", group),
+            cell(1, 1, "1 101 621", around(first, second)),
+        ],
+    }
+    tidy_tables([read], page.characters)
+    assert texts(read) == [["Intérêts", "1 699"], ["Résultat", "101 621"]]
+
+
+def test_digits_that_are_not_those_printed_are_left_alone():
+    page = Page()
+    first, second = page.print(300, 0, "  1 699"), page.print(300, 20, "101 621")
+    read = {
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+            cell(0, 0, "Intérêts", page.print(0, 0, "Intérêts")),
+            cell(0, 1, "699", [first[0] + 4 * WIDTH, *first[1:]]),
+            cell(1, 0, "Résultat", page.print(0, 20, "Résultat")),
+            cell(1, 1, "7 101 621", around(first, second)),
+        ],
+    }
+    tidy_tables([read], page.characters)
+    assert texts(read) == [["Intérêts", "699"], ["Résultat", "7 101 621"]]
+
+
 def test_a_label_on_two_lines_is_one_row():
     # Air Liquide: the note is beside the first line, the amounts beside the second.
     assert tidied(
@@ -255,3 +324,52 @@ def test_real_statements_are_tidied(name, number, amount, label):
     page = read_pdf(str(path), number, number)[number]
     rows = [row for read in page.tables for row in texts(read) if amount in row]
     assert rows and rows[0][0].startswith(label)
+
+
+def test_amounts_read_beside_the_next_label_go_back_to_their_own():
+    # City Cars: a net row without label took the label below, and shifted the next rows.
+    page = Page()
+    rows = [("Provisions", "29 069"), ("", "112 874 812"), ("Clients", "15 959 950")]
+    places = [
+        (page.print(0, 20 * i, label) if label else None, page.print(300, 20 * i, amount))
+        for i, (label, amount) in enumerate(rows)
+    ]
+    read = {
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+            cell(0, 0, "Provisions", places[0][0]),
+            cell(0, 1, "29 069", places[0][1]),
+            cell(1, 0, "Clients", places[2][0]),
+            cell(1, 1, "112 874 812", places[1][1]),
+            cell(2, 1, "15 959 950", places[2][1]),
+        ],
+    }
+    tidy_tables([read], page.characters)
+    assert texts(read) == [list(row) for row in rows]
+
+
+def test_a_row_cut_down_to_its_note_is_read_again_on_the_page():
+    page = Page()
+    rows = [["Ventes", "R-1", "1 000"], ["Achats", "R-2", "2 000"], ["Frais", "R-3", "3 000"]]
+    rows.append(["Total", "R-4", "6 000"])
+    cells = []
+    for index, row in enumerate(rows):
+        for column, text in enumerate(row):
+            place = page.print(200 * column, 20 * index, text)
+            if index < 3 or column == 1:
+                cells.append(cell(index, column, text, place))
+    read = {"rows": 4, "columns": 3, "cells": cells}
+    tidy_tables([read], page.characters)
+    assert texts(read) == rows
+
+
+def test_two_amounts_in_one_cell_are_parted_when_there_is_one_way_only():
+    rows = [["Emprunts", "34 976 060", "27 746 669"]] * 3  # Simpar
+    assert tidied(*rows, ["TOTAL", "", "96 719 928 75 936 408"])[-1] == [
+        "TOTAL",
+        "96 719 928",
+        "75 936 408",
+    ]
+    several = ["TOTAL", "", "21 718 975 561 292 100"]
+    assert tidied(*rows, several)[-1] == several

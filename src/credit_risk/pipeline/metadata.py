@@ -69,9 +69,13 @@ COLUMN_KEYWORD = (
     r"|(?P<pro_forma>pro[\s\-]?forma)"
     r"|(?P<variation>variations?|\bvar\b\.?)"  # "Var." (GIF Filter scan)
 )
+DATE_ALONE = re.compile(re.sub(r"\?P<\w+>", "?:", DATE))
 HEADER_TOKEN = re.compile(rf"{DATE}|{COLUMN_KEYWORD}")
 # "Exercice de 12 mois clos le 31 Décembre 2025" (Cellcom): a length, not an amount.
 DURATION = re.compile(r"\b\d{1,2} mois\b")
+# What is left of "au 31 Décembre" when the year is not beside it: the OCR of Alkimia puts the
+# title of the year columns above "Notes" too ("au 31 Décembre - Notes").
+DAY_WITHOUT_YEAR = re.compile(rf"\b\d{{1,2}}(?:er)?[\s\-]+(?:{MONTH_NAMES})\b")
 PERIOD_RANGE = re.compile(r"\bdu\b.*\bau\b")  # "Période du 01/01/2025 au 31/12/2025"
 
 COVER_PERIOD = re.compile(
@@ -201,6 +205,19 @@ def without_spanning_title(line: str) -> str:
     return line
 
 
+def without_repeated_header(line: str) -> str:
+    """A table row where the cell that holds all the dates is written once: a header read as
+    one cell over two columns is repeated in each ("31/12/2024 31/12/2023", SIAME)."""
+    if not line.lstrip().startswith("|"):
+        return line
+    kept: list[str] = []
+    for cell in (cell.strip() for cell in line.strip().strip("|").split("|")):
+        if kept and cell == kept[-1] and len(re.findall(DATE_ALONE, plain(cell))) > 1:
+            continue
+        kept.append(cell)
+    return "| " + " | ".join(kept) + " |"
+
+
 def merged_rows(page: str) -> str:
     """The table rows whose cells all hold the same text, each written once."""
     merged = []
@@ -237,10 +254,17 @@ def header_columns(page: str, default_period: date | None) -> list[Column] | Non
     OCR can merge the whole header into one cell: "Exercices clos le Notes 31/12/2021
     31/12/2020" (Servicom scan). It looks like a page title, so it is read only when the
     page has no other header.
+
+    A sentence above the table can hold two dates as well ("états financiers arrêtés au 31
+    décembre 2020 ... en date du 26 décembre 2022", GIF Filter): the rows of the tables are
+    read first.
     """
-    text = "\n".join(without_spanning_title(line) for line in page.splitlines())
-    return columns_in(lines_of(text), default_period) or columns_in(
-        lines_of(merged_rows(page)), default_period
+    lines = [without_repeated_header(without_spanning_title(line)) for line in page.splitlines()]
+    in_tables = "\n".join(line for line in lines if line.lstrip().startswith("|"))
+    return (
+        columns_in(lines_of(in_tables), default_period)
+        or columns_in(lines_of("\n".join(lines)), default_period)
+        or columns_in(lines_of(merged_rows(page)), default_period)
     )
 
 
@@ -253,7 +277,8 @@ def columns_in(lines: list[str], default_period: date | None) -> list[Column] | 
         tokens = without_repeated_years(list(HEADER_TOKEN.finditer(line)), line)
         dates = [token for token in tokens if token["adjustment"] is None
                  and token["pro_forma"] is None and token["variation"] is None]  # fmt: skip
-        if len(dates) < 2 or re.search(r"\d", HEADER_TOKEN.sub(" ", line)):
+        others = DAY_WITHOUT_YEAR.sub(" ", HEADER_TOKEN.sub(" ", line))
+        if len(dates) < 2 or re.search(r"\d", others):
             continue
         following = lines[index + 1] if index + 1 < len(lines) else ""
         if re.search(COLUMN_KEYWORD, following):

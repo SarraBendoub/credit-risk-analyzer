@@ -311,7 +311,90 @@ def test_a_lost_minus_sign_fails_the_profit_after_tax_check():
     )
 
 
+def test_the_other_way_of_a_flow_between_brackets_is_ignored():
+    for label, field in (
+        ("Flux de trésorerie provenant de (affecté à) l'exploitation", "operating_cash_flow"),
+        (
+            "Flux de trésorerie provenant des (affectés aux) activités d'exploitation",
+            "operating_cash_flow",
+        ),
+        (
+            "Flux de trésorerie provenant de (affectés aux) activités de financement",
+            "financing_cash_flow",
+        ),
+    ):
+        assert NON_FINANCIAL.find_field("cash_flow_statement", "cash_flows", label) == field
+
+
+OFFICE_PLAST = {  # consolidated: charges printed negative, a deferred tax that is a gain
+    "Résultat courant des sociétés intégrées": ("profit_before_tax", 826_338.0),
+    "Impôts sur les sociétés exigibles": ("income_tax", -143_374.0),
+    "Impôts sur les bénéfices différés": ("deferred_tax", 12_293.0),
+    "Résultat net des sociétés intégrées": ("integrated_result", 695_257.0),
+    "Quote-part dans le résultat des sociétés mises en équivalence": (
+        "equity_method_result",
+        -46_637.0,
+    ),
+    "Intérêts minoritaires": ("minority_result", 13_584.0),
+    "Résultat revenant à la société consolidante": ("net_income", 635_036.0),
+}
+
+
+def test_the_result_lines_of_consolidated_statements():
+    for label, (field, _) in OFFICE_PLAST.items():
+        assert NON_FINANCIAL.find_field("income_statement", "results", label) == field
+    values = dict(OFFICE_PLAST.values())
+    assert check("integrated_result_adds_up", values)
+    assert check("group_net_income_adds_up", values)
+    assert not check("group_net_income_adds_up", values | {"minority_result": 0.0})
+
+
+def test_associates_counted_before_the_tax_are_not_counted_again():
+    tgh = {  # the share of the associates is already in the profit before tax
+        "equity_method_result": -73_851.0,
+        "profit_before_tax": 1_554_922.0,
+        "income_tax": -389_369.0,
+        "profit_after_tax": 1_165_554.0,
+        "net_income": 1_165_554.0,
+    }
+    assert check("net_income_adds_up", tgh)
+    known = NON_FINANCIAL.values_for_formulas(tgh)
+    other = next(c for c in NON_FINANCIAL.checks if c.id == "group_net_income_adds_up")
+    assert evaluate(other.right, known) is None  # this layout has no such line
+
+
+def test_a_deferred_tax_alone_follows_the_sign_of_the_other_charges():
+    small_tax = {  # the deferred gain is larger than the tax: the tax still gives the sign
+        "profit_before_tax": 1_000.0,
+        "income_tax": -50.0,
+        "deferred_tax": 200.0,
+        "profit_after_tax": 1_150.0,
+    }
+    assert check("profit_after_tax_adds_up", small_tax)
+
+
 def test_net_income_adds_up_with_extraordinary_items():
     values = {"profit_after_tax": 1_000.0, "extraordinary_items": -200.0, "net_income": 800.0}
     assert check("net_income_adds_up", values)
     assert not check("net_income_adds_up", values | {"net_income": 1_000.0})
+
+
+def test_normalize_label_ignores_how_a_line_is_calculated():
+    assert normalize_label("RESULTAT D'EXPLOITATION ( I -II )") == "resultat d'exploitation"
+    assert normalize_label("Flux de trésorerie provenant de (affectés à ) l'exploitation") == (
+        "flux de tresorerie provenant de l'exploitation"
+    )
+
+
+def test_the_part_of_the_minority_interests_explains_the_net_income():
+    # Délice prints it as a charge, between the result of the whole and the group's.
+    values = NON_FINANCIAL.values_for_formulas(
+        {
+            "net_financial_expenses": -19_691_634,
+            "profit_after_tax": 104_578_028,
+            "minority_share": -3_564_657,
+            "net_income": 101_013_371,
+        }
+    )
+    (check,) = [item for item in NON_FINANCIAL.checks if item.id == "net_income_adds_up"]
+    assert evaluate(check.left, values) == evaluate(check.right, values)
