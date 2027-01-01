@@ -21,7 +21,7 @@ import re
 import time
 from dataclasses import dataclass
 
-from credit_risk.report.content import KEY_FIGURES, VERIFIED, Report
+from credit_risk.report.content import KEY_FIGURES, VERIFIED, Alert, Report
 from credit_risk.report.texts import amount_text, ratio_text
 from credit_risk.tracing import llm_span
 from credit_risk.ui.texts import ENGLISH, FRENCH, word
@@ -52,10 +52,20 @@ WRONG_ORDER = re.compile(
 )
 NO_ALERT = re.compile(r"\b(?:aucune|pas d['’]|sans|no|without(?: any)?)\s*alert\w*", re.IGNORECASE)
 THINKING_END = "</think>"
+# A value written in the place of its name: "une forte hausse du {working_capital}".
+ARTICLE = re.compile(r"(\bde la |\bde l['’]|\bdu |\ble |\bla |\bl['’]|\bthe )$", re.IGNORECASE)
+CHANGE_OF = re.compile(
+    r"\b(?:hausse|baisse|augmentation|diminution|recul|progression|rise|fall|increase|decrease"
+    r"|drop) (?:de|of|in) $",
+    re.IGNORECASE,
+)
+VOWEL = re.compile(r"[aeiouyéèêh]", re.IGNORECASE)
+FEMININE = re.compile(r"(?:dette|marge|liquidit|couverture|capacit|rentabilit)", re.IGNORECASE)
 NAME_WINDOW = 80  # characters before a value where its name is looked for
 COMMON_WORDS = {"total", "ratio", "taux", "and", "with", "dans", "avec"}
 FIGURE_NAMES = set(KEY_FIGURES)
 ATTEMPTS = 2
+COLON = {ENGLISH: ": ", FRENCH: " : "}
 
 INSTRUCTIONS = {
     FRENCH: """\
@@ -146,7 +156,7 @@ def facts(report: Report, language: str) -> str:
             line += f"; {direction(ratio.change)}"
         lines.append(line)
     lines.append("Alerts:")
-    alerts = [f"- {alert.code.replace('_', ' ')}: {{{alert.subject}}}" for alert in report.alerts]
+    alerts = [alert_fact(alert, language) for alert in report.alerts]
     if report.not_compared:
         alerts.append(
             "- comparison with the previous period impossible: its figures are not accepted by "
@@ -154,6 +164,15 @@ def facts(report: Report, language: str) -> str:
         )
     lines += alerts or ["- none"]
     return "\n".join(lines)
+
+
+def alert_fact(alert: Alert, language: str) -> str:
+    kind = "field" if alert.subject in FIGURE_NAMES else "ratio"
+    line = f"- {word(language, kind, alert.subject)} {{{alert.subject}}}: "
+    line += alert.code.replace("_", " ")
+    if alert.improved is None:
+        return line
+    return f"{line}, the position {'improves' if alert.improved else 'weakens'}"
 
 
 def problems(template: str, report: Report, language: str) -> list[str]:
@@ -225,6 +244,14 @@ def name_words(name: str, language: str) -> set[str]:
     }
 
 
+def own_words(name: str, report: Report, language: str) -> set[str]:
+    """The words of its name that no other ratio of the report has: "générale", and not
+    "liquidité", for the current ratio; all its words when it has none of its own."""
+    words = name_words(name, language)
+    others = [name_words(ratio.id, language) for ratio in report.ratios if ratio.id != name]
+    return words.difference(*others) or words
+
+
 def values_named(template: str, report: Report, language: str) -> float | None:
     """The share of the values the summary writes with a word of their name in the few
     words before them; None without a value. A bare "{quick_ratio}" tells the reader
@@ -248,9 +275,70 @@ def alerts_mentioned(template: str, report: Report) -> float | None:
 
 
 def fill(template: str, report: Report, language: str) -> str:
-    """The summary with the accepted values in place of the placeholders."""
+    """The summary with the accepted values in place of the placeholders. Where the LLM wrote
+    a placeholder in the place of a name, the code writes the name as well: "une forte hausse
+    du {working_capital}" gives "du fonds de roulement (-17 601 376 TND)". A value whose
+    sentence does not name it gets its name too: a bare "0,02x" tells the reader nothing."""
     values = placeholder_values(report, language)
-    return PLACEHOLDER.sub(lambda m: values.get(m.group(0)[1:-1], m.group(0)), template)
+    written, end = "", 0
+    named = set()  # (sentence, name) written by the code
+    for match in PLACEHOLDER.finditer(template):
+        written += template[end : match.start()]
+        end = match.end()
+        value = values.get(match.group(0)[1:-1], match.group(0))
+        sentence = sentence_around(template, match.start())
+        kind = "field" if match.group(1) in FIGURE_NAMES else "ratio"
+        name = re.sub(r" \([^)]*\)", "", word(language, kind, match.group(1)))
+        name = name if name[:2].isupper() else name[0].lower() + name[1:]
+        if article := ARTICLE.search(written):
+            written = written[: article.start()] + elided(article.group(0), name)
+            written += f"{name} ({value})"
+            named.add((sentence.start, match.group(1)))
+        elif CHANGE_OF.search(written) and not match.group(2):
+            written = written.rstrip().rsplit(" ", 1)[0]
+            written += f" ({name}{COLON[language]}{value})"
+            named.add((sentence.start, match.group(1)))
+        elif (sentence.start, match.group(1)) in named or is_named(
+            match.group(1), template[sentence], report, language
+        ):
+            written += value
+        else:
+            inside = written.endswith("(")
+            written += f"{name}{COLON[language]}{value}" if inside else f"{value} ({name})"
+            named.add((sentence.start, match.group(1)))
+    return written + template[end:]
+
+
+def is_named(name: str, sentence: str, report: Report, language: str) -> bool:
+    said = PLACEHOLDER.sub("", sentence).lower()
+    return any(own in said for own in own_words(name, report, language))
+
+
+def sentence_around(template: str, position: int) -> slice:
+    """The sentence of the template that holds a position."""
+    start, end = 0, len(template)
+    for gap in SENTENCE_END.finditer(template):
+        if gap.end() <= position:
+            start = gap.end()
+        else:
+            end = gap.start()
+            break
+    return slice(start, end)
+
+
+def elided(article: str, name: str) -> str:
+    """The article that goes with the name: "du " before "endettement" becomes "de l'", and
+    before "dette nette" "de la "."""
+    if article.lower() == "the ":
+        return article
+    of = article.lower().startswith("d")
+    if VOWEL.match(name):
+        right = "de l'" if of else "l'"
+    elif FEMININE.match(name):
+        right = "de la " if of else "la "
+    else:
+        right = "du " if of else "le "
+    return right.capitalize() if article[0].isupper() else right
 
 
 @dataclass(frozen=True)

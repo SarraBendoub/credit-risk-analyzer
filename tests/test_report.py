@@ -324,3 +324,78 @@ def test_a_loss_gives_its_amount_and_a_debt_its_general_name():
 def pdf_text(built) -> str:
     pdf = pdfium.PdfDocument(render_pdf(built, "Un résumé.", "llm", "fr"))
     return "".join(page.get_textpage().get_text_range() for page in pdf)
+
+
+def test_the_sign_of_the_charges_comes_from_every_figure_read():
+    # Carthage Cement: the tax, printed negative, was not accepted, and the report gave an
+    # interest coverage of -2.25 where the screen gave 2.25.
+    def period(operating_profit: int, expenses: int, tax: int) -> dict[str, FigureIn]:
+        accepted = figures(operating_profit=operating_profit, net_financial_expenses=expenses)
+        return accepted | figures(False, income_tax=tax)
+
+    found = report(
+        period(102_647_689, -45_591_647, -1_010_457), period(81_784_217, -45_859_656, -851_906)
+    )
+    coverage = ratio(found, "interest_coverage")
+    assert round(coverage.value, 2) == 2.25
+    assert (round(coverage.previous, 2), coverage.warnings) == (1.78, ())
+    assert [(alert.code, alert.improved) for alert in found.alerts] == [(STRONG_RISE, True)]
+
+
+def test_a_lower_debt_is_an_improvement_but_not_over_negative_equity():
+    def period(equity: int, borrowings: int) -> dict[str, FigureIn]:
+        return figures(total_equity=equity, long_term_borrowings=borrowings)
+
+    def improved(now: dict, before: dict) -> bool | None:
+        return ratio(report(now, before), "gearing").improved
+
+    assert improved(period(100, 50), period(100, 100)) is True
+    assert improved(period(100, 100), period(100, 50)) is False
+    assert improved(period(-100, 100), period(100, 100)) is None
+
+
+@pytest.mark.parametrize(
+    ("written", "start"),
+    [
+        ("Une forte baisse du {current_ratio}.", "Une forte baisse de la liquidité générale ("),
+        ("Une baisse de la {current_ratio}.", "Une baisse de la liquidité générale ("),
+        ("Une hausse de {current_ratio}.", "Une hausse (liquidité générale : "),
+        ("Une baisse du {gearing}.", "Une baisse de l'endettement ("),
+        ("La liquidité générale est de {current_ratio}.", "La liquidité générale est de 1,25x"),
+    ],
+)
+def test_a_value_written_in_the_place_of_its_name_gets_its_name(written, start):
+    now = figures(
+        current_assets_total=200,
+        current_liabilities_total=160,
+        total_equity=100,
+        long_term_borrowings=50,
+    )
+    assert fill(written, report(now, now), "fr").startswith(start)
+
+
+def test_a_value_its_sentence_does_not_name_gets_its_name():
+    now = figures(
+        current_assets_total=200,
+        current_liabilities_total=160,
+        cash=16,
+        total_equity=100,
+        long_term_borrowings=50,
+    )
+    content = report(now, now)
+    written = (
+        "La liquidité générale est de {current_ratio}. Les alertes portent sur {cash_ratio} et "
+        "{gearing} : {cash_ratio} est faible. La société a une dette ({gearing})."
+    )
+    assert fill(written, content, "fr") == (
+        "La liquidité générale est de 1,25x. Les alertes portent sur 0,10x (liquidité immédiate) "
+        "et 0,50x (endettement) : 0,10x est faible. La société a une dette (endettement : 0,50x)."
+    )
+
+
+def test_the_llm_reads_the_name_of_each_alert():
+    now = figures(current_assets_total=100, current_liabilities_total=160)
+    before = figures(current_assets_total=150, current_liabilities_total=160)
+    assert "- Liquidité générale {current_ratio}: strong fall, the position weakens" in facts(
+        report(now, before), "fr"
+    )

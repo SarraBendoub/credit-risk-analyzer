@@ -110,6 +110,16 @@ Each document in scope gets a summary; the figures come from the pipeline, all t
 
 On the 13 held-out test documents, measured once with qwen3:4b: 85% kept on the first try, 100% after the retry, no digit and no recommendation written by the LLM, 94% of alerts named, 75% of values named, 86 seconds per summary.
 
+**What the measure did not show.** In the report of one document, the summary gave values without their names ("a fall of 1.42x"): the alerts were given to the LLM without the name of their ratio. They now carry it, with whether the change improves the position or weakens it, and the instructions are the same. Measured again with qwen3:4b on the development documents (16 now in scope):
+
+| | Kept first try | Alerts named | Values named by the LLM | Values named after the code | Seconds |
+|---|---|---|---|---|---|
+| qwen3:4b, alerts with their name | 100% | 92% | 92% | every one, in its sentence | 87 |
+
+The LLM still left a few values bare, up to 8 in one summary, so the code no longer relies on it: a value whose sentence has no word of its own name gets the name in brackets. Reading the 16 summaries afterwards, no value was left without a name.
+
+**Limits:** 92% of the alerts are named, against 98% in the first table, on one document more and with other alerts: the report lists every alert below the summary, so none is lost. The held-out documents were not measured again with this change. A sentence can still be clumsy, or call "critical" what the report only states: the analyst reads and edits the summary before the PDF is made.
+
 ## Repair of the tables Docling misread
 
 **Question:** the agent's wrong answers on figures came from amounts missing from the extraction. Do the repairs from the character positions, and the wordings added to the dictionary, find them without adding a wrong one?

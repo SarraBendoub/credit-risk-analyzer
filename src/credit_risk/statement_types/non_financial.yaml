@@ -659,12 +659,14 @@ ratios:
     family: solvency
     formula: financial_debt / total_equity
     unit: ratio
+    better: lower
     meaning: Financial debt for each dinar of equity.
   - id: net_debt_to_ebitda
     name: Dette nette / EBE
     family: solvency
     formula: net_debt / ebitda
     unit: ratio
+    better: lower
     meaning: Years of operating cash earnings needed to repay net financial debt.
   - id: interest_coverage
     name: Couverture des frais financiers
@@ -678,6 +680,7 @@ ratios:
     family: solvency
     formula: financial_debt / simplified_cash_earnings
     unit: ratio
+    better: lower
     meaning: Years of cash earnings needed to repay financial debt.
   - id: ebitda_margin
     name: Marge d'EBE

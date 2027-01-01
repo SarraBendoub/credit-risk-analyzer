@@ -180,10 +180,11 @@ def main_figures(figures: dict[str, Decimal], language: str = ENGLISH) -> list[t
 
 def points_to_look_at(
     figures: dict[str, Decimal], ratios: list[dict], before: list[dict], language: str = ENGLISH
-) -> list[str]:
+) -> list[tuple[str, bool]]:
     """The facts the report calls alerts, told while the analyst reviews: same rules, on
-    every figure read, accepted or not."""
+    every figure read, accepted or not. Each with whether it is an improvement."""
     earlier = {ratio["ratio"]: ratio["value"] for ratio in before}
+    earlier_warnings = {ratio["ratio"]: tuple(ratio["warnings"]) for ratio in before}
     texts = {
         ratio["ratio"]: [
             ratio_text(value, ratio["unit"], language)
@@ -202,6 +203,8 @@ def points_to_look_at(
             None if ratio["value"] is None else float(ratio["value"]),
             None if (value := earlier.get(ratio["ratio"])) is None else float(value),
             tuple(ratio["warnings"]),
+            better=ratio["better"],
+            previous_warnings=earlier_warnings.get(ratio["ratio"], ()),
         )
         for ratio in ratios
     ]
@@ -209,11 +212,12 @@ def points_to_look_at(
     for alert in alerts_of(key_figures, lines):
         if alert.code in (STRONG_RISE, STRONG_FALL):
             name = word(language, "ratio", alert.subject)
-            points.append(f"{name} : {' → '.join(texts[alert.subject])}")
+            change = f"{name} : {' → '.join(texts[alert.subject])}"
+            points.append((change, alert.improved is True))
         else:
             kind = "ratio" if alert.subject in texts else "field"
             subject = word(language, kind, alert.subject)
-            points.append(text(language, f"report.alert.{alert.code}", subject=subject))
+            points.append((text(language, f"report.alert.{alert.code}", subject=subject), False))
     return points
 
 

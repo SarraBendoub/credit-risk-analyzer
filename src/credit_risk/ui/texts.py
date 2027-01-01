@@ -44,6 +44,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "itself when it is ready."
         ),
         "to_look_at": "To look at",
+        "improving": "Improving",
         "read_toggle": "Show the raw reading of each page (advanced)",
         "point_at_a_row": "Point at a row: its amounts are highlighted on the PDF page.",
         "corrected_from": "Read from the PDF: {printed}",
@@ -248,6 +249,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.alert.strong_fall": (
             "{subject}: strong fall, from {previous} ({before}) to {value} ({year})."
         ),
+        "report.better": "{said} The position improves.",
+        "report.worse": "{said} The position weakens.",
         "report.amount_in": "{amount} in {year}",
         "report.strong_change": (
             "A change is called strong when a ratio moves by more than {share} % of its previous "
@@ -332,6 +335,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "toute seule quand elle est prête."
         ),
         "to_look_at": "À regarder",
+        "improving": "En amélioration",
         "read_toggle": "Montrer la lecture brute de chaque page (avancé)",
         "point_at_a_row": (
             "Passez la souris sur une ligne : ses montants sont surlignés dans la page du PDF."
@@ -555,6 +559,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "report.alert.strong_fall": (
             "{subject} : forte baisse, de {previous} ({before}) à {value} ({year})."
         ),
+        "report.better": "{said} La situation s'améliore.",
+        "report.worse": "{said} La situation se dégrade.",
         "report.amount_in": "{amount} en {year}",
         "report.strong_change": (
             "Un changement est dit fort quand un ratio varie de plus de {share} % de sa valeur "
