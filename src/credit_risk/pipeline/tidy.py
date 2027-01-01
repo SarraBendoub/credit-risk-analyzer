@@ -12,6 +12,7 @@ to its own only when both amounts are then those printed on the page.
 
 import re
 from decimal import Decimal
+from statistics import median
 
 from credit_risk.pipeline.numbers import AmountError, parse_amount
 from credit_risk.pipeline.word_tables import NOTE, Box, cell_text, digits, is_amount_word, lines_in
@@ -33,6 +34,8 @@ LOST_SPACE = re.compile(r"([-−–—(<]?\s*)(\d+(?: \d+)+)(\s*[)>]?)")
 MIN_CONFIRMED = 1000  # a sum of smaller amounts can be right by chance
 MIN_NOT_A_NOTE = 100
 MIN_SECTION_LABELS = 3
+MIN_STUCK_NOTES = 3
+STUCK_NOTE = re.compile(r"(\d{1,2}) (\d{1,3}(?: \d{3})*)")  # "13 3 936 920"
 
 
 def tidy_tables(tables: list[dict], characters: list[Box] | None = None) -> None:
@@ -46,6 +49,8 @@ def tidy_tables(tables: list[dict], characters: list[Box] | None = None) -> None
             move_label_ends(rows, characters)
             rows = split_labels(rows, characters)
             rows = part_notes(rows, characters)
+        else:
+            rows = part_stuck_notes(rows)
         for row in rows:
             for cell in row.values():
                 cell["text"] = RULE.sub(" ", cell["text"]).strip()
@@ -259,6 +264,49 @@ def part_notes(rows: list[Row], characters: list[Box]) -> list[Row]:
             if NOTE_LIST.fullmatch(note.text):
                 put_label(moved, label)
                 moved[1] = {**row[0], "text": note.text, "position": box_of([note])}
+    return parted
+
+
+def part_stuck_notes(rows: list[Row]) -> list[Row]:
+    """The same on a scanned page, without the positions of the characters: "13 3 936 920" is
+    note 13 and 3 936 920 (Servicom). The notes of a statement follow one another, so several
+    such cells in the first column, in growing order, are needed. "14 879 867" between notes
+    13 and 15 is then note 14 as well, and not fourteen million."""
+    stuck = {}  # row -> (note, amount), for the cells that cannot be an amount as they are
+    for index, row in enumerate(rows):
+        found = 1 in row and STUCK_NOTE.fullmatch(row[1]["text"])
+        if found and not is_amount(row[1]["text"]):
+            stuck[index] = (int(found[1]), found[2])
+    notes = [note for note, _ in stuck.values()]
+    if len(notes) < MIN_STUCK_NOTES or notes != sorted(set(notes)):
+        return rows
+    for index, row in enumerate(rows):
+        found = 1 in row and STUCK_NOTE.fullmatch(row[1]["text"])
+        if not found or index in stuck:
+            continue
+        above = [note for other, (note, _) in stuck.items() if other < index]
+        below = [note for other, (note, _) in stuck.items() if other > index]
+        if above and below and above[-1] < int(found[1]) < below[0]:
+            stuck[index] = (int(found[1]), found[2])
+    widths = [
+        (row[1]["position"][2] - row[1]["position"][0]) / len(row[1]["text"])
+        for index, row in enumerate(rows)
+        if 1 in row and index not in stuck and row[1].get("position")
+    ]
+    parted = [{column + (column > 0): cell for column, cell in row.items()} for row in rows]
+    for index, (note, amount) in stuck.items():
+        cell, position = rows[index][1], rows[index][1].get("position")
+        after = position
+        if position and widths:  # where the amount starts, from the width of its characters
+            left = position[2] - median(widths) * len(amount)
+            after = [round(max(position[0], left), 1), *position[1:]]
+        parted[index][1] = {
+            **cell,
+            "text": str(note),
+            "position": position
+            and [position[0], position[1], round((position[0] + after[0]) / 2, 1), position[3]],
+        }
+        parted[index][2] = {**cell, "text": amount, "position": after}
     return parted
 
 

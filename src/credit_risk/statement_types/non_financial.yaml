@@ -161,7 +161,10 @@ statements:
         fields:
           - id: long_term_borrowings
             label: Emprunts
-            synonyms: [Emprunts et dettes assimilées, Emprunts et dettes financières]
+            synonyms:
+              - Emprunts et dettes assimilées
+              - Emprunts et dettes assimilés
+              - Emprunts et dettes financières
             optional: true
           - id: other_non_current_financial_liabilities
             label: Autres passifs financiers
@@ -223,6 +226,7 @@ statements:
               - Revenus nets
               - Total des revenus
               - Ventes, travaux et services
+              - Ventes de biens immobiliers  # a property developer (Essoukna)
           - id: other_operating_income
             label: Autres produits d'exploitation
             optional: true
@@ -247,6 +251,7 @@ statements:
               - Variation de stock de produits finis et encours
               - Variation des stocks de produits finis
               - Variation des stocks de produits finis et des encours
+              - Variation des stocks de produits finis et des en-cours
               - Variation des stocks de produits finis et encours
               - Variations des stocks d'encours et produits finis
             optional: true
@@ -262,7 +267,7 @@ statements:
           - id: staff_costs
             label: Charges de personnel
             expense: true
-            synonyms: [Charges de personnels]
+            synonyms: [Charges de personnels, Charges du personnel]
           - id: depreciation_and_provisions
             label: Dotations aux amortissements et aux provisions
             expense: true
@@ -411,6 +416,7 @@ statements:
               - Flux de trésorerie affectés à l'exploitation
               - Flux de trésoreries provenant de l'exploitation
               - Flux provenant des activités d'exploitation
+              - Flux de trésorerie provenant des activités d'exploitation
               - Flux de trésorerie liés aux opérations d'exploitation
               - Total des flux de trésorerie liés aux opérations d'exploitation
           - id: investing_cash_flow
@@ -418,6 +424,7 @@ statements:
             synonyms:
               - Flux de trésorerie liés aux activités d'investissement
               - Flux de trésorerie provenant des activités d'investissement
+              - Flux de trésorerie provenant des activités d'investissements
               - Flux de trésorerie lié aux activités d'investissement
               - Flux affectés aux activités d'investissement
               - Flux de trésorerie liés à l'investissement

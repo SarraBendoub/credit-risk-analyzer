@@ -1,5 +1,7 @@
 """Decide whether each page of a PDF is digital (text layer) or scanned (image only)."""
 
+import re
+
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
@@ -7,6 +9,10 @@ import pypdfium2.raw as raw
 # images cover at most 20% of them; scanned pages have no text and a full-page image.
 MAX_SCANNED_CHARACTERS = 50
 MIN_SCANNED_IMAGE_COVER = 0.5
+# A page can hold both: GIF Filter's assets are a picture under the text of the cover page.
+# Such a picture is read by OCR when the text beside it holds no amount.
+MIN_PICTURE_COVER = 0.3
+AMOUNT = re.compile(r"\b\d{1,3}(?:[ .\u00a0\u202f]\d{3})+\b")
 
 
 def image_cover(page: pdfium.PdfPage) -> float:
@@ -19,9 +25,12 @@ def image_cover(page: pdfium.PdfPage) -> float:
     return min(area / (width * height), 1.0)
 
 
-def is_scanned(character_count: int, cover: float) -> bool:
-    """A page is scanned if it has almost no text and is mostly covered by an image."""
-    return character_count < MAX_SCANNED_CHARACTERS and cover >= MIN_SCANNED_IMAGE_COVER
+def is_scanned(text: str, cover: float) -> bool:
+    """A page is scanned if it has almost no text and is mostly covered by an image, or if
+    it has a large image and no amount in its text."""
+    if len(text) < MAX_SCANNED_CHARACTERS:
+        return cover >= MIN_SCANNED_IMAGE_COVER
+    return cover >= MIN_PICTURE_COVER and not AMOUNT.search(text)
 
 
 def detect_page_types(pdf_path: str) -> list[bool]:
@@ -31,7 +40,7 @@ def detect_page_types(pdf_path: str) -> list[bool]:
         result = []
         for page in pdf:
             text = page.get_textpage().get_text_range().strip()
-            result.append(is_scanned(len(text), image_cover(page)))
+            result.append(is_scanned(text, image_cover(page)))
         return result
     finally:
         pdf.close()

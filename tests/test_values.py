@@ -9,8 +9,10 @@ from credit_risk.pipeline.values import (
     DUPLICATE,
     NO_COLUMNS,
     NO_LABEL,
+    STUCK_NOTE,
     UNKNOWN_LABEL,
     UNREADABLE_AMOUNT,
+    FieldFinder,
     map_statements,
 )
 from credit_risk.statement_types import evaluate, get_statement_type
@@ -555,3 +557,19 @@ def test_a_section_title_read_with_its_first_row_is_told_apart():
         "other_non_current_financial_liabilities": Decimal(9726141),
     }
     assert not mapping.unmatched
+
+
+def test_letters_the_ocr_takes_for_one_another_do_not_hide_a_label():
+    finder = FieldFinder(get_statement_type("non_financial"), "cash_flow_statement")
+    for label in (
+        "Flux de trésorerle provenant de (affecté à) l'exploitation",
+        "Fiux de trésorerie provenant des activités d'exploitation",
+    ):
+        assert finder.find(label) == ("operating_cash_flow", None)
+    assert finder.find("Flux de trésorerie provenant des placements")[0] is None
+
+
+def test_several_notes_stuck_to_a_label_are_left_out():
+    finder = FieldFinder(get_statement_type("non_financial"), "income_statement")
+    assert not finder.knows("Charges de personnel 211 22")
+    assert finder.knows(STUCK_NOTE.sub("", "Charges de personnel 211 22"))

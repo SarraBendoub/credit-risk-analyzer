@@ -311,6 +311,21 @@ def test_a_lost_minus_sign_fails_the_profit_after_tax_check():
     )
 
 
+def test_the_other_way_of_a_flow_between_brackets_is_ignored():
+    for label, field in (
+        ("Flux de trésorerie provenant de (affecté à) l'exploitation", "operating_cash_flow"),
+        (
+            "Flux de trésorerie provenant des (affectés aux) activités d'exploitation",
+            "operating_cash_flow",
+        ),
+        (
+            "Flux de trésorerie provenant de (affectés aux) activités de financement",
+            "financing_cash_flow",
+        ),
+    ):
+        assert NON_FINANCIAL.find_field("cash_flow_statement", "cash_flows", label) == field
+
+
 OFFICE_PLAST = {  # consolidated: charges printed negative, a deferred tax that is a gain
     "Résultat courant des sociétés intégrées": ("profit_before_tax", 826_338.0),
     "Impôts sur les sociétés exigibles": ("income_tax", -143_374.0),

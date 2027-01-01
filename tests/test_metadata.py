@@ -172,6 +172,18 @@ def test_a_header_merged_into_one_cell_is_read_when_there_is_no_other():
     assert header_columns(page, None) == years
 
 
+def test_a_sentence_with_two_dates_above_the_table_is_not_its_header():
+    # GIF Filter: the assets are on the cover page.
+    page = (
+        "ses états financiers arrêtés au 31 décembre 2020 tels qu'ils seront soumis à "
+        "l'Assemblée qui se tiendra en date du 26 décembre 2022.\n\n"
+        "| ACTIFS | | 31 Décembre 2020 | 31 décembre 2019 | Var. |\n|---|---|---|---|---|"
+    )
+    assert header_columns(page, None) == columns(
+        (REAL, date(2020, 12, 31)), (REAL, date(2019, 12, 31)), (VARIATION, None)
+    )
+
+
 def test_a_header_row_without_a_shared_title_is_kept_whole():
     # "31 décembre 2024 - Notes" shares nothing with the other cells: nothing is removed.
     page = "| Actif | 31 décembre 2024 - Notes | 31 décembre 2024 | 31 décembre 2023 |"

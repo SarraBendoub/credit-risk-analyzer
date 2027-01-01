@@ -30,8 +30,8 @@ NOTE_REFERENCE = re.compile(
     r"^\(?([a-z]{0,4}[.\-]?\d{1,3}([.\-]\d{1,3})*"
     r"|\d{1,3}([.\-]\d{1,3})? ?(&|et|,) ?\d{1,3}([.\-]\d{1,3})?)\s?\)?$"
 )
-# "Liquidités et équivalents de liquidités 11": OCR stuck the note number to the label.
-STUCK_NOTE = re.compile(r"\s+\d{1,2}$")
+# "Liquidités et équivalents de liquidités 11", "provisions 211 22": OCR stuck notes to the label.
+STUCK_NOTE = re.compile(r"(?:\s+\d{1,3})+$")
 MIN_AMOUNT_SHARE = 0.5  # share of a column's filled cells that must be amounts
 
 
@@ -203,11 +203,16 @@ def join_signs(table: dict, columns: list[Column]) -> dict:
     }
 
 
+def look_alike(key: str) -> str:
+    return re.sub(r"[i1|]", "l", key)
+
+
 class FieldFinder:
     """Finds the field of a row label in one statement, keeping track of the section."""
 
     def __init__(self, statement_type: StatementType, statement_id: str) -> None:
         self.fields: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        self.look_alikes: dict[str, list[tuple[str, str]]] = defaultdict(list)
         self.section_titles: dict[str, str] = {}
         self.deductions: list[str] = []
         for statement in statement_type.statements:
@@ -219,11 +224,19 @@ class FieldFinder:
                     self.section_titles[normalize_label(title)] = section.id
                 for item in section.fields:
                     for wording in (item.label, *item.synonyms):
-                        self.fields[normalize_label(wording)].append((section.id, item.id))
+                        key = normalize_label(wording)
+                        self.fields[key].append((section.id, item.id))
+                        self.look_alikes[look_alike(key)].append((section.id, item.id))
         self.section: str | None = None
 
     def knows(self, label: str) -> bool:
-        return normalize_label(label) in self.fields
+        return bool(self.fields_of(label))
+
+    def fields_of(self, label: str) -> list[tuple[str, str]]:
+        """The (section, field) pairs a label can stand for. The OCR takes i, l and 1 for one
+        another ("trésorerle", "Fiux"): a label unknown as read is compared without them."""
+        key = normalize_label(label)
+        return self.fields.get(key) or self.look_alikes.get(look_alike(key), [])
 
     def is_deduction(self, label: str) -> bool:
         """A row that deducts from the row above: "Moins : Amortissements"."""
@@ -234,8 +247,7 @@ class FieldFinder:
 
     def find(self, label: str) -> tuple[str | None, str | None]:
         """(field id, None) when found, else (None, the reason)."""
-        key = normalize_label(label)
-        candidates = self.fields.get(key, [])
+        candidates = self.fields_of(label)
         if len(candidates) > 1:
             candidates = [c for c in candidates if c[0] == self.section] or candidates
         if len(candidates) == 1:

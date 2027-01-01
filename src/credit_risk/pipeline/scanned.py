@@ -9,7 +9,8 @@ On the SFBT scan, RapidOCR read 93 of the 94 balance sheet amounts exactly; the 
 one had a decimal point instead of a comma, with every digit right.
 
 Leaning pages are straightened first (straighten.py): otherwise the labels of a table are
-put one row away from their amounts.
+put one row away from their amounts. The minus signs the OCR leaves out are then looked for on
+the image (printed_dashes.py).
 """
 
 import tempfile
@@ -29,6 +30,7 @@ from docling.document_converter import DocumentConverter, PdfFormatOption
 
 from credit_risk.config import settings
 from credit_risk.pipeline.digital import PageContent, document_to_pages
+from credit_risk.pipeline.printed_dashes import add_dashes, grey_page
 from credit_risk.pipeline.straighten import on_the_leaning_page, save_straight
 from credit_risk.pipeline.tidy import tidy_tables
 
@@ -64,10 +66,15 @@ def read_scanned_pages(
         copy = str(Path(folder) / "straight.pdf")
         angles = save_straight(pdf_path, numbers, copy)
         document = converter.convert(copy).document
+        read = document_to_pages(document)
+        for index, page in read.items():
+            tidy_tables(page.tables)
+            image = grey_page(copy, index) if page.tables else None
+            for table in page.tables:
+                add_dashes(table, image)
     pages = {}
-    for index, page in document_to_pages(document).items():
+    for index, page in read.items():
         number = numbers[index - 1]
-        tidy_tables(page.tables)
         size = document.pages[index].size
         for table in page.tables if angles[number] else []:
             for cell in table["cells"]:

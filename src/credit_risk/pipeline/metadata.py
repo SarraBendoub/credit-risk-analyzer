@@ -240,10 +240,17 @@ def header_columns(page: str, default_period: date | None) -> list[Column] | Non
     OCR can merge the whole header into one cell: "Exercices clos le Notes 31/12/2021
     31/12/2020" (Servicom scan). It looks like a page title, so it is read only when the
     page has no other header.
+
+    A sentence above the table can hold two dates as well ("états financiers arrêtés au 31
+    décembre 2020 ... en date du 26 décembre 2022", GIF Filter): the rows of the tables are
+    read first.
     """
-    text = "\n".join(without_spanning_title(line) for line in page.splitlines())
-    return columns_in(lines_of(text), default_period) or columns_in(
-        lines_of(merged_rows(page)), default_period
+    lines = [without_spanning_title(line) for line in page.splitlines()]
+    in_tables = "\n".join(line for line in lines if line.lstrip().startswith("|"))
+    return (
+        columns_in(lines_of(in_tables), default_period)
+        or columns_in(lines_of("\n".join(lines)), default_period)
+        or columns_in(lines_of(merged_rows(page)), default_period)
     )
 
 

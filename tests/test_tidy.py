@@ -63,6 +63,38 @@ def cell(row: int, column: int, text: str, position: list[float]) -> dict:
     return {"row": row, "column": column, "text": text, "position": position}
 
 
+SERVICOM = [
+    ["Capital social", "11 874 000", "11 874 000"],
+    ["Total des capitaux propres", "12 32 857 030", "29 893 471"],
+    ["Emprunts", "13 3 936 920", "5 905 380"],
+    ["Fournisseurs", "14 879 867", "977 500"],
+    ["Autres passifs courants", "15 25 874 802", "24 739 200"],
+    ["Total des passifs", "40 205 586", "38 232 314"],
+]
+
+
+def test_notes_stuck_to_the_amounts_of_a_scan_get_their_own_column():
+    assert tidied(*SERVICOM) == [
+        ["Capital social", "", "11 874 000", "11 874 000"],
+        ["Total des capitaux propres", "12", "32 857 030", "29 893 471"],
+        ["Emprunts", "13", "3 936 920", "5 905 380"],
+        ["Fournisseurs", "14", "879 867", "977 500"],  # not fourteen million
+        ["Autres passifs courants", "15", "25 874 802", "24 739 200"],
+        ["Total des passifs", "", "40 205 586", "38 232 314"],
+    ]
+
+
+def test_a_few_unreadable_amounts_are_not_notes():
+    rows = SERVICOM[:4]  # two cells only: not enough to say they are notes
+    assert tidied(*rows) == rows
+
+
+def test_notes_that_do_not_follow_one_another_are_not_notes():
+    rows = [list(row) for row in SERVICOM]
+    rows[1][1] = "18 32 857 030"
+    assert tidied(*rows) == rows
+
+
 def test_a_digit_read_on_the_next_row_goes_back_to_its_amount():
     # Office Plast: the "1" of "1 699" was read at the start of the amount below.
     page = Page()
