@@ -327,8 +327,13 @@ def find_amounts(
         raise HTTPException(404, f"The document has no page {number}.")
     if page.statement_type != NOTES:
         return None
-    characters = [] if page.is_scanned else displayed_characters(document.file_path, number)
-    place = place_of(answer.text, page.raw_tables or [], characters)
+    if page.is_scanned:
+        with pdfium.PdfDocument(document.file_path) as pdf:
+            size = pdf[number - 1].get_size()
+        place = place_of(answer.text, page.raw_tables or [], [], size)
+    else:
+        characters = displayed_characters(document.file_path, number)
+        place = place_of(answer.text, page.raw_tables or [], characters)
     return PlaceOut(**asdict(place)) if place else None
 
 

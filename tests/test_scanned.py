@@ -4,7 +4,8 @@ import pytest
 from pydantic import ValidationError
 
 from credit_risk.config import Settings
-from credit_risk.pipeline.scanned import OCR_OPTIONS, consecutive_runs
+from credit_risk.pipeline.digital import consecutive_runs
+from credit_risk.pipeline.scanned import OCR_OPTIONS
 
 
 def test_consecutive_runs():

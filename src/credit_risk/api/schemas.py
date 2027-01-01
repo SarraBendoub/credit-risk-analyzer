@@ -247,6 +247,7 @@ class PlaceOut(BaseModel):
     titles: float
     rows: tuple[float, float]
     amounts: list[tuple[float, float, float, float]]
+    lean: float  # degrees to turn the page by, counter-clockwise: the positions are on it
 
 
 class AnswerOut(BaseModel):

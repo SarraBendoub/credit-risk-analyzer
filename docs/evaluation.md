@@ -52,6 +52,31 @@ To run again (EasyOCR is not a project dependency: `python -m pip install easyoc
 python evaluation/compare_ocr_engines.py rapidocr easyocr deepseek-ocr qwen2.5vl:3b glm-ocr
 ```
 
+## Straightening leaning scans
+
+**Question:** are the figures of a leaning scan put in front of the right label?
+
+The engine comparison above counts the amounts read, not the label they are given to. On a page that leans by 2 degrees, the right end of a row is printed one row away from its label, and the table model shifts every label. All the amounts are right, in front of the wrong name. The pages are now straightened before they are read (`pipeline/straighten.py`): the lean is measured on the image, with an error of at most 0.1 degree, and the positions are turned back so that they point at the original page.
+
+**Right answers:** the figures the pipeline reads in the digital PDF of the same statements, for the 6 scans that have one. SFBT and Telnet lean by up to 2 degrees, the others by about 1 degree at most.
+
+| Scan | Figures different from the digital PDF, before | After | Figures read, before | After |
+|---|---|---|---|---|
+| SFBT | 34 of 71 | **0 of 107** | 73 | 109 |
+| Telnet | 46 of 124 | **0 of 157** | 124 | 160 |
+| Assad | 0 of 90 | 0 of 92 | 90 | 92 |
+| Office Plast | 0 of 95 | 0 of 87 | 95 | 88 |
+| Land'Or | 0 of 88 | 0 of 101 | 88 | 101 |
+| Alkimia | 1 of 69 | 0 of 75 | 93 | 75 |
+
+"Before" is the result stored in the application, read with earlier versions of the pipeline. To tell the effects apart, 10 pages of SFBT and Telnet were read with today's code, with and without straightening: 93 rows with another label than in the digital PDF without it, 5 with it, and the 4 of these on the cash flow page are right (their labels are printed on two lines, which the comparison does not handle).
+
+**Limits:**
+- Most of these scans are images made from a PDF, not pages put through an office scanner. Two real scans without a digital twin, Essoukna and GIF Filter, gave 12 and 5 more figures and lost none.
+- The OCR of a turned image is not exactly the same: one digit was lost in an amount of AMS (164 902 for 1 624 902), and 8 figures of the income statement of Office Plast are now missing. On 5 pages of Office Plast, 148 of 152 amounts were read with and without straightening.
+- A page curved by the scanner, or leaning by more than 5 degrees, is not corrected.
+- Documents already processed must be processed again.
+
 ## LLM that maps unknown row labels
 
 Measured on 668 hand-labelled rows of the development documents. Full results and the reasons in [decision 004](decisions/004-llm-proposes-checks-confirm.md).
@@ -227,7 +252,7 @@ No held-out answer was lost. The right table was found for the 20 questions befo
 - The honest result is the first row: 2 more answers out of 20, which is a small difference on few questions. The larger gain on the other rows comes partly from having corrected the code on them.
 - The held-out questions are new, but the documents are not: they had been used in earlier measures.
 - Scans only. The passages of digital PDFs are plain text without columns: see the next section.
-- **On a leaning scan, the labels of a table can be one row too low**, and the amount of another row is then given. It concerns SFBT and Telnet here, statement pages included; the pages are not straightened yet.
+- **On a leaning scan, the labels of a table can be one row too low**, and the amount of another row is then given. It concerns SFBT and Telnet here, statement pages included; the pages are now straightened ([see above](#straightening-leaning-scans)), and these questions were not asked again.
 - The 3 held-out answers still wrong: a balance given for a variation, an amount removed by the check of the numbers, and the row read too low. In the other sets, 8 are wrong, 2 of them because of labels one row too low; at least 2 others are ambiguous (two companies, or two years, fit).
 
 ### Wide tables of digital PDFs

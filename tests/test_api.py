@@ -552,7 +552,7 @@ def test_a_formula_is_explained_with_the_lines_of_the_tables():
     assert (equity.statement, equity.page_number) == ("balance_sheet_equity_liabilities", 3)
 
 
-def test_the_amounts_of_an_answer_are_found_on_a_notes_page(reviewed_document, monkeypatch):
+def test_the_amounts_of_an_answer_are_found_on_a_notes_page(reviewed_document, tmp_path):
     table = {
         "rows": 2,
         "columns": 2,
@@ -573,6 +573,14 @@ def test_the_amounts_of_an_answer_are_found_on_a_notes_page(reviewed_document, m
                 raw_tables=[table],
             )
         )
+        session.commit()
+
+    with pdfium.PdfDocument.new() as pdf:
+        for _ in range(7):
+            pdf.new_page(595, 842)
+        pdf.save(tmp_path / "seven_pages.pdf")
+    with SessionLocal() as session:
+        session.get(Document, reviewed_document).file_path = str(tmp_path / "seven_pages.pdf")
         session.commit()
 
     def place(number: int, text: str):

@@ -265,10 +265,13 @@ def cut_line(page: Image.Image, row: list[dict], cell: dict, scale: float, angle
 
 
 def cut_table(page: Image.Image, place: dict, scale: float) -> Image.Image:
-    """The printed table that holds the amounts of an answer, which are highlighted. Of a
-    long table, the titles of the columns and the rows around the amounts are shown."""
+    """The printed table that holds the amounts of an answer, which are highlighted. A page
+    that leans is turned level first. Of a long table, the titles of the columns and the rows
+    around the amounts are shown."""
     left, top, right, bottom = place["area"]
     left, right = max(0, left - 6), right + 8
+    if place["lean"]:
+        page = page.rotate(place["lean"], resample=Image.Resampling.BICUBIC, fillcolor="white")
     marked = Image.new("RGB", page.size, "white")
     draw = ImageDraw.Draw(marked)
     for mark in place["amounts"]:
