@@ -224,8 +224,33 @@ No held-out answer was lost. The right table was found for the 20 questions befo
 **Limits:**
 - The honest result is the first row: 2 more answers out of 20, which is a small difference on few questions. The larger gain on the other rows comes partly from having corrected the code on them.
 - The held-out questions are new, but the documents are not: they had been used in earlier measures.
-- Scans only. The passages of digital PDFs are plain text without columns, and are not changed.
+- Scans only. The passages of digital PDFs are plain text without columns: see the next section.
 - The 2 held-out answers still wrong: a balance given for a variation, and an amount removed by the check of the numbers. In the other sets, 6 are wrong; at least 2 of these questions are ambiguous (two companies, or two years, fit).
+
+### Wide tables of digital PDFs
+
+**Question:** does naming the columns also help on digital PDFs, where the text of a note has none?
+
+On the development documents, tables of two or three columns were already read well; the errors came from wide ones (loans, equity, fixed assets). The pipeline now reads with Docling the notes pages that hold a wide table, at least two rows of four amounts: 49 of 304 notes pages on 11 documents. Each printed row that matches a row of the table is given to the LLM with the name and year of its columns (`agent/note_tables.py`).
+
+Many of these pages are stored turned by 90 degrees (all the wide tables of 5 of the 11 documents). Docling read their letters one by one, in the wrong direction. The pages are copied upright before they are read.
+
+Questions name one row and one column, written before any answer was seen ([column_questions.yaml](../evaluation/column_questions.yaml)). The test questions were asked after the last change to the code.
+
+| Digital PDFs, right answers | Before | After |
+|---|---|---|
+| Development, used for corrections (16) | 11 | 13 |
+| **Test, columns (21)** | 8 | **14** |
+| Test, simple rows (21) | 18 | 18 |
+
+No right answer was lost in any of the three sets. The right table was given for the 21 test questions before and after.
+
+**Limits:**
+- 21 questions are few, on documents already used in earlier measures. Rows were drawn among those with many amounts, so this set is harder than an analyst's usual questions: a third of the answers are still wrong.
+- The 7 test answers still wrong give the amount of another row, another table or another year. The analyst must open the page cited.
+- When Docling merges several printed rows in one cell, as in the tables of intermediate balances, these rows stay as printed.
+- Reading took about 1.5 seconds per page on the GPU, repairs included; this was timed once, and up to ten times longer while the laptop was slowed down.
+- A document processed before this step has to be processed again to have it.
 
 ## Answers of the agent
 
