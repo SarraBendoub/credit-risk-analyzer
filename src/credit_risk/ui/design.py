@@ -35,9 +35,11 @@ CSS = f"""<style>
 .cr-sub, .cr-kf {{ color: #c6d1ec; }}
 .cr-kf {{ display: flex; flex-wrap: wrap; gap: 4px 36px; margin-top: 6px; }}
 .cr-kf b {{ font: 600 21px {FIGURES}; color: #fff; margin-left: 8px; }}
-.st-key-top [data-testid="stPopover"] button {{ background: transparent; color: #fff;
+.st-key-top [data-testid="stPopover"] button,
+.st-key-top .stButton button {{ background: transparent; color: #fff;
   border: 1px solid #8fa3d3; }}
-.st-key-top [data-testid="stPopover"] button:hover {{ border-color: {AMBER}; }}
+.st-key-top [data-testid="stPopover"] button:hover,
+.st-key-top .stButton button:hover {{ border-color: {AMBER}; }}
 .st-key-body {{ padding: 28px max(32px, calc(50vw - 660px)); }}
 [role="tablist"] {{ background: {NAVY}; padding: 0 max(32px, calc(50vw - 660px)); gap: 4px;
   border: 0; }}
@@ -106,6 +108,10 @@ CSS = f"""<style>
   background: transparent; padding: 10px 0 0; }}
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) p {{
   font: 600 18px {FIGURES}; }}
+.cr-indicators {{ display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }}
+.cr-indicators > div {{ background: #fff; padding: 16px 20px; }}
+.cr-indicators strong {{ font: 600 38px/1.3 {FIGURES}; color: {NAVY}; }}
 .cr-family {{ font: 600 22px {FIGURES}; color: {NAVY}; margin: 22px 0 10px; }}
 .cr-trends {{ display: grid; gap: 16px;
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }}
@@ -134,6 +140,19 @@ def figures_html(figures: list[tuple[str, str]]) -> str:
     """The main figures of the company, on one line under its name."""
     shown = "".join(f"<div>{escape(name)}<b>{escape(value)}</b></div>" for name, value in figures)
     return f'<div class="cr-kf">{shown}</div>'
+
+
+def indicators_html(indicators: list[tuple[str, str, str]]) -> str:
+    """Large figures side by side: name, value, and what it is counted on."""
+    return (
+        '<div class="cr-indicators">'
+        + "".join(
+            f'<div><div class="cr-name">{escape(name)}</div><strong>{escape(value)}</strong>'
+            f'<div class="cr-note">{escape(detail)}</div></div>'
+            for name, value, detail in indicators
+        )
+        + "</div>"
+    )
 
 
 def points_html(points: list[tuple[str, bool]], language: str) -> str:

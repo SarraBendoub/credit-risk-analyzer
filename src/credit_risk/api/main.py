@@ -64,6 +64,7 @@ from credit_risk.db.models import (
 )
 from credit_risk.db.session import SessionLocal, get_session
 from credit_risk.figures import ratio_fields, real_figures
+from credit_risk.monitoring import Metrics, read_metrics
 from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBLE
 from credit_risk.pipeline.edits import EditError, edit_table
 from credit_risk.pipeline.metadata import REAL
@@ -865,6 +866,12 @@ def read_company(company_id: int, session: SessionDependency) -> CompanyOut:
         ],
         trends=trends,
     )
+
+
+@app.get("/metrics")
+def metrics(session: SessionDependency) -> Metrics:
+    """Is the system still working well: processing times, failures, checks, corrections."""
+    return read_metrics(session)
 
 
 # --- Questions -----------------------------------------------------------------------

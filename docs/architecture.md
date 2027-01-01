@@ -231,7 +231,7 @@ A REST API. Request and response formats are validated with Pydantic.
 | `GET /reports/{id}/file` | A report's PDF |
 | `GET /companies/{id}` | The documents of a company and its ratios over the years, each value with its document and whether its figures are accepted |
 | `POST /agent/ask` | Ask the agent a question about a document or company |
-| `GET /metrics` | Monitoring data |
+| `GET /metrics` | Monitoring: time and failures of each step, each document (time, checks, corrections, errors) and each kind of LLM call |
 
 ## 8. AI agent
 
@@ -269,6 +269,8 @@ Code checks each answer before the analyst sees it (`agent/graph.py`): every num
 | Data | Test set of hand-checked documents | Real documents processed |
 | Measures | Field accuracy (digital vs scanned, dictionary vs LLM mappings), statement detection accuracy | Analyst correction rate, failed checks, step durations, LLM errors |
 | Tools | Evaluation scripts, results and settings tracked in MLflow ([evaluation.md](evaluation.md)) | `job`, `step_run` and `correction` tables shown on the monitoring page |
+
+The monitoring page opens from the top of the screen, apart from the documents. It shows the share of failed documents, the time per page, the share of failed checks, the correction rate (figures corrected out of the figures accepted) and the documents read while the LLM did not answer, then the time of each step, the time and failures of each kind of LLM call (read from the MLflow traces, without their texts; the page still opens when MLflow is stopped), and one line per document, the latest processed first.
 
 Documents that monitoring reveals as problematic are added to the test set, so evaluation keeps covering real failures.
 

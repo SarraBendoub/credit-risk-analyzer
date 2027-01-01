@@ -14,7 +14,7 @@ from PIL import Image
 from credit_risk.config import settings
 from credit_risk.report.content import OUT_OF_SCOPE
 from credit_risk.ui import client as api_client
-from credit_risk.ui import design
+from credit_risk.ui import design, monitoring
 from credit_risk.ui.background import workshop
 from credit_risk.ui.client import ApiError, ApiUnreachable
 from credit_risk.ui.review import (
@@ -53,6 +53,7 @@ SCALE = 2  # pixels per PDF point in the page images
 WAITING = {"queued", "processing"}
 REFRESH_SECONDS = 3
 SUMMARY, QUESTION = "summary", "question"  # what the local LLM works on
+MONITORING = "monitoring"  # the view named in the address
 
 st.set_page_config(page_title="Credit Risk Analyzer", layout="wide")
 st.html(design.CSS)
@@ -314,6 +315,28 @@ def review_figure(field: str, figure: dict | None, period: str, statements: list
         except ApiError as error:
             st.error(str(error))
 
+
+# --- Is the system working well? --------------------------------------------------------------
+# For whoever runs it: a page apart from the documents, kept in the address too.
+watching = st.query_params.get("view") == MONITORING
+with choice_side:
+    if st.button(t("monitoring.back" if watching else "monitoring.open"), key="monitoring"):
+        if watching:
+            del st.query_params["view"]
+        else:
+            st.query_params["view"] = MONITORING
+        st.rerun()
+if watching:
+    try:
+        metrics = api.metrics()
+    except ApiUnreachable:
+        company_side.html(design.header_html(t("monitoring.title"), t("api_unreachable")))
+        wait_for_the_api()
+        st.stop()
+    company_side.html(design.header_html(t("monitoring.title"), t("monitoring.explained")))
+    with st.container(key="body"):
+        monitoring.show(metrics, language)
+    st.stop()
 
 # --- Choose or upload a document ---------------------------------------------------------
 with document_side.popover(t("choose_document"), width="stretch"):
