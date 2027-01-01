@@ -114,6 +114,7 @@ def test_of_a_long_table_the_titles_and_the_rows_of_the_amount_are_cut():
         "titles": 120,
         "rows": [480, 560],
         "amounts": [[300, 510, 360, 520]],
+        "lean": 0.0,
     }
     cut = cut_table(page, place, 1)
     assert cut.height == (120 - 100 + 5) + 10 + (560 - 480 + 2)

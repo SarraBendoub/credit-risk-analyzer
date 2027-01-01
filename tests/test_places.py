@@ -1,6 +1,9 @@
 """Tests of the search of the amounts of an answer on a notes page."""
 
+import pytest
+
 from credit_risk.pipeline.places import amounts_of, place_of
+from credit_risk.pipeline.straighten import on_the_leaning_page
 from credit_risk.pipeline.word_tables import Box
 
 
@@ -62,3 +65,18 @@ def test_without_a_table_the_printed_lines_around_the_amount_are_given():
 def test_an_amount_that_is_not_on_the_page_has_no_place():
     assert place_of("Le total est de 999 999 DT.", [LOANS], line("Clients 28 519 027", 20)) is None
     assert place_of("L'information n'est pas dans le document.", [LOANS], []) is None
+
+
+def test_a_leaning_page_is_shown_level():
+    def leaning(row: int, column: int, text: str) -> dict:
+        x, y = 100 + 150 * column, 200 + 20 * row
+        centre = on_the_leaning_page([x - 30, y - 5, x + 30, y + 5], 2, (600, 800))
+        return {"row": row, "column": column, "text": text, "position": centre}
+
+    rows = [["Loyer", "3 947 559", "3 776 012"], ["Entretien", "5 165 554", "3 978 326"]] * 3
+    cells = [leaning(r, c, text) for r, row in enumerate(rows) for c, text in enumerate(row)]
+    scan = {"rows": 6, "columns": 3, "cells": cells}
+    place = place_of("L'entretien a coûté 5 165 554 DT.", [scan], [], (600, 800))
+    assert place.lean == pytest.approx(2, abs=0.05)
+    assert place.amounts[0] == pytest.approx((220, 215, 280, 225), abs=0.5)
+    assert place_of("5 165 554 DT", [scan], []).lean == 0  # a digital page does not lean
