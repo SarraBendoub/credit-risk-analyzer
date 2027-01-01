@@ -247,7 +247,7 @@ No right answer was lost in any of the three sets. The right table was given for
 
 **Limits:**
 - 21 questions are few, on documents already used in earlier measures. Rows were drawn among those with many amounts, so this set is harder than an analyst's usual questions: a third of the answers are still wrong.
-- The 7 test answers still wrong give the amount of another row, another table or another year. The analyst must open the page cited.
+- Most of the 7 test answers still wrong give the amount of another row, another table or another year; one differs from the expected amount by 2 dinars (2 226 740 for 2 226 742), which the scoring refuses. The analyst must open the page cited.
 - When Docling merges several printed rows in one cell, as in the tables of intermediate balances, these rows stay as printed.
 - Reading took about 1.5 seconds per page on the GPU, repairs included; this was timed once, and up to ten times longer while the laptop was slowed down.
 - A document processed before this step has to be processed again to have it.
