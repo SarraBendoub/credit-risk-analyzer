@@ -28,6 +28,8 @@ from credit_risk.api.schemas import (
     AnswerOut,
     CellChoiceIn,
     CellOut,
+    CompanyDocument,
+    CompanyOut,
     DocumentOut,
     DocumentSummary,
     FailedCheck,
@@ -44,6 +46,8 @@ from credit_risk.api.schemas import (
     StatementPage,
     SummaryOut,
     TableEditIn,
+    Trend,
+    TrendPoint,
     ValueOut,
 )
 from credit_risk.config import settings
@@ -75,6 +79,7 @@ from credit_risk.report.summary import SummaryWriter
 from credit_risk.statement_types import StatementType, normalize_label
 from credit_risk.storage import compute_hash, save_file, stored_path
 from credit_risk.tracing import start_tracing
+from credit_risk.trends import YearRatio, best_by_year, outside_trends, year_ends
 
 logger = logging.getLogger(__name__)
 app = FastAPI(title="Credit Risk Analyzer")
@@ -198,6 +203,7 @@ def document_out(session: Session, document: Document) -> DocumentOut:
         id=document.id,
         status=document.status,
         company=company.name if company else None,
+        company_id=document.company_id,
         period_end=document.period_end,
         page_count=pages,
         kind=document_kind(pages, scanned),
@@ -780,6 +786,85 @@ def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
                 )
             )
     return result
+
+
+@app.get("/companies/{company_id}")
+def read_company(company_id: int, session: SessionDependency) -> CompanyOut:
+    """The documents of a company and its ratios over the years. Every annual statement of
+    the company counts; each value says which document it comes from and whether the analyst
+    accepted its figures."""
+    company = session.get(Company, company_id)
+    if company is None:
+        raise HTTPException(404, f"Company {company_id} not found.")
+    rows = session.execute(
+        select(Document, func.count(Page.id), func.count(Page.id).filter(Page.is_scanned))
+        .outerjoin(Page, Page.document_id == Document.id)
+        .where(Document.company_id == company.id)
+        .group_by(Document.id)
+        .order_by(Document.period_end.desc().nulls_last(), Document.id.desc())
+    ).all()
+    described: dict[str, RatioOut] = {}
+    found = []
+    for document, _, _ in rows:
+        if (
+            document.status != AWAITING_REVIEW
+            or document.period_end is None
+            or outside_trends(document.warnings or [])
+        ):
+            continue
+        for ratio in read_ratios(document.id, session):
+            described.setdefault(ratio.ratio, ratio)
+            found.append(
+                YearRatio(
+                    ratio.ratio,
+                    ratio.period_end,
+                    ratio.value,
+                    ratio.accepted,
+                    document.id,
+                    document.period_end,
+                )
+            )
+    best = best_by_year(found)
+    years = year_ends(period for _, period in best)
+    trends = []
+    for name, about in described.items():
+        points = [
+            TrendPoint(
+                period_end=year,
+                value=item.value,
+                accepted=item.accepted,
+                document_id=item.document_id,
+            )
+            if (item := best.get((name, year)))
+            else TrendPoint(period_end=year, value=None)
+            for year in years
+        ]
+        if any(point.value is not None for point in points):
+            trends.append(
+                Trend(
+                    ratio=name,
+                    name=about.name,
+                    family=about.family,
+                    unit=about.unit,
+                    better=about.better,
+                    points=points,
+                )
+            )
+    return CompanyOut(
+        id=company.id,
+        name=company.name,
+        documents=[
+            CompanyDocument(
+                id=document.id,
+                status=document.status,
+                period_end=document.period_end,
+                kind=document_kind(pages, scanned),
+                left_out=outside_trends(document.warnings or []),
+            )
+            for document, pages, scanned in rows
+        ],
+        trends=trends,
+    )
 
 
 # --- Questions -----------------------------------------------------------------------

@@ -1,12 +1,14 @@
 """The pipeline steps, run in order by the worker for each document."""
 
 import logging
+import re
+import unicodedata
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
 import ollama
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from credit_risk.config import settings
@@ -157,9 +159,23 @@ def detect_document_metadata(session: Session, document: Document) -> None:
         document.company_id = company_named(session, metadata.company).id
 
 
+LEGAL_WORDS = {"societe", "ste", "sa", "suarl", "sarl", "anonyme"}
+
+
+def company_key(name: str) -> str:
+    """What tells a company from another in its name: "Société X - S.A." and "X" are one."""
+    plain = unicodedata.normalize("NFKD", name.lower()).encode("ascii", "ignore").decode()
+    words = re.findall(r"[a-z0-9]+", plain.replace("s.a.", "sa").replace("s.a", "sa"))
+    return "".join(word for word in words if word not in LEGAL_WORDS) or plain
+
+
 def company_named(session: Session, name: str) -> Company:
-    """The company with this name (any letter case), created if it is not known yet."""
-    company = session.scalar(select(Company).where(func.lower(Company.name) == name.lower()))
+    """The company with this name, created if it is not known yet. The same company is not
+    always written the same way from one year to the next: letter case, accents, punctuation
+    and legal form do not count."""
+    key = company_key(name)
+    known = session.scalars(select(Company).order_by(Company.id))
+    company = next((company for company in known if company_key(company.name) == key), None)
     if company is None:
         company = Company(name=name)
         session.add(company)

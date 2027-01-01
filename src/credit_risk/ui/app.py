@@ -1,7 +1,7 @@
 """Review screen: choose or upload a statement and follow its processing, then go through
 the work: the document and what was found in it; each statement table next to its PDF page;
 the ratios, each made of the printed lines it uses, for the analyst to accept or change;
-the report; and questions to the agent. In English or French.
+the report; questions to the agent; and the company over the years. In English or French.
 
 Run with: streamlit run src/credit_risk/ui/app.py (the API must be running).
 """
@@ -44,6 +44,7 @@ from credit_risk.ui.review import (
     table_changes,
     term_name,
     terms_table,
+    trend_lines,
     why_not_calculable,
 )
 from credit_risk.ui.texts import LANGUAGES, text, word
@@ -342,6 +343,11 @@ with document_side.popover(t("choose_document"), width="stretch"):
     current = st.session_state.get("document_id") or (int(asked) if asked.isdigit() else None)
     known = {document["id"]: document for document in documents}
     groups = list(GROUPS)
+    # Opened from the company tab: the list follows it, digital or scanned.
+    opened = st.session_state.pop("opened", None)
+    if opened in known:
+        current = opened
+        st.session_state.group = group_of(known[opened])
     start = group_of(known[current]) if current in known else groups[0]
     group = st.radio(
         t("type"),
@@ -429,8 +435,9 @@ company_side.html(
 )
 top.html(design.figures_html(main_figures(period_figures(document, real, latest), language)))
 
-document_tab, verify_tab, ratios_tab, report_tab, questions_tab = st.tabs(
-    [t(f"tab.{name}") for name in ("document", "verify", "ratios", "report", "questions")]
+TABS = ("document", "verify", "ratios", "report", "questions", "company")
+document_tab, verify_tab, ratios_tab, report_tab, questions_tab, company_tab = st.tabs(
+    [t(f"tab.{name}") for name in TABS]
 )
 
 # --- The whole PDF and what was found about it ---------------------------------------------
@@ -846,3 +853,31 @@ with questions_tab:
             opened, cited = st.session_state.get(page_key, (None, None))
             if opened == number:
                 show_page(document_id, cited)
+
+# --- The company over the years, from all its documents ------------------------------------------
+with company_tab:
+    if document["company_id"] is None:
+        st.info(t("company.unknown"))
+    else:
+        over_years = api.company(document["company_id"])
+        trends = over_years["trends"]
+        years = [point["period_end"][:4] for point in trends[0]["points"]] if trends else []
+        if len(years) < 2:
+            st.info(t("company.no_trend"))
+        else:
+            st.caption(t("company.explained", first=years[0], last=years[-1]))
+            st.html(design.trends_html(trend_lines(trends, language)))
+        st.subheader(t("company.documents", count=len(over_years["documents"])))
+        for item in over_years["documents"]:
+            name_side, open_side = st.columns([5, 1], vertical_alignment="center")
+            kind = word(language, "doc_kind", item["kind"]) if item["kind"] else ""
+            shown = [day(item["period_end"]) or t("period_not_found"), kind]
+            if item["left_out"]:
+                reasons = ", ".join(word(language, "left_out", why) for why in item["left_out"])
+                shown.append(t("company.left_out", reasons=reasons))
+            name_side.write(" · ".join(part for part in shown if part))
+            if item["id"] != document_id and open_side.button(
+                t("company.open"), key=f"open_{item['id']}"
+            ):
+                st.session_state.opened = item["id"]
+                st.rerun()
