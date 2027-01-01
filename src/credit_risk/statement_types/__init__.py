@@ -189,6 +189,7 @@ class Ratio(Strict):
     formula: str
     unit: Literal["ratio", "percent", "amount"]
     meaning: str
+    better: Literal["higher", "lower"] = "higher"  # which way the position improves
 
 
 def prints_charges_negative(
@@ -239,18 +240,24 @@ class StatementType(Strict):
                             return field.id
         return None
 
-    def values_for_formulas(self, values: dict[str, float]) -> dict[str, float | None]:
-        """Add zeros for optional fields that are missing, then the derived values."""
+    def values_for_formulas(
+        self, values: dict[str, float], printed: dict[str, float] | None = None
+    ) -> dict[str, float | None]:
+        """Add zeros for optional fields that are missing, then the derived values.
+
+        `printed` holds every figure read, when `values` is a part of them (the accepted
+        ones): it only tells whether the document prints its charges negative."""
         known: dict[str, float | None] = {
             field.id: 0.0 for field in self.fields.values() if field.optional
         }
         known.update(values)
-        document_negative = prints_charges_negative(self.fields.values(), known)
+        signs = {**known, **(printed or {})}
+        document_negative = prints_charges_negative(self.fields.values(), signs)
         for section in self.sections:
             # A document can print its operating charges positive and the charges of the
             # results section negative, so the convention is read section by section,
             # from the lines that are always charges; else the document's convention.
-            negative = prints_charges_negative([f for f in section.fields if not f.net], known)
+            negative = prints_charges_negative([f for f in section.fields if not f.net], signs)
             if negative is None:
                 negative = document_negative
             if negative:

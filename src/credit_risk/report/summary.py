@@ -21,7 +21,7 @@ import re
 import time
 from dataclasses import dataclass
 
-from credit_risk.report.content import KEY_FIGURES, VERIFIED, Report
+from credit_risk.report.content import KEY_FIGURES, VERIFIED, Alert, Report
 from credit_risk.report.texts import amount_text, ratio_text
 from credit_risk.tracing import llm_span
 from credit_risk.ui.texts import ENGLISH, FRENCH, word
@@ -52,10 +52,19 @@ WRONG_ORDER = re.compile(
 )
 NO_ALERT = re.compile(r"\b(?:aucune|pas d['’]|sans|no|without(?: any)?)\s*alert\w*", re.IGNORECASE)
 THINKING_END = "</think>"
+# A value written in the place of its name: "une forte hausse du {working_capital}".
+ARTICLE = re.compile(r"(\bde la |\bde l['’]|\bdu |\ble |\bla |\bl['’]|\bthe )$", re.IGNORECASE)
+CHANGE_OF = re.compile(
+    r"\b(?:hausse|baisse|augmentation|diminution|recul|progression|rise|fall|increase|decrease"
+    r"|drop) (?:de|of|in) $",
+    re.IGNORECASE,
+)
+VOWEL = re.compile(r"[aeiouyéèêh]", re.IGNORECASE)
 NAME_WINDOW = 80  # characters before a value where its name is looked for
 COMMON_WORDS = {"total", "ratio", "taux", "and", "with", "dans", "avec"}
 FIGURE_NAMES = set(KEY_FIGURES)
 ATTEMPTS = 2
+COLON = {ENGLISH: ": ", FRENCH: " : "}
 
 INSTRUCTIONS = {
     FRENCH: """\
@@ -146,7 +155,7 @@ def facts(report: Report, language: str) -> str:
             line += f"; {direction(ratio.change)}"
         lines.append(line)
     lines.append("Alerts:")
-    alerts = [f"- {alert.code.replace('_', ' ')}: {{{alert.subject}}}" for alert in report.alerts]
+    alerts = [alert_fact(alert, language) for alert in report.alerts]
     if report.not_compared:
         alerts.append(
             "- comparison with the previous period impossible: its figures are not accepted by "
@@ -154,6 +163,15 @@ def facts(report: Report, language: str) -> str:
         )
     lines += alerts or ["- none"]
     return "\n".join(lines)
+
+
+def alert_fact(alert: Alert, language: str) -> str:
+    kind = "field" if alert.subject in FIGURE_NAMES else "ratio"
+    line = f"- {word(language, kind, alert.subject)} {{{alert.subject}}}: "
+    line += alert.code.replace("_", " ")
+    if alert.improved is None:
+        return line
+    return f"{line}, the position {'improves' if alert.improved else 'weakens'}"
 
 
 def problems(template: str, report: Report, language: str) -> list[str]:
@@ -248,9 +266,35 @@ def alerts_mentioned(template: str, report: Report) -> float | None:
 
 
 def fill(template: str, report: Report, language: str) -> str:
-    """The summary with the accepted values in place of the placeholders."""
+    """The summary with the accepted values in place of the placeholders. Where the LLM wrote
+    a placeholder in the place of a name, the code writes the name as well: "une forte hausse
+    du {working_capital}" gives "du fonds de roulement (-17 601 376 TND)"."""
     values = placeholder_values(report, language)
-    return PLACEHOLDER.sub(lambda m: values.get(m.group(0)[1:-1], m.group(0)), template)
+    written, end = "", 0
+    for match in PLACEHOLDER.finditer(template):
+        written += template[end : match.start()]
+        end = match.end()
+        value = values.get(match.group(0)[1:-1], match.group(0))
+        kind = "field" if match.group(1) in FIGURE_NAMES else "ratio"
+        name = re.sub(r" \([^)]*\)", "", word(language, kind, match.group(1)))
+        name = name if name[:2].isupper() else name[0].lower() + name[1:]
+        if article := ARTICLE.search(written):
+            written = written[: article.start()] + elided(article.group(0), name)
+            written += f"{name} ({value})"
+        elif CHANGE_OF.search(written) and not match.group(2):
+            written = written.rstrip().rsplit(" ", 1)[0]
+            written += f" ({name}{COLON[language]}{value})"
+        else:
+            written += value
+    return written + template[end:]
+
+
+def elided(article: str, name: str) -> str:
+    """ "du " before "endettement" becomes "de l'"."""
+    if article.lower() == "the " or not VOWEL.match(name):
+        return article
+    short = "de l'" if article.lower().startswith("d") else "l'"
+    return short.capitalize() if article[0].isupper() else short
 
 
 @dataclass(frozen=True)

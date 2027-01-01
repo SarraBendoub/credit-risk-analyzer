@@ -107,17 +107,30 @@ class RatioLine:
     warnings: tuple[str, ...] = ()
     not_compared: bool = False  # its previous figures are printed but not accepted
     terms: tuple[Term, ...] = ()  # what the formula is made of, in its order
+    better: str = "higher"  # or "lower": which way the position improves
+    previous_warnings: tuple[str, ...] = ()
 
     @property
     def change(self) -> float | None:
         """The change from the previous period, as a share of the previous value."""
         return relative_change(self.value, self.previous)
 
+    @property
+    def improved(self) -> bool | None:
+        """Whether the change is an improvement; None when it cannot be said: no change, a
+        negative divisor, or a negative debt ratio (no net debt, or no profit to repay it)."""
+        if not self.change or NEGATIVE_DIVISOR in (*self.warnings, *self.previous_warnings):
+            return None
+        if self.better == "lower":
+            return None if min(self.value, self.previous) < 0 else self.change < 0
+        return self.change > 0
+
 
 @dataclass(frozen=True)
 class Alert:
     code: str
     subject: str  # the ratio or figure it is about
+    improved: bool | None = None  # for a change: better or worse than the year before
 
 
 @dataclass(frozen=True)
@@ -159,15 +172,20 @@ def ratio_lines(
     previous: dict[str, FigureIn],
     unit: str | None,
 ) -> list[RatioLine]:
-    calculated = calculate_ratios(statement_type, accepted_values(current), unit)
-    before = {r.id: r for r in calculate_ratios(statement_type, accepted_values(previous), unit)}
-    printed = {name: figure.value for name, figure in previous.items()}
+    # Every figure read says how the document prints its charges: the tax, not accepted, can
+    # be the only one that shows that financial expenses of -45 million are a charge.
+    printed = {name: figure.value for name, figure in current.items()}
+    printed_before = {name: figure.value for name, figure in previous.items()}
+    now = (statement_type, accepted_values(current), unit, printed)
+    earlier_period = (statement_type, accepted_values(previous), unit, printed_before)
+    calculated = calculate_ratios(*now)
+    before = {r.id: r for r in calculate_ratios(*earlier_period)}
     possible = {
-        r.id for r in calculate_ratios(statement_type, printed, unit) if r.value is not None
+        r.id for r in calculate_ratios(statement_type, printed_before, unit) if r.value is not None
     }
     described = {ratio.id: ratio for ratio in statement_type.ratios}
-    amounts = formula_values(statement_type, accepted_values(current), unit)
-    amounts_before = formula_values(statement_type, accepted_values(previous), unit)
+    amounts = formula_values(*now)
+    amounts_before = formula_values(*earlier_period)
     lines = []
     for result in calculated:
         about = described[result.id]
@@ -207,6 +225,8 @@ def ratio_lines(
                 result.warnings,
                 status == VERIFIED and waiting_before and result.id in possible,
                 terms if status == VERIFIED else (),
+                about.better,
+                before[result.id].warnings if comparable else (),
             )
         )
     return lines
@@ -254,7 +274,8 @@ def alerts_of(figures: list[KeyFigure], ratios: list[RatioLine]) -> list[Alert]:
             alerts.append(Alert(NEGATIVE_DIVISOR, ratio.id))
         change = ratio.change
         if change is not None and abs(change) > STRONG_CHANGE:
-            alerts.append(Alert(STRONG_RISE if change > 0 else STRONG_FALL, ratio.id))
+            code = STRONG_RISE if change > 0 else STRONG_FALL
+            alerts.append(Alert(code, ratio.id, ratio.improved))
     return alerts
 
 

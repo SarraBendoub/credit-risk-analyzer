@@ -23,6 +23,7 @@ from credit_risk.report.summary import SummaryWriter
 from credit_risk.ui import client as api_client
 from credit_risk.ui.background import workshop
 from credit_risk.ui.client import ApiClient, ApiError
+from credit_risk.ui.design import points_html
 from credit_risk.ui.review import (
     DIGITAL_DOCUMENTS,
     NOT_READ,
@@ -783,13 +784,17 @@ def test_the_main_figures_are_in_dinars():
 def test_the_points_to_look_at_follow_the_alerts_of_the_report():
     def ratio(name: str, value: str) -> dict:
         about = {"name": name, "family": "profitability", "unit": "percent", "warnings": []}
-        return {"ratio": name, "value": value, **about}
+        better = "lower" if name == "gearing" else "higher"
+        return {"ratio": name, "value": value, "better": better, **about}
 
-    now = [ratio("operating_margin", "0.032"), ratio("roe", "0.198")]
-    before = [ratio("operating_margin", "0.079"), ratio("roe", "0.202")]
+    now = [ratio("operating_margin", "0.032"), ratio("roe", "0.198"), ratio("gearing", "1.42")]
+    before = [ratio("operating_margin", "0.079"), ratio("roe", "0.202"), ratio("gearing", "1.95")]
     points = points_to_look_at({"net_income": Decimal(-5)}, now, before, FRENCH)
-    assert len(points) == 2  # the loss and the margin, not the stable return
-    assert points[1] == "Marge opérationnelle : 7,9 % → 3,2 %"
+    assert len(points) == 3  # the loss, the margin and the debt, not the stable return
+    assert points[1] == ("Marge opérationnelle : 7,9 % → 3,2 %", False)
+    assert points[2][1]  # less debt: an improvement
+    shown = points_html(points, FRENCH)
+    assert shown.index("À regarder") < shown.index("Marge") < shown.index("En amélioration")
 
 
 def test_the_amounts_of_an_answer_are_found_on_the_pages_it_cites():

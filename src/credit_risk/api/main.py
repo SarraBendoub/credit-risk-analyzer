@@ -774,6 +774,7 @@ def read_ratios(document_id: int, session: SessionDependency) -> list[RatioOut]:
                     missing=list(calculated.missing),
                     warnings=list(calculated.warnings),
                     inputs=inputs,
+                    better=about.better,
                     accepted=bool(inputs) and all(figure.accepted for figure in inputs),
                     formula_version=calculated.formula_version,
                 )

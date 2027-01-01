@@ -197,6 +197,7 @@ class RatioOut(BaseModel):
     missing: list[str]
     warnings: list[str]
     inputs: list[RatioInput]
+    better: str  # "higher" or "lower": which way the position improves
     accepted: bool  # every figure it uses is accepted by the analyst
     formula_version: str  # fingerprint of the formula and the derived values it uses
 

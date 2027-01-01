@@ -25,6 +25,7 @@ from credit_risk.ui.texts import ENGLISH, FRENCH, text, word
 FAMILIES = ("liquidity", "solvency", "profitability", "activity")
 HEADER = colors.HexColor("#1e3a5f")
 ALERT = colors.HexColor("#b45309")
+BETTER = colors.HexColor("#1b6b3a")
 COLON = {ENGLISH: ": ", FRENCH: " : "}
 
 
@@ -67,6 +68,8 @@ def alert_texts(report: Report, alert: Alert, language: str) -> tuple[str, list[
                 "before": before,
             }
         said = text(language, f"report.alert.{alert.code}", **values)
+        if alert.improved is not None:
+            said = text(language, "report.better" if alert.improved else "report.worse", said=said)
         amounts = [
             (word(language, "derived" if term.derived else "field", term.name),
              term.value, term.previous)
@@ -119,8 +122,9 @@ def render_pdf(report: Report, summary: str | None, summary_by: str, language: s
     if report.alerts:
         for alert in report.alerts:
             said, amounts = alert_texts(report, alert, language)
+            colour = (BETTER if alert.improved else ALERT).hexval().replace("0x", "#")
             line = Paragraph(
-                f'<font color="{ALERT.hexval().replace("0x", "#")}">■</font> ' + escape(said),
+                f'<font color="{colour}">■</font> ' + escape(said),
                 body,
             )
             story.append(line)

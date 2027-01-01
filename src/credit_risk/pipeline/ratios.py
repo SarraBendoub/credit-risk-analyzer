@@ -86,16 +86,21 @@ def formula_version(statement_type: StatementType, formula: str) -> str:
 
 
 def formula_values(
-    statement_type: StatementType, values: dict[str, Decimal], unit: str | None
+    statement_type: StatementType,
+    values: dict[str, Decimal],
+    unit: str | None,
+    printed: dict[str, Decimal] | None = None,
 ) -> dict[str, float | None]:
     """The value each name of a formula takes: the figures in dinars, charges positive, the
-    optional ones not found as zero, and the derived values."""
+    optional ones not found as zero, and the derived values. `printed`: every figure read,
+    when `values` are only the accepted ones; it tells how the charges are printed."""
     in_dinars = {
         field: value if unit is None else to_dinars(value, unit)
         for field, value in with_net_income(values).items()
     }
     return statement_type.values_for_formulas(
-        {field: float(value) for field, value in in_dinars.items()}
+        {field: float(value) for field, value in in_dinars.items()},
+        {field: float(value) for field, value in (printed or {}).items()},
     )
 
 
@@ -116,11 +121,14 @@ def formula_terms(statement_type: StatementType, formula: str) -> list[tuple[str
 
 
 def calculate_ratios(
-    statement_type: StatementType, values: dict[str, Decimal], unit: str | None
+    statement_type: StatementType,
+    values: dict[str, Decimal],
+    unit: str | None,
+    printed: dict[str, Decimal] | None = None,
 ) -> list[RatioResult]:
     """Every ratio of the statement type for one period, from its values as printed. When
     the unit is unknown, the ratios without a unit are still right; an amount is not."""
-    known = formula_values(statement_type, values, unit)
+    known = formula_values(statement_type, values, unit, printed)
     results = []
     for ratio in statement_type.ratios:
         missing = tuple(

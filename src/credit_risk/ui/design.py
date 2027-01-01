@@ -53,6 +53,7 @@ CSS = f"""<style>
 [role="tabpanel"] {{ padding: 28px max(32px, calc(50vw - 660px)) 0; }}
 .st-key-sheet, .st-key-report_sheet {{ background: #fff; padding: 26px 30px; }}
 .cr-points {{ color: #a8231b; display: flex; flex-wrap: wrap; gap: 2px 26px; }}
+.cr-points.cr-better {{ color: #1b6b3a; }}
 .cr-points b {{ font-family: {FIGURES}; }}
 .cr-note {{ color: #4d5877; font-size: 14px; }}
 .cr-verify {{ display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); gap: 32px;
@@ -130,11 +131,17 @@ def figures_html(figures: list[tuple[str, str]]) -> str:
     return f'<div class="cr-kf">{shown}</div>'
 
 
-def points_html(points: list[str], language: str) -> str:
-    """The facts worth a look, named by words and a sign, not by colour alone."""
-    title = escape(text(language, "to_look_at"))
-    listed = "".join(f"<span>{escape(point)}</span>" for point in points)
-    return f'<div class="cr-points"><b>▼ {title}</b>{listed}</div>'
+def points_html(points: list[tuple[str, bool]], language: str) -> str:
+    """The facts worth a look, the improvements apart, named by words and a sign, not by
+    colour alone."""
+    groups = []
+    for better, sign, key in ((False, "▼", "to_look_at"), (True, "▲", "improving")):
+        listed = "".join(f"<span>{escape(said)}</span>" for said, good in points if good is better)
+        if listed:
+            kind = " cr-better" if better else ""
+            title = f"<b>{sign} {escape(text(language, key))}</b>"
+            groups.append(f'<div class="cr-points{kind}">{title}{listed}</div>')
+    return "".join(groups)
 
 
 # --- The statement table next to its page -----------------------------------------------
