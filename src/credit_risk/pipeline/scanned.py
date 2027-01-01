@@ -7,10 +7,15 @@ so the rest of the pipeline does not need to know whether a page was scanned.
 The engine is chosen with the `ocr_engine` setting, so engines can be compared.
 On the SFBT scan, RapidOCR read 93 of the 94 balance sheet amounts exactly; the other
 one had a decimal point instead of a comma, with every digit right.
+
+Leaning pages are straightened first (straighten.py): otherwise the labels of a table are
+put one row away from their amounts.
 """
 
+import tempfile
 from collections.abc import Iterable
 from functools import cache
+from pathlib import Path
 
 from docling.datamodel.base_models import InputFormat
 from docling.datamodel.pipeline_options import (
@@ -23,7 +28,8 @@ from docling.datamodel.pipeline_options import (
 from docling.document_converter import DocumentConverter, PdfFormatOption
 
 from credit_risk.config import settings
-from credit_risk.pipeline.digital import PageContent, consecutive_runs, document_to_pages
+from credit_risk.pipeline.digital import PageContent, document_to_pages
+from credit_risk.pipeline.straighten import on_the_leaning_page, save_straight
 from credit_risk.pipeline.tidy import tidy_tables
 
 # Read the whole page image, even if the page has a few characters of text.
@@ -50,11 +56,24 @@ def read_scanned_pages(
     pdf_path: str, page_numbers: Iterable[int], engine: str | None = None
 ) -> dict[int, PageContent]:
     """Read the given pages of a PDF with OCR, keyed by page number from 1."""
+    numbers = sorted(set(page_numbers))
+    if not numbers:
+        return {}
     converter = get_ocr_converter(engine or settings.ocr_engine)
-    pages: dict[int, PageContent] = {}
-    for first, last in consecutive_runs(page_numbers):
-        document = converter.convert(pdf_path, page_range=(first, last)).document
-        pages.update(document_to_pages(document))
-    for page in pages.values():
+    with tempfile.TemporaryDirectory() as folder:
+        copy = str(Path(folder) / "straight.pdf")
+        angles = save_straight(pdf_path, numbers, copy)
+        document = converter.convert(copy).document
+    pages = {}
+    for index, page in document_to_pages(document).items():
+        number = numbers[index - 1]
         tidy_tables(page.tables)
+        size = document.pages[index].size
+        for table in page.tables if angles[number] else []:
+            for cell in table["cells"]:
+                if cell["position"]:
+                    cell["position"] = on_the_leaning_page(
+                        cell["position"], angles[number], (size.width, size.height)
+                    )
+        pages[number] = page
     return pages
