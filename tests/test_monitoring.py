@@ -137,7 +137,8 @@ def test_the_indicators_say_what_they_are_counted_on():
 
 
 @pytest.mark.parametrize(
-    ("seconds", "shown"), [(None, "–"), (1.25, "1.2 s"), (48, "48 s"), (372, "6 min 12 s")]
+    ("seconds", "shown"),
+    [(None, "–"), (0.02, "< 0.1 s"), (1.25, "1.2 s"), (48, "48 s"), (372, "6 min 12 s")],
 )
 def test_a_duration_is_written_as_it_is_read(seconds, shown):
     assert duration(seconds, "en") == shown

@@ -19,9 +19,11 @@ def percent(part: int, whole: int, language: str) -> str:
 
 
 def duration(seconds: float | None, language: str) -> str:
-    """ "48 s", "6 min 12 s"; tenths under ten seconds."""
+    """ "48 s", "6 min 12 s"; tenths under ten seconds, and never "0.0 s"."""
     if seconds is None:
         return "–"
+    if seconds < 0.1:
+        return "< 0,1 s" if language == "fr" else "< 0.1 s"
     if seconds < 10:
         shown = f"{seconds:.1f} s"
         return shown.replace(".", ",") if language == "fr" else shown
@@ -125,7 +127,7 @@ def show(metrics: dict, language: str) -> None:
     if not metrics["documents"]:
         st.info(text(language, "no_document"))
         return
-    steps_side, calls_side = st.columns(2, gap="large")
+    steps_side, calls_side = st.columns([3, 2], gap="large")
     with steps_side:
         st.subheader(text(language, "monitoring.steps"))
         st.dataframe(steps_table(metrics["steps"], language), hide_index=True, width="stretch")
