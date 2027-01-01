@@ -22,6 +22,8 @@ NAVY = "#041d5d"
 AMBER = "#fbbf05"
 CUT_SCALE = 1.36  # CSS pixels per PDF point for the lines cut out of a page
 MIN_ANGLE, MIN_PAIRS = 0.15, 5  # degrees, amounts side by side: below, a page is straight
+TALL_TABLE = 260  # points: of a taller table, only the rows around an amount are shown
+PAPER = "#e9edf6"  # between two cuts of a table
 FIGURES = "Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif"
 
 CSS = f"""<style>
@@ -260,6 +262,34 @@ def cut_line(page: Image.Image, row: list[dict], cell: dict, scale: float, angle
         [side * scale for side in mark], radius=3 * scale, fill=AMBER
     )
     return ImageChops.multiply(cut, ink)
+
+
+def cut_table(page: Image.Image, place: dict, scale: float) -> Image.Image:
+    """The printed table that holds the amounts of an answer, which are highlighted. Of a
+    long table, the titles of the columns and the rows around the amounts are shown."""
+    left, top, right, bottom = place["area"]
+    left, right = max(0, left - 6), right + 8
+    marked = Image.new("RGB", page.size, "white")
+    draw = ImageDraw.Draw(marked)
+    for mark in place["amounts"]:
+        box = (mark[0] - 3, mark[1], mark[2] + 3, mark[3])
+        draw.rounded_rectangle([side * scale for side in box], radius=3 * scale, fill=AMBER)
+    page = ImageChops.multiply(page, marked)
+
+    def cut(high: float, low: float) -> Image.Image:
+        return page.crop([round(side * scale) for side in (left, max(0, high), right, low)])
+
+    if bottom - top <= TALL_TABLE:
+        return cut(top - 4, bottom + 4)
+    (high, low), titles = place["rows"], place["titles"]
+    if high <= titles:
+        return cut(top - 4, low + 1)
+    above, below = cut(top - 4, titles + 1), cut(high - 1, low + 1)
+    gap = round(10 * scale)  # the rows left out
+    joined = Image.new("RGB", (above.width, above.height + gap + below.height), PAPER)
+    joined.paste(above, (0, 0))
+    joined.paste(below, (0, above.height + gap))
+    return joined
 
 
 def formula_parts(ratio: dict) -> tuple[list, list] | None:

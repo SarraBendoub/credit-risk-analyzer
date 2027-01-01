@@ -1,6 +1,8 @@
 # As scan_row_questions.yaml, for one cell of a table with at least three columns of numbers:
 # the right row is not enough, the right column is needed too. Rows drawn at random (seed 3114),
 # questions written before any result was seen; a draw without a readable header was left out.
+# The amounts of SFBT and Telnet were checked against the digital PDF of the same statements:
+# on leaning pages the table read from the scan had put some labels one row too low.
 # "held_out": a second draw (seed 3115), made after the search and the columns were corrected on
 # the answers to the first one, and asked once.
 
@@ -9,12 +11,12 @@ d3110349003a77c8e0fd4cc791a88adf14b270813aaabbf5537164b654c6ce85:  # SOCIETE DE 
     - question: "Quelle part du capital de la SCI La Siesta la société détient-elle ?"
       amount: "12.53%"
     - question: "Quelle est la valeur nette du contentieux fiscal avec l'État en 2025 ?"
-      amount: "5 811 920,41"
+      amount: "0"
   held_out:
     - question: "Quel est le solde des autres impôts et taxes fin 2025 ?"
       amount: "26 309 322,573"
     - question: "De combien ont varié les stocks de marchandises en 2024 ?"
-      amount: "733 476,053"
+      amount: "219 491,858"
     - question: "Quelles autres charges d'exploitation concernent SFBT DIS ?"
       amount: "831 600,000"
 
@@ -26,7 +28,7 @@ d3110349003a77c8e0fd4cc791a88adf14b270813aaabbf5537164b654c6ce85:  # SOCIETE DE 
       amount: "111 863.000"
   held_out:
     - question: "Combien ont coûté l'entretien et les réparations au 30 juin 2025 ?"
-      amount: "5 960.994"
+      amount: "5 165.554"
     - question: "Quelle est la valeur des titres Telnet Inc au 30 juin 2025 ?"
       amount: "5 989 470.300"
     - question: "À combien s'élevaient les cotisations CNSS fin 2024 ?"
