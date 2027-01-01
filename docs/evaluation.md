@@ -213,11 +213,13 @@ Questions name one row and one column ([scan_column_questions.yaml](../evaluatio
 
 | Scans, right answers | Before | After |
 |---|---|---|
-| **Held-out questions (20)** | 16 | **18** |
+| **Held-out questions (20)** | 15 | **17** |
 | Test questions, used for corrections (19) | 9 | 15 |
 | The document that showed the problem (3) | 0 | 3 |
-| Questions on simple rows, test (21) | 18 | 19 |
+| Questions on simple rows, test (21) | 16 | 17 |
 | Questions on simple rows, the document that showed the problem (9) | 8 | 9 |
+
+**Correction.** These scores were first published 1 or 2 answers higher. Three expected amounts had been copied from a scanned table whose labels were one row too low, and the agent had read the same wrong table: the extract of the page shown under the answers made it visible. The expected amounts of SFBT and Telnet were then checked against their digital PDF, and the stored answers scored again. The 21 questions of the section above hold two of them, so its scores on scans are up to 2 too high.
 
 No held-out answer was lost. The right table was found for the 20 questions before and after, so the gain comes from the reading, not from the search.
 
@@ -225,7 +227,8 @@ No held-out answer was lost. The right table was found for the 20 questions befo
 - The honest result is the first row: 2 more answers out of 20, which is a small difference on few questions. The larger gain on the other rows comes partly from having corrected the code on them.
 - The held-out questions are new, but the documents are not: they had been used in earlier measures.
 - Scans only. The passages of digital PDFs are plain text without columns: see the next section.
-- The 2 held-out answers still wrong: a balance given for a variation, and an amount removed by the check of the numbers. In the other sets, 6 are wrong; at least 2 of these questions are ambiguous (two companies, or two years, fit).
+- **On a leaning scan, the labels of a table can be one row too low**, and the amount of another row is then given. It concerns SFBT and Telnet here, statement pages included; the pages are not straightened yet.
+- The 3 held-out answers still wrong: a balance given for a variation, an amount removed by the check of the numbers, and the row read too low. In the other sets, 8 are wrong, 2 of them because of labels one row too low; at least 2 others are ambiguous (two companies, or two years, fit).
 
 ### Wide tables of digital PDFs
 

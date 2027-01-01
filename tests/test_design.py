@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 from credit_risk.ui.design import (
     bars_html,
     cut_line,
+    cut_table,
     figures_html,
     formula_parts,
     header_html,
@@ -104,3 +105,18 @@ def test_what_a_pdf_says_is_never_run_as_html():
 def test_negative_values_are_written_without_a_bar():
     assert "<i " in bars_html([("2024", "3,2 %", 3.2), ("2023", "7,9 %", 7.9)])
     assert "<i " not in bars_html([("2024", "-3,2 %", -3.2), ("2023", "7,9 %", 7.9)])
+
+
+def test_of_a_long_table_the_titles_and_the_rows_of_the_amount_are_cut():
+    page = Image.new("RGB", (600, 800), "white")
+    place = {
+        "area": [50, 100, 500, 700],
+        "titles": 120,
+        "rows": [480, 560],
+        "amounts": [[300, 510, 360, 520]],
+    }
+    cut = cut_table(page, place, 1)
+    assert cut.height == (120 - 100 + 5) + 10 + (560 - 480 + 2)
+    assert cut.getpixel((330 - 44, 25 + 10 + 1 + 35)) == (251, 191, 5)  # the amount is amber
+    short = cut_table(page, {**place, "area": [50, 400, 500, 600]}, 1)
+    assert short.height == 208  # a short table is shown whole

@@ -207,6 +207,9 @@ TEXTS: dict[str, dict[str, str]] = {
             "document and upload it again to index them (accepted figures are lost)."
         ),
         "questions.page": "See page {number}",
+        "questions.extract": (
+            "From page {number} of the PDF. Check the row and the column of the amount."
+        ),
         "questions.example.revenue": "What is the revenue for {year}?",
         "questions.example.equity": "What is the return on equity in {year}?",
         "questions.example.guarantees": "What guarantees did the company give to its lenders?",
@@ -509,6 +512,9 @@ TEXTS: dict[str, dict[str, str]] = {
             "acceptés sont perdus)."
         ),
         "questions.page": "Voir la page {number}",
+        "questions.extract": (
+            "Extrait de la page {number} du PDF. Vérifiez la ligne et la colonne du montant."
+        ),
         "questions.example.revenue": "Quel est le chiffre d'affaires de {year} ?",
         "questions.example.equity": "Quelle est la rentabilité des capitaux propres en {year} ?",
         "questions.example.guarantees": (

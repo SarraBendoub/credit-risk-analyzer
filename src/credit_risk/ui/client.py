@@ -75,6 +75,11 @@ class ApiClient:
         path = f"/documents/{document_id}/pages/{number}/image"
         return self._call("GET", path, params={"scale": scale}).content
 
+    def place(self, document_id: int, number: int, answer: str) -> dict | None:
+        """Where the amounts of an answer are printed on a notes page."""
+        path = f"/documents/{document_id}/pages/{number}/place"
+        return self._call("POST", path, json={"text": answer}).json()
+
     def delete(self, document_id: int) -> None:
         self._call("DELETE", f"/documents/{document_id}")
 

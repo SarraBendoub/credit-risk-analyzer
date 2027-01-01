@@ -4,6 +4,7 @@ import json
 import logging
 import re
 from collections.abc import Iterator
+from dataclasses import asdict
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -23,6 +24,7 @@ from credit_risk.agent.graph import Answer, DocumentAgent
 from credit_risk.agent.local import local_agent
 from credit_risk.agent.tools import notes_indexed
 from credit_risk.api.schemas import (
+    AnswerIn,
     AnswerOut,
     CellChoiceIn,
     CellOut,
@@ -31,6 +33,7 @@ from credit_risk.api.schemas import (
     FailedCheck,
     PageContent,
     PageSummary,
+    PlaceOut,
     Progress,
     QuestionIn,
     RatioInput,
@@ -61,6 +64,7 @@ from credit_risk.pipeline.checks import ANALYST, NUMBER_IN_SOURCE, UNIT_PLAUSIBL
 from credit_risk.pipeline.edits import EditError, edit_table
 from credit_risk.pipeline.metadata import REAL
 from credit_risk.pipeline.numbers import AmountError, parse_amount
+from credit_risk.pipeline.places import displayed_characters, place_of
 from credit_risk.pipeline.ratios import calculate_ratios, formula_terms, formula_values
 from credit_risk.pipeline.statements import NOTES, OTHER
 from credit_risk.pipeline.steps import STEPS, run_checks, statement_type_of
@@ -306,6 +310,26 @@ def page_image(
     buffer = BytesIO()
     image.save(buffer, format="PNG")
     return Response(buffer.getvalue(), media_type="image/png")
+
+
+@app.post("/documents/{document_id}/pages/{number}/place")
+def find_amounts(
+    document_id: int, number: int, answer: AnswerIn, session: SessionDependency
+) -> PlaceOut | None:
+    """Where the amounts of an answer are printed on a notes page, for the analyst to check
+    their row and column; nothing when they are not on it. The amounts of the statement
+    pages are found in their tables (read_statements)."""
+    document = get_document(session, document_id)
+    page = session.scalar(
+        select(Page).where(Page.document_id == document.id, Page.number == number)
+    )
+    if page is None:
+        raise HTTPException(404, f"The document has no page {number}.")
+    if page.statement_type != NOTES:
+        return None
+    characters = [] if page.is_scanned else displayed_characters(document.file_path, number)
+    place = place_of(answer.text, page.raw_tables or [], characters)
+    return PlaceOut(**asdict(place)) if place else None
 
 
 def cell_grid(

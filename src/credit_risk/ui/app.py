@@ -83,6 +83,11 @@ def page_png(document_id: int, number: int) -> bytes:
     return api.page_image(document_id, number, SCALE)
 
 
+@st.cache_data(max_entries=100, show_spinner=False)
+def printed_table(document_id: int, number: int, answer: str) -> dict | None:
+    return api.place(document_id, number, answer)
+
+
 @st.cache_data(max_entries=4, show_spinner=False)
 def pdf_file(document_id: int) -> bytes:
     return api.file(document_id)
@@ -828,6 +833,13 @@ with questions_tab:
                 name = row[0]["text"] or row[0].get("added_label") or ""
                 place, words = (page, row, cell), f"{name} : {cell['text']}"
                 st.html(printed_line(place, "", name, words, page["number"]))
+            for cited in item["pages"] if item["checked"] else []:
+                if place := printed_table(document_id, cited, item["text"]):
+                    image = Image.open(BytesIO(page_png(document_id, cited))).convert("RGB")
+                    st.image(
+                        design.cut_table(image, place, SCALE),
+                        caption=t("questions.extract", number=cited),
+                    )
             for cited in item["pages"]:
                 if st.button(t("questions.page", number=cited), key=f"cited_{number}_{cited}"):
                     st.session_state[page_key] = (number, cited)

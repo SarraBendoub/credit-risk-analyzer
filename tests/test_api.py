@@ -550,3 +550,38 @@ def test_a_formula_is_explained_with_the_lines_of_the_tables():
     assert current.label == "Autres passifs financiers (passifs courants)"
     assert (overdrafts.value, overdrafts.found, overdrafts.page_number) == (0, False, None)
     assert (equity.statement, equity.page_number) == ("balance_sheet_equity_liabilities", 3)
+
+
+def test_the_amounts_of_an_answer_are_found_on_a_notes_page(reviewed_document, monkeypatch):
+    table = {
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+            {"row": 0, "column": 1, "text": "2023", "position": [200, 100, 260, 110]},
+            {"row": 1, "column": 0, "text": "BH", "position": [50, 120, 90, 130]},
+            {"row": 1, "column": 1, "text": "4 096 588", "position": [200, 120, 260, 130]},
+        ],
+    }
+    with SessionLocal() as session:
+        session.add(
+            Page(
+                document_id=reviewed_document,
+                number=7,
+                is_scanned=True,
+                statement_type="notes",
+                text="BH 4 096 588",
+                raw_tables=[table],
+            )
+        )
+        session.commit()
+
+    def place(number: int, text: str):
+        return client.post(
+            f"/documents/{reviewed_document}/pages/{number}/place", json={"text": text}
+        )
+
+    found = place(7, "Il reste 4 096 588 DT (page 7).").json()
+    assert found["amounts"] == [[200, 120, 260, 130]] and found["titles"] == 110
+    assert place(7, "Il reste 1 234 567 DT (page 7).").json() is None
+    assert place(2, "Il reste 874 050 799 DT (page 2).").json() is None  # a statement page
+    assert place(99, "4 096 588").status_code == 404

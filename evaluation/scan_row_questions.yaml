@@ -15,9 +15,9 @@ d3110349003a77c8e0fd4cc791a88adf14b270813aaabbf5537164b654c6ce85:  # SOCIETE DE 
 4faf45017f64234331e94b0534f1273bce00ef87a2b326db02cf825ab36ddaf4:  # TELNETHOLDING
   test:
     - question: "À combien s'élèvent les produits à recevoir ?"
-      amount: "11 024 594.400"
+      amount: "4 669 452.743"
     - question: "Quelles charges diverses ont été constatées d'avance ?"
-      amount: "702.422"
+      amount: "55 280.963"
 
 bdcca409b294026f295783c0616dcaf47b99dd8ce0f855338a7205c52dcb5a88:  # ESSOUKNA
   test:

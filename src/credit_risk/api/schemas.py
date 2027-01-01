@@ -234,6 +234,21 @@ class QuestionIn(BaseModel):
     notes_only: bool = False  # answer from the notes, without the figures and ratios
 
 
+class AnswerIn(BaseModel):
+    text: str = Field(max_length=10_000)
+
+
+class PlaceOut(BaseModel):
+    """The part of a notes page that holds the amounts of an answer, in PDF points from the
+    top left: the table, where the titles of its columns end, the rows
+    around the amounts, and the amounts."""
+
+    area: tuple[float, float, float, float]
+    titles: float
+    rows: tuple[float, float]
+    amounts: list[tuple[float, float, float, float]]
+
+
 class AnswerOut(BaseModel):
     """The agent's answer. `checked` is False when there is no checked answer (no draft
     passed the checks, or the figure or the notes were not read): the text says why.
