@@ -2,9 +2,64 @@
 
 [![CI](https://github.com/SarraBendoub/credit-risk-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/SarraBendoub/credit-risk-analyzer/actions/workflows/ci.yml)
 
-Extracts, checks and analyzes Tunisian company financial statements for credit risk analysts, using an LLM that runs locally.
+Credit analysts retype the figures of financial statements by hand, from PDFs that are often scans. This application reads the statements of Tunisian companies (in French, digital or scanned), lets the analyst compare every figure with the page it comes from, calculates the ratios, answers questions about the notes with their page, and writes the analysis report.
 
-Project documents: [scope](docs/scope.md) · [architecture](docs/architecture.md) · [decisions](docs/decisions/) · [data audit](docs/data-audit.md)
+Everything runs on one machine, **with a local LLM: no document leaves the bank**.
+
+![The ratios of a company, each made of the lines cut out of the PDF](docs/images/ratios.png)
+
+## How it works
+
+```mermaid
+flowchart LR
+    PDF[PDF, digital or scanned] --> R[Read pages and tables<br/>Docling, RapidOCR]
+    R --> M[Name each row<br/>dictionary, then local LLM]
+    M --> C[Accounting checks]
+    C --> A{{Analyst accepts<br/>or corrects}}
+    A --> K[Ratios, calculated by code]
+    K --> P[PDF report]
+    R --> N[Notes, indexed] --> Q[Agent answers<br/>with its pages]
+    K --> Q
+```
+
+A Streamlit screen calls a FastAPI service; a background worker reads the documents; PostgreSQL with pgvector holds the data, the search index and the job queue; Ollama runs the models; MLflow keeps the experiments and the traces of the LLM calls. Details in the [architecture](docs/architecture.md).
+
+## Key decisions
+
+| Decision | Why |
+|---|---|
+| [The LLM never gives a number](docs/decisions/003-llm-maps-labels-code-reads-numbers.md): it only says which field a row is, and code reads the amount | An invented figure is impossible by design |
+| [The LLM proposes, an accounting check confirms](docs/decisions/004-llm-proposes-checks-confirm.md) | A wrong proposal is refused instead of stored |
+| [The summary is written with placeholders](docs/decisions/006-summary-with-placeholders.md), and code puts the values in | The text can be edited; its numbers are the accepted ones |
+| The report uses only the figures the analyst accepted, and never recommends granting or refusing a loan | The decision stays with the credit committee |
+| [One database for data, vectors and jobs](docs/decisions/002-postgresql-with-pgvector.md), [no orchestrator](docs/decisions/005-no-orchestrator-monitoring-in-database.md) | Fewer services to run for a few documents a day |
+
+## Results
+
+Measured on public statements of Tunisian listed companies, on a laptop with a 6 GB GPU.
+
+| What | Result | On |
+|---|---|---|
+| Main figures read on **documents never seen before** | **90% right**, 2% wrong, 8% missing | 10 documents, 380 figures read by eye first |
+| Wrong figures flagged by a failed accounting check | 8 of 8 | the same documents |
+| Agent, figures and ratios | 35 of 40 right | 10 test documents |
+| Agent, questions on the notes | 14 of 20 right | 10 test documents |
+| Agent, requests for a loan decision left to the analyst | 10 of 10 | 10 test documents |
+
+The faults found on the ten new documents were then repaired (99% right on those same documents), which does not say what the next one will score. Methods, comparisons of models and limits are in the [evaluation](docs/evaluation.md).
+
+**Limits**
+
+- The target of 95% of the fields right on digital PDFs is not shown on new documents: the analyst must still compare each figure with its page, which is what the screen is made for.
+- The notes are the weak point of the agent: it can cite the right page and misread it.
+- Annual statements of single, non-financial companies only. Consolidated and interim ones are read, but get no report.
+- No login: the application is for one machine.
+
+**Version 2:** banks, insurers and funds (new statement types are configuration files), consolidated statements, comparison between companies. The full list is in the [scope](docs/scope.md).
+
+![A statement next to its table: pointing at a row highlights its amounts on the page](docs/images/verify.png)
+
+Project documents: [scope](docs/scope.md) · [architecture](docs/architecture.md) · [decisions](docs/decisions/) · [evaluation](docs/evaluation.md) · [data audit](docs/data-audit.md)
 
 ## Start the application
 
