@@ -357,7 +357,7 @@ def test_a_lower_debt_is_an_improvement_but_not_over_negative_equity():
 @pytest.mark.parametrize(
     ("written", "start"),
     [
-        ("Une forte baisse du {current_ratio}.", "Une forte baisse du liquidité générale ("),
+        ("Une forte baisse du {current_ratio}.", "Une forte baisse de la liquidité générale ("),
         ("Une baisse de la {current_ratio}.", "Une baisse de la liquidité générale ("),
         ("Une hausse de {current_ratio}.", "Une hausse (liquidité générale : "),
         ("Une baisse du {gearing}.", "Une baisse de l'endettement ("),
@@ -372,6 +372,25 @@ def test_a_value_written_in_the_place_of_its_name_gets_its_name(written, start):
         long_term_borrowings=50,
     )
     assert fill(written, report(now, now), "fr").startswith(start)
+
+
+def test_a_value_its_sentence_does_not_name_gets_its_name():
+    now = figures(
+        current_assets_total=200,
+        current_liabilities_total=160,
+        cash=16,
+        total_equity=100,
+        long_term_borrowings=50,
+    )
+    content = report(now, now)
+    written = (
+        "La liquidité générale est de {current_ratio}. Les alertes portent sur {cash_ratio} et "
+        "{gearing} : {cash_ratio} est faible. La société a une dette ({gearing})."
+    )
+    assert fill(written, content, "fr") == (
+        "La liquidité générale est de 1,25x. Les alertes portent sur 0,10x (liquidité immédiate) "
+        "et 0,50x (endettement) : 0,10x est faible. La société a une dette (endettement : 0,50x)."
+    )
 
 
 def test_the_llm_reads_the_name_of_each_alert():
