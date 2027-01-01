@@ -215,6 +215,19 @@ TEXTS: dict[str, dict[str, str]] = {
         "questions.example.equity": "What is the return on equity in {year}?",
         "questions.example.guarantees": "What guarantees did the company give to its lenders?",
         "questions.example.related_parties": "What are the transactions with related parties?",
+        "tab.company": "Company",
+        "company.unknown": "The name of the company was not found in this document.",
+        "company.no_trend": (
+            "No trend yet: it takes the annual statements of this company, not consolidated, "
+            "over at least two years."
+        ),
+        "company.explained": (
+            "Ratios from {first} to {last}, from every annual statement of this company. Dark: "
+            "figures accepted. Light and dashed: figures read, not accepted yet."
+        ),
+        "company.documents": "Documents of this company ({count})",
+        "company.left_out": "not in the charts ({reasons})",
+        "company.open": "Open",
         "tab.report": "Report",
         "report.title": "Financial analysis report",
         "report.company": "Company: {value}",
@@ -525,6 +538,19 @@ TEXTS: dict[str, dict[str, str]] = {
             "Quelles garanties la société a-t-elle données à ses prêteurs ?"
         ),
         "questions.example.related_parties": "Quelles sont les opérations avec les parties liées ?",
+        "tab.company": "Société",
+        "company.unknown": "Le nom de la société n'a pas été trouvé dans ce document.",
+        "company.no_trend": (
+            "Pas encore d'évolution : il faut les états annuels individuels de cette société, "
+            "sur au moins deux ans."
+        ),
+        "company.explained": (
+            "Ratios de {first} à {last}, d'après tous les états annuels de cette société. Foncé : "
+            "chiffres acceptés. Clair en pointillés : chiffres lus, pas encore acceptés."
+        ),
+        "company.documents": "Documents de cette société ({count})",
+        "company.left_out": "pas dans les graphiques ({reasons})",
+        "company.open": "Ouvrir",
         "tab.report": "Rapport",
         "report.title": "Rapport d'analyse financière",
         "report.company": "Société : {value}",
@@ -725,6 +751,9 @@ WORDS: dict[str, dict[str, str]] = {
         "derived.financial_debt": "Financial debt",
         "derived.net_debt": "Net financial debt",
         "derived.simplified_cash_earnings": "Simplified cash earnings",
+        "left_out.interim": "interim",
+        "left_out.consolidated": "consolidated",
+        "left_out.financial_sector": "financial sector",
         "family.liquidity": "Liquidity",
         "family.solvency": "Solvency and debt",
         "family.profitability": "Profitability",
@@ -864,6 +893,9 @@ WORDS: dict[str, dict[str, str]] = {
         "derived.financial_debt": "Dettes financières",
         "derived.net_debt": "Dette financière nette",
         "derived.simplified_cash_earnings": "Capacité d'autofinancement simplifiée",
+        "left_out.interim": "intermédiaire",
+        "left_out.consolidated": "consolidé",
+        "left_out.financial_sector": "secteur financier",
         "family.liquidity": "Liquidité",
         "family.solvency": "Solvabilité et endettement",
         "family.profitability": "Rentabilité",

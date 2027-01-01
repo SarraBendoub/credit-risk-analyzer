@@ -17,7 +17,7 @@ from credit_risk.agent.graph import Answer
 from credit_risk.api import main
 from credit_risk.api.main import app
 from credit_risk.config import settings
-from credit_risk.db.models import ExtractedValue
+from credit_risk.db.models import Company, Document, ExtractedValue, Page
 from credit_risk.db.session import SessionLocal
 from credit_risk.report.summary import SummaryWriter
 from credit_risk.ui import client as api_client
@@ -366,6 +366,7 @@ def test_the_screen_opens_in_french(reviewed_document, monkeypatch):
         text(FRENCH, "tab.ratios"),
         text(FRENCH, "tab.report"),
         text(FRENCH, "tab.questions"),
+        text(FRENCH, "tab.company"),
     ]
     assert "0 chiffres acceptés sur 10" in html_of(screen.main)
 
@@ -803,3 +804,47 @@ def test_the_amounts_of_an_answer_are_found_on_the_pages_it_cites():
     [(page, row, found)] = printed_in(answer, [3], statements)
     assert (page["number"], row[0]["text"], found["value_id"]) == (3, "Résultat net", 2)
     assert printed_in(answer, [9], statements) == []
+
+
+def test_the_company_tab_shows_its_years_and_opens_another_document(reviewed_document, monkeypatch):
+    with SessionLocal() as session:
+        company = Company(name=uuid.uuid4().hex)
+        document = session.get(Document, reviewed_document)
+        session.add(company)
+        session.flush()
+        document.company_id = company.id
+        other = Document(
+            file_path=document.file_path,
+            file_hash=uuid.uuid4().hex,
+            status="awaiting_review",
+            company_id=company.id,
+            period_end=date(2021, 12, 31),
+            unit="dinar",
+        )
+        session.add(other)
+        session.flush()
+        for field, amount in (("total_equity_and_liabilities", 200), ("total_equity", 50)):
+            session.add(
+                ExtractedValue(
+                    document_id=other.id,
+                    field=field,
+                    period_end=other.period_end,
+                    value=amount,
+                    raw_text=str(amount),
+                    page_number=2,
+                    source="rule",
+                )
+            )
+        session.add(Page(document_id=other.id, number=1, is_scanned=True, text="read by OCR"))
+        session.commit()
+        other_id = other.id
+    monkeypatch.setattr(api_client, "make_client", lambda: ApiClient(TestClient(app)))
+    screen = AppTest.from_file(APP, default_timeout=30)
+    screen.session_state["document_id"] = reviewed_document
+    company_tab = screen.run().tabs[5]
+    assert not screen.exception
+    html = html_of(company_tab)
+    assert "Equity ratio" in html and "25.0 %" in html and ">2021<" in html
+    company_tab.button(key=f"open_{other_id}").click().run()
+    assert not screen.exception
+    assert screen.session_state["document_id"] == other_id  # from the list of scans

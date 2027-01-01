@@ -106,6 +106,16 @@ CSS = f"""<style>
   background: transparent; padding: 10px 0 0; }}
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) p {{
   font: 600 18px {FIGURES}; }}
+.cr-family {{ font: 600 22px {FIGURES}; color: {NAVY}; margin: 22px 0 10px; }}
+.cr-trends {{ display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }}
+.cr-trends > div {{ background: #fff; padding: 16px 20px 10px; overflow-x: auto; }}
+.cr-trend {{ display: block; margin-top: 8px; max-width: 100%; height: auto; }}
+.cr-trend text {{ font-size: 13px; fill: #0b1533; text-anchor: middle; }}
+.cr-trend .cr-year {{ fill: #4d5877; }}
+.cr-trend line {{ stroke: {NAVY}; }}
+.cr-sure {{ fill: {NAVY}; }}
+.cr-read {{ fill: #cfd8ee; stroke: #5f78b4; stroke-dasharray: 3 2; }}
 @media (max-width: 900px) {{
   .cr-verify {{ grid-template-columns: minmax(0, 1fr); }}
   .cr-page {{ position: relative; top: 0; }}
@@ -371,6 +381,53 @@ def bars_html(bars: list[tuple[str, str, float]]) -> str:
             for index, (name, shown, value) in enumerate(bars)
         )
         + "</div>"
+    )
+
+
+def trend_svg(points: list[tuple[str, str, float | None, bool]], name: str) -> str:
+    """A ratio over the years, one column each with its value written: (year, value as
+    written, value, accepted). A year without the ratio keeps its place, with a dash."""
+    step, width, high, top = 56, 36, 84, 20
+    values = [value for _, _, value, _ in points if value is not None]
+    highest, lowest = max([0.0, *values]), min([0.0, *values])
+    scale = high / ((highest - lowest) or 1)
+    zero = top + highest * scale
+    bottom = top + high + (16 if lowest < 0 else 0)
+    drawn = []
+    for index, (year, shown, value, accepted) in enumerate(points):
+        middle = index * step + step / 2
+        drawn.append(f'<text x="{middle}" y="{bottom + 18}" class="cr-year">{escape(year)}</text>')
+        if value is None:
+            drawn.append(f'<text x="{middle}" y="{zero - 6:.1f}">–</text>')
+            continue
+        length = max(abs(value) * scale, 1)
+        start = zero - length if value >= 0 else zero
+        said = zero - length - 6 if value >= 0 else zero + length + 14
+        drawn.append(
+            f'<rect x="{middle - width / 2}" y="{start:.1f}" width="{width}" '
+            f'height="{length:.1f}" class="{"cr-sure" if accepted else "cr-read"}"/>'
+            f'<text x="{middle}" y="{said:.1f}">{escape(shown)}</text>'
+        )
+    total = step * len(points)
+    return (
+        f'<svg class="cr-trend" width="{total}" height="{bottom + 24}" role="img" '
+        f'viewBox="0 0 {total} {bottom + 24}" aria-label="{escape(name)}">{"".join(drawn)}'
+        f'<line x1="0" x2="{total}" y1="{zero:.1f}" y2="{zero:.1f}"/></svg>'
+    )
+
+
+def trends_html(
+    families: list[tuple[str, list[tuple[str, list[tuple[str, str, float | None, bool]]]]]],
+) -> str:
+    """The ratios over the years, one small chart each, family by family."""
+    return "".join(
+        f'<div class="cr-family">{escape(family)}</div><div class="cr-trends">'
+        + "".join(
+            f'<div><div class="cr-name">{escape(name)}</div>{trend_svg(points, name)}</div>'
+            for name, points in ratios
+        )
+        + "</div>"
+        for family, ratios in families
     )
 
 

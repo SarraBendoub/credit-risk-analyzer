@@ -37,6 +37,7 @@ class DocumentOut(BaseModel):
     id: int
     status: str
     company: str | None
+    company_id: int | None
     period_end: date | None
     page_count: int
     kind: str | None
@@ -48,6 +49,40 @@ class DocumentOut(BaseModel):
     missing_fields: list[str]
     # The latest processing job; None when the document was never queued.
     progress: Progress | None
+
+
+class CompanyDocument(BaseModel):
+    id: int
+    status: str
+    period_end: date | None
+    kind: str | None
+    # Why its figures are not in the trends: interim, consolidated or financial sector.
+    left_out: list[str]
+
+
+class TrendPoint(BaseModel):
+    """A ratio at the end of one year; no value when no document gives its figures."""
+
+    period_end: date
+    value: Decimal | None
+    accepted: bool = False
+    document_id: int | None = None
+
+
+class Trend(BaseModel):
+    ratio: str
+    name: str
+    family: str
+    unit: str
+    better: str
+    points: list[TrendPoint]
+
+
+class CompanyOut(BaseModel):
+    id: int
+    name: str
+    documents: list[CompanyDocument]
+    trends: list[Trend]
 
 
 class FailedCheck(BaseModel):

@@ -1,5 +1,6 @@
 import json
 import uuid
+from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -18,6 +19,7 @@ from credit_risk.api.main import app
 from credit_risk.config import settings
 from credit_risk.db.models import (
     CheckResult,
+    Company,
     Correction,
     Document,
     ExtractedValue,
@@ -593,3 +595,88 @@ def test_the_amounts_of_an_answer_are_found_on_a_notes_page(reviewed_document, t
     assert place(7, "Il reste 1 234 567 DT (page 7).").json() is None
     assert place(2, "Il reste 874 050 799 DT (page 2).").json() is None  # a statement page
     assert place(99, "4 096 588").status_code == 404
+
+
+def company_with(*statements) -> tuple[int, list[int]]:
+    """A company with documents: (year, warnings, accepted, {year: (assets, equity)})."""
+    with SessionLocal() as session:
+        company = Company(name=uuid.uuid4().hex)
+        session.add(company)
+        session.flush()
+        documents = []
+        for year, warnings, accepted, amounts in statements:
+            document = Document(
+                file_path="none.pdf",
+                file_hash=uuid.uuid4().hex,
+                status="awaiting_review",
+                company_id=company.id,
+                period_end=date(year, 12, 31),
+                unit="dinar",
+                warnings=warnings,
+            )
+            session.add(document)
+            session.flush()
+            documents.append(document.id)
+            session.add_all(
+                ExtractedValue(
+                    document_id=document.id,
+                    field=field,
+                    period_end=date(printed, 12, 31),
+                    value=Decimal(amount),
+                    raw_text=str(amount),
+                    page_number=1,
+                    source="rule",
+                    accepted=accepted,
+                )
+                for printed, pair in amounts.items()
+                for field, amount in zip(
+                    ("total_equity_and_liabilities", "total_equity"), pair, strict=True
+                )
+            )
+        session.commit()
+        return company.id, documents
+
+
+def equity_ratios(company_id: int) -> list[tuple]:
+    company = client.get(f"/companies/{company_id}").json()
+    [trend] = [trend for trend in company["trends"] if trend["ratio"] == "equity_ratio"]
+    return [
+        (point["period_end"][:4], point["value"] and float(point["value"]), point["document_id"])
+        for point in trend["points"]
+    ]
+
+
+def test_the_ratios_of_a_company_follow_its_years_over_its_documents():
+    company_id, [old, new] = company_with(
+        (2021, [], False, {2020: (100, 20), 2021: (100, 30)}),
+        (2022, [], False, {2021: (100, 35), 2022: (100, 40)}),
+    )
+    # 2021 is printed in both: the latest document restates it.
+    assert equity_ratios(company_id) == [
+        ("2020", 0.2, old),
+        ("2021", 0.35, new),
+        ("2022", 0.4, new),
+    ]
+
+
+def test_the_figures_accepted_come_before_a_later_document():
+    company_id, [old, new] = company_with(
+        (2021, [], True, {2021: (100, 30)}), (2022, [], False, {2021: (100, 35), 2022: (100, 40)})
+    )
+    assert equity_ratios(company_id) == [("2021", 0.3, old), ("2022", 0.4, new)]
+
+
+def test_consolidated_statements_are_listed_but_not_in_the_trends():
+    company_id, [_, group] = company_with(
+        (2021, [], False, {2021: (100, 30)}), (2022, ["consolidated"], False, {2022: (100, 90)})
+    )
+    assert [year for year, *_ in equity_ratios(company_id)] == ["2021"]
+    listed = client.get(f"/companies/{company_id}").json()["documents"]
+    assert [(item["id"] == group, item["left_out"]) for item in listed] == [
+        (True, ["consolidated"]),
+        (False, []),
+    ]
+
+
+def test_an_unknown_company_is_not_found():
+    assert client.get("/companies/999999999").status_code == 404

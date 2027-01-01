@@ -221,6 +221,25 @@ def points_to_look_at(
     return points
 
 
+def trend_lines(trends: list[dict], language: str = ENGLISH) -> list[tuple[str, list]]:
+    """The ratios of a company over the years, by family, as the charts take them: for each
+    year, its name, the value as written, the value, and whether its figures are accepted."""
+    families: dict[str, list] = {}
+    for trend in trends:
+        points = []
+        for point in trend["points"]:
+            value = None if point["value"] is None else Decimal(point["value"])
+            if value is not None and trend["unit"] == "amount":
+                shown = short_amount(value, language)
+            else:
+                shown = ratio_text(point["value"], trend["unit"], language)
+            number = None if value is None else float(value)
+            points.append((point["period_end"][:4], shown, number, point["accepted"]))
+        name = word(language, "ratio", trend["ratio"])
+        families.setdefault(trend["family"], []).append((name, points))
+    return [(word(language, "family", family), ratios) for family, ratios in families.items()]
+
+
 def ratio_text(value: str | None, unit: str, language: str = ENGLISH) -> str:
     """A ratio as an analyst reads it: "1.33x", "12.5 %", or dinars like the amounts."""
     if value is None:

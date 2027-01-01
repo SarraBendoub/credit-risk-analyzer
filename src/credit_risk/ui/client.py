@@ -51,6 +51,10 @@ class ApiClient:
     def document(self, document_id: int) -> dict:
         return self._call("GET", f"/documents/{document_id}").json()
 
+    def company(self, company_id: int) -> dict:
+        """The documents of a company and its ratios over the years."""
+        return self._call("GET", f"/companies/{company_id}").json()
+
     def values(self, document_id: int) -> list[dict]:
         return self._call("GET", f"/documents/{document_id}/values").json()
 
