@@ -6,7 +6,7 @@ import pytest
 
 from credit_risk.pipeline.steps import company_key
 from credit_risk.trends import year_ends
-from credit_risk.ui.design import trend_svg
+from credit_risk.ui.design import trend_image, trend_svg
 from credit_risk.ui.review import trend_lines
 
 
@@ -36,9 +36,12 @@ def test_a_chart_writes_every_value_and_keeps_the_place_of_a_missing_year():
         ("2022", "–", None, False),
         ("2023", "-5 %", -0.05, False),
     ]
-    svg = trend_svg(points, "ROE")
+    svg = trend_svg(points)
     assert svg.count("<rect") == 2 and "2022" in svg
-    assert svg.count("cr-sure") == 1 and svg.count("cr-read") == 1
+    assert svg.count('class="accepted"') == 1 and svg.count('class="read"') == 1
+    image = trend_image(points, "ROE")
+    assert "<svg" not in image  # the page would remove it
+    assert 'alt="ROE : 2021 20 %, 2022 –, 2023 -5 %"' in image
 
 
 def test_the_values_of_a_chart_are_written_in_the_language_of_the_screen():

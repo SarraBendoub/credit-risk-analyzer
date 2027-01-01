@@ -549,6 +549,7 @@ def test_the_report_is_written_then_created_from_accepted_figures(
     assert report["summary_by"] == "llm"  # kept as the LLM wrote it
     assert screen.selectbox(key="report_choice").value["id"] == report["id"]
 
+    summary = screen.text_area(key=f"summary_{reviewed_document}")
     summary.set_value("The current ratio is 1.20x, as the analyst reads it.").run()
     screen.button(key="create_report").click().run()
     assert client.reports(reviewed_document)[0]["summary_by"] == "analyst"
@@ -844,7 +845,7 @@ def test_the_company_tab_shows_its_years_and_opens_another_document(reviewed_doc
     company_tab = screen.run().tabs[5]
     assert not screen.exception
     html = html_of(company_tab)
-    assert "Equity ratio" in html and "25.0 %" in html and ">2021<" in html
+    assert "Equity ratio : 2021 25.0 %" in html
     company_tab.button(key=f"open_{other_id}").click().run()
     assert not screen.exception
     assert screen.session_state["document_id"] == other_id  # from the list of scans
