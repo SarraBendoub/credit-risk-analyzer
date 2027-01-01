@@ -63,6 +63,43 @@ def cell(row: int, column: int, text: str, position: list[float]) -> dict:
     return {"row": row, "column": column, "text": text, "position": position}
 
 
+def test_a_digit_read_on_the_next_row_goes_back_to_its_amount():
+    # Office Plast: the "1" of "1 699" was read at the start of the amount below.
+    page = Page()
+    minority, group = page.print(0, 0, "Intérêts"), page.print(0, 20, "Résultat")
+    first, second = page.print(300, 0, "  1 699"), page.print(300, 20, "101 621")
+    rest = [first[0] + 4 * WIDTH, *first[1:]]  # the box of "699" only
+    read = {
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+            cell(0, 0, "Intérêts", minority),
+            cell(0, 1, "699", rest),
+            cell(1, 0, "Résultat", group),
+            cell(1, 1, "1 101 621", around(first, second)),
+        ],
+    }
+    tidy_tables([read], page.characters)
+    assert texts(read) == [["Intérêts", "1 699"], ["Résultat", "101 621"]]
+
+
+def test_digits_that_are_not_those_printed_are_left_alone():
+    page = Page()
+    first, second = page.print(300, 0, "  1 699"), page.print(300, 20, "101 621")
+    read = {
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+            cell(0, 0, "Intérêts", page.print(0, 0, "Intérêts")),
+            cell(0, 1, "699", [first[0] + 4 * WIDTH, *first[1:]]),
+            cell(1, 0, "Résultat", page.print(0, 20, "Résultat")),
+            cell(1, 1, "7 101 621", around(first, second)),
+        ],
+    }
+    tidy_tables([read], page.characters)
+    assert texts(read) == [["Intérêts", "699"], ["Résultat", "7 101 621"]]
+
+
 def test_a_label_on_two_lines_is_one_row():
     # Air Liquide: the note is beside the first line, the amounts beside the second.
     assert tidied(

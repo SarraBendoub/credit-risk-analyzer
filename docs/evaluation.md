@@ -65,15 +65,23 @@ The engine comparison above counts the amounts read, not the label they are give
 | SFBT | 34 of 71 | **0 of 107** | 73 | 109 |
 | Telnet | 46 of 124 | **0 of 157** | 124 | 160 |
 | Assad | 0 of 90 | 0 of 92 | 90 | 92 |
-| Office Plast | 0 of 95 | 0 of 87 | 95 | 88 |
+| Office Plast | 0 of 95 | 0 of 101 | 95 | 102 |
 | Land'Or | 0 of 88 | 0 of 101 | 88 | 101 |
-| Alkimia | 1 of 69 | 0 of 75 | 93 | 75 |
+| Alkimia | 1 of 69 | 0 of 97 | 93 | 99 |
 
 "Before" is the result stored in the application, read with earlier versions of the pipeline. To tell the effects apart, 10 pages of SFBT and Telnet were read with today's code, with and without straightening: 93 rows with another label than in the digital PDF without it, 5 with it, and the 4 of these on the cash flow page are right (their labels are printed on two lines, which the comparison does not handle).
 
+**Two scans first lost figures**, and the tables were not the cause:
+
+- **Alkimia, 24 figures:** the title of the year columns was read above "Notes" too ("au 31 Décembre - Notes"). The "31" without its year was taken for an amount, so the line was refused as a header. The digital PDF had the same fault.
+- **Office Plast, 8 figures:** the result lines of its consolidated statements were not in the dictionary. Before, the LLM named them, and it put the deferred tax under "Contribution sociale de solidarité": the sum was right, so the check confirmed a wrong name. These lines are now fields of their own. The net income of the group (635 036) is read, where the ratios used the result before minority interests (695 257).
+
+The new check then found a wrong amount in the **digital** PDF of Office Plast: "1 699" above "101 621" had been read "699" and "1 101 621". It is repaired from the position of the digits on the page. It is the only such case among the 4,236 amounts of the digital statement pages read.
+
 **Limits:**
+- An accounting check confirms an amount, not its name: two lines that are both subtracted can be exchanged without a check seeing it.
 - Most of these scans are images made from a PDF, not pages put through an office scanner. Two real scans without a digital twin, Essoukna and GIF Filter, gave 12 and 5 more figures and lost none.
-- The OCR of a turned image is not exactly the same: one digit was lost in an amount of AMS (164 902 for 1 624 902), and 8 figures of the income statement of Office Plast are now missing. On 5 pages of Office Plast, 148 of 152 amounts were read with and without straightening.
+- The OCR of a turned image is not exactly the same: one digit was lost in an amount of AMS (164 902 for 1 624 902). On 5 pages of Office Plast, 148 of 152 amounts were read with and without straightening.
 - A page curved by the scanner, or leaning by more than 5 degrees, is not corrected.
 - Documents already processed must be processed again.
 
@@ -119,7 +127,7 @@ Measured with `evaluation/evaluate_values.py`, dictionary only (no LLM), on the 
 
 Every stored amount of these documents was also compared before and after, not only the key ones: 91 were added, none was lost, and 8 changed. All 8 were wrong before: a gross amount kept instead of the net one (Servicom's receivables, Siphat's inventories and financial assets) and equity before net income taken for the net income (Elbene). « 0 wrong » above covers the 5 key amounts only, so it did not show them. The amounts added were compared with the text of the PDF, or with the OCR text for a scan.
 
-**Limits:** what is still missing is Alkimia's total assets (columns not found), GIF's total assets and revenue (amounts the OCR misread) and Elbene's revenue ("Ventes de produits", not added because it can be one part of the revenue). Some amounts other than the key ones are still wrong or gross: AMS's total liabilities of the previous year, read as 75, and Office Plast, which prints no net amount. The accounting checks flag them.
+**Limits:** what was still missing then is Alkimia's total assets (columns not found, [repaired since](#straightening-leaning-scans): 104 of 104 key amounts on the development documents, 256 of 264 ratio fields), GIF's total assets and revenue (amounts the OCR misread) and Elbene's revenue ("Ventes de produits", not added because it can be one part of the revenue). Some amounts other than the key ones are still wrong or gross: AMS's total liabilities of the previous year, read as 75, and Office Plast, which prints no net amount. The accounting checks flag them.
 
 ### Tidying the tables
 

@@ -128,6 +128,12 @@ def test_the_length_of_the_period_in_a_header_is_not_an_amount():
     assert header_columns(page, None) == columns((REAL, DEC_2024), (REAL, DEC_2023))
 
 
+def test_a_header_title_spread_over_the_notes_column_is_not_an_amount():
+    # Alkimia scan: the title of the two year columns was read above "Notes" as well.
+    page = "| Actifs | au 31 Décembre - Notes | au 31 Décembre - 2025 | au 31 Décembre - 2024 |"
+    assert header_columns(page, None) == columns((REAL, date(2025, 12, 31)), (REAL, DEC_2024))
+
+
 def test_a_year_followed_by_the_date_of_another_year_stays_a_column():
     assert header_columns("Notes 2024 31/12/2023", None) == columns(
         (REAL, DEC_2024), (REAL, DEC_2023)

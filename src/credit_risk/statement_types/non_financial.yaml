@@ -334,10 +334,21 @@ statements:
               - Résultat des activités ordinaires avant impôts
               - Résultat activités ordinaires avant impôt
               - Résultat des activités ordinaires avant réinvestissements et impôt
+              - Résultat courant des sociétés intégrées  # consolidated (Office Plast)
           - id: income_tax
             label: Impôt sur les bénéfices
             expense: true
-            synonyms: [Impôt sur le bénéfice, Impôt sur les sociétés]
+            synonyms:
+              - Impôt sur le bénéfice
+              - Impôt sur les sociétés
+              - Impôts sur les sociétés exigibles  # printed above the deferred tax
+            optional: true
+          - id: deferred_tax
+            # Consolidated statements. A charge or a gain: its sign says nothing about the
+            # way the document prints its charges.
+            label: Impôts sur les bénéfices différés
+            expense: true
+            net: true
             optional: true
           - id: profit_contributions
             # Contributions on profits that some years' finance laws add to the tax.
@@ -358,12 +369,27 @@ statements:
             label: Éléments extraordinaires
             synonyms: [Eléments extraordinaires (pertes), Eléments extraordinaires (gains)]
             optional: true
+          - id: integrated_result
+            # Consolidated statements that print the associates and the minority interests
+            # after the tax (Office Plast). Others count the associates before the tax and
+            # print "après impôt" (TGH): that line is profit_after_tax.
+            label: Résultat net des sociétés intégrées
+          - id: equity_method_result
+            # Consolidated statements: a profit or a loss, printed with its sign.
+            label: Quote-part dans le résultat des sociétés mises en équivalence
+            optional: true
+          - id: minority_result
+            # Consolidated statements: the part of the profit that is not the group's,
+            # printed positive when it is taken off, even beside negative charges.
+            label: Intérêts minoritaires
+            optional: true
           - id: net_income
             label: Résultat net de l'exercice
             synonyms:
               - Résultat net
               - Résultat net consolidé de l'exercice
               - Résultat consolidé - part du groupe
+              - Résultat revenant à la société consolidante
               - Résultat net de la période
               - Résultat après modifications comptables
               - Résultat après modif. comptables
@@ -506,14 +532,26 @@ checks:
       - idle_capacity_costs - other_operating_expenses
     tolerance: 3
   - id: profit_after_tax_adds_up
-    description: Profit after tax equals profit before tax minus the tax and contributions
+    description: Profit after tax equals profit before tax minus the taxes and contributions
     left: profit_after_tax
-    right: profit_before_tax - income_tax - profit_contributions
+    right: profit_before_tax - income_tax - deferred_tax - profit_contributions
     tolerance: 1
   - id: net_income_adds_up
     description: Net income equals profit after tax plus extraordinary items
     left: net_income
     right: profit_after_tax + extraordinary_items
+    tolerance: 1
+  - id: integrated_result_adds_up
+    description: The result of the integrated companies equals profit before tax minus the taxes
+    left: integrated_result
+    right: profit_before_tax - income_tax - deferred_tax - profit_contributions
+    tolerance: 1
+  - id: group_net_income_adds_up
+    description: >-
+      Net income of the group equals the result of the integrated companies plus the share of
+      the associates, minus the minority interests
+    left: net_income
+    right: integrated_result + equity_method_result - minority_result
     tolerance: 1
   - id: net_income_matches_balance_sheet
     description: Net income in the income statement equals the one in the balance sheet

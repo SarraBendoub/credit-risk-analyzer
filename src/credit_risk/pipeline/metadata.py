@@ -72,6 +72,9 @@ COLUMN_KEYWORD = (
 HEADER_TOKEN = re.compile(rf"{DATE}|{COLUMN_KEYWORD}")
 # "Exercice de 12 mois clos le 31 Décembre 2025" (Cellcom): a length, not an amount.
 DURATION = re.compile(r"\b\d{1,2} mois\b")
+# What is left of "au 31 Décembre" when the year is not beside it: the OCR of Alkimia puts the
+# title of the year columns above "Notes" too ("au 31 Décembre - Notes").
+DAY_WITHOUT_YEAR = re.compile(rf"\b\d{{1,2}}(?:er)?[\s\-]+(?:{MONTH_NAMES})\b")
 PERIOD_RANGE = re.compile(r"\bdu\b.*\bau\b")  # "Période du 01/01/2025 au 31/12/2025"
 
 COVER_PERIOD = re.compile(
@@ -253,7 +256,8 @@ def columns_in(lines: list[str], default_period: date | None) -> list[Column] | 
         tokens = without_repeated_years(list(HEADER_TOKEN.finditer(line)), line)
         dates = [token for token in tokens if token["adjustment"] is None
                  and token["pro_forma"] is None and token["variation"] is None]  # fmt: skip
-        if len(dates) < 2 or re.search(r"\d", HEADER_TOKEN.sub(" ", line)):
+        others = DAY_WITHOUT_YEAR.sub(" ", HEADER_TOKEN.sub(" ", line))
+        if len(dates) < 2 or re.search(r"\d", others):
             continue
         following = lines[index + 1] if index + 1 < len(lines) else ""
         if re.search(COLUMN_KEYWORD, following):

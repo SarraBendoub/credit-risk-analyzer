@@ -5,15 +5,16 @@ The table models leave small faults that do not stop the reading but make a tabl
 review: the end of a label at the start of the next one, a label on two lines read as two
 rows, a note in the amount's cell, a section title in a column of its own. Each repair
 follows what is printed (the positions of the characters on a digital page, the shape of the
-texts on a scanned one). No digit is ever added, removed or changed: only spaces inside an
-amount move, and only when the sums of the table confirm the amount.
+texts on a scanned one). No digit is ever added, removed or changed. Spaces inside an amount
+move only when the sums of the table confirm it, and a digit read on the next row goes back
+to its own only when both amounts are then those printed on the page.
 """
 
 import re
 from decimal import Decimal
 
 from credit_risk.pipeline.numbers import AmountError, parse_amount
-from credit_risk.pipeline.word_tables import NOTE, Box, cell_text, is_amount_word, lines_in
+from credit_risk.pipeline.word_tables import NOTE, Box, cell_text, digits, is_amount_word, lines_in
 
 Row = dict[int, dict]  # the cells of a row that hold a text, by column
 
@@ -40,6 +41,7 @@ def tidy_tables(tables: list[dict], characters: list[Box] | None = None) -> None
     for table in tables:
         rows = rows_of_cells(table)
         if characters:
+            return_digits(rows, characters)
             swap_label_pieces(rows, characters)
             move_label_ends(rows, characters)
             rows = split_labels(rows, characters)
@@ -100,6 +102,28 @@ def amount_of(text: str) -> Decimal | None:
         return parse_amount(text)
     except AmountError:
         return None
+
+
+def return_digits(rows: list[Row], characters: list[Box]) -> None:
+    """Put back on its row the first digit of an amount that was read on the next one:
+    "699" above "1 101 621", printed "1 699" above "101 621" (Office Plast)."""
+    for above, below in zip(rows, rows[1:], strict=False):
+        for column in set(above) & set(below) - {0}:
+            pair = (above[column], below[column])
+            if not all(cell.get("position") and is_amount(cell["text"]) for cell in pair):
+                continue
+            lefts, tops, rights, bottoms = zip(*(cell["position"] for cell in pair), strict=True)
+            place = [min(lefts), min(tops), max(rights), max(bottoms)]
+            lines = lines_in(place, characters)
+            if len(lines) != 2 or not all(
+                len(line) == 1 and is_amount_word(line[0]) for line in lines
+            ):
+                continue
+            read = [digits(cell["text"]) for cell in pair]
+            printed = [digits(line[0].text) for line in lines]
+            if read != printed and sorted("".join(read)) == sorted("".join(printed)):
+                for cell, line in zip(pair, lines, strict=True):
+                    cell["text"], cell["position"] = cell_text(line), box_of(line)
 
 
 def label_lines(row: Row, characters: list[Box]) -> list[list[Box]]:
