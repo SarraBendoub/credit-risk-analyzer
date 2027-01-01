@@ -28,6 +28,9 @@ SIDES = [
 ]
 NOTHING = re.compile(r"\bn[ée]ant\b", re.IGNORECASE)
 NOTHING_TWICE = re.compile(r"\bn[ée]ant\b(?:\s+n[ée]ant\b)+", re.IGNORECASE)
+# "Néant." on a line of its own, maybe with words but no number: "Engagements reçus : Néant"
+# is not one.
+SAID_NOTHING = re.compile(r"^[ \t*\-•]*n[ée]ant\b[^\d\n]*$", re.IGNORECASE | re.MULTILINE)
 ESCOMPTE = re.compile(r"escompt", re.IGNORECASE)
 SAID_RECEIVED = re.compile(r"\bre[cç]ue?s?\b|\breceived\b|bénéfici|en faveur de la société", re.I)
 SAID_DISCOUNTED = re.compile(r"escompt|discounted", re.IGNORECASE)
@@ -148,6 +151,33 @@ def meaning_problems(answer: str, results: list[str]) -> list[str]:
                 "donne sa date et ce qui a été décidé."
             )
     return list(dict.fromkeys(problems))
+
+
+def without_nothing(answer: str) -> str:
+    """The answer without a "Néant" left beside the amounts it gives: a small LLM ends a
+    right list of guarantees with it, and the analyst reads that there are none."""
+    if not amounts_in(answer) or not SAID_NOTHING.search(answer):
+        return answer
+    return re.sub(r"\n{3,}", "\n\n", SAID_NOTHING.sub("", answer)).strip()
+
+
+def nothing_problems(answer: str, results: list[str]) -> list[str]:
+    """An answer that says only "Néant" when the passages found give commitments with their
+    amounts, and say "Néant" of none."""
+    if amounts_in(answer) or not SAID_NOTHING.search(answer):
+        return []
+    notes = [note["text"] for note in passages(results)]
+    if any(NOTHING.search(text) for text in notes):
+        return []
+    lines = [
+        line.strip()
+        for text in notes
+        for line in text.split("\n")
+        if re.search(r"\[engagement \w+\]", line) and any(map(is_amount, numbers_of(line)))
+    ]
+    if not lines:
+        return []
+    return ["Ce n'est pas « Néant ». Le document donne : " + " ; ".join(lines[:6]) + "."]
 
 
 DENIAL = re.compile(

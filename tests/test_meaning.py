@@ -5,9 +5,11 @@ import json
 from credit_risk.agent.meaning import (
     denial_problems,
     meaning_problems,
+    nothing_problems,
     with_sides,
     with_state_debts,
     with_wide_overdrafts,
+    without_nothing,
     without_program_words,
 )
 
@@ -106,3 +108,31 @@ def test_a_commitment_received_is_not_denied():
     assert denial_problems("La société n'a aucun engagement reçu.", results, "Lignes")
     nothing = result(with_sides("Engagements donnés\nAval 5 000\nEngagements reçus\nAval Néant"))
     assert not denial_problems("La société n'a aucun engagement reçu.", nothing, "Lignes")
+
+
+MORTGAGES = """1/ Engagements donnés
+* Hypothèques 796 443 346
+2/ Engagements reçus
+*Cautionnements 9 530 000"""
+
+
+def found_note(text: str) -> list[str]:
+    return [json.dumps([{"page": 38, "heading": "NOTE 29", "text": with_sides(text)}])]
+
+
+def test_nothing_is_not_said_beside_the_amounts_given():
+    # Carthage Cement: a right list of guarantees ended with "Néant.".
+    answer = "Hypothèques : 796 443 346 (page 38)\n\nNéant (no information) for the banks."
+    assert without_nothing(answer) == "Hypothèques : 796 443 346 (page 38)"
+    kept = "Donnés : 796 443 346 (page 38)\n- Engagements reçus : Néant"
+    assert without_nothing(kept) == kept
+    assert without_nothing("Néant (page 38).") == "Néant (page 38)."
+
+
+def test_nothing_alone_is_refused_when_the_note_gives_commitments():
+    answer = "No bank names are mentioned in the document.\n\nNéant."
+    [problem] = nothing_problems(answer, found_note(MORTGAGES))
+    assert "796 443 346" in problem
+    # The note itself says "Néant" of something: the answer can be right.
+    assert nothing_problems(answer, found_note(COMMITMENTS)) == []
+    assert nothing_problems("Hypothèques : 796 443 346 (page 38)", found_note(MORTGAGES)) == []

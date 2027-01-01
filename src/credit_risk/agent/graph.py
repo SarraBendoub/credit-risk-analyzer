@@ -31,8 +31,10 @@ from credit_risk.agent.meaning import (
     OVERDRAFTS,
     denial_problems,
     meaning_problems,
+    nothing_problems,
     with_state_debts,
     with_wide_overdrafts,
+    without_nothing,
     without_program_words,
 )
 from credit_risk.agent.sources import SENTENCE, corrected, numbers_of, source_problems
@@ -326,6 +328,7 @@ def problems_of(
     if not invented:
         problems += source_problems(answer, results or [])
         problems += meaning_problems(answer, results or [])
+        problems += nothing_problems(answer, results or [])
     if RECOMMENDS.search(answer):
         problems.append(
             "La réponse recommande une décision de crédit : décris la situation, la décision "
@@ -366,6 +369,7 @@ def written(content: str, results: list[str]) -> str:
     """The answer as the analyst reads it: "21 825 890 [2023]" becomes "21 825 890 (2023)",
     and the amounts get the unit and the page of their source."""
     text = re.sub(r"\[((?:19|20)\d\d)\]", r"(\1)", answer_text(content))
+    text = without_nothing(text)
     return with_state_debts(corrected(with_wide_overdrafts(text, results), results), results)
 
 
