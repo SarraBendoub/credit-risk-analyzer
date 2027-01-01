@@ -6,6 +6,45 @@ Extracts, checks and analyzes Tunisian company financial statements for credit r
 
 Project documents: [scope](docs/scope.md) · [architecture](docs/architecture.md) · [decisions](docs/decisions/) · [data audit](docs/data-audit.md)
 
+## Start the application
+
+Requires [Docker](https://www.docker.com/products/docker-desktop/) and [Ollama](https://ollama.com). Get the local models once:
+
+```powershell
+ollama pull qwen3:4b                          # maps unknown labels, writes the report summary
+ollama pull qwen3:4b-instruct-2507-q4_K_M     # answers the analyst's questions
+ollama pull bge-m3                            # embeds the notes for search
+```
+
+Then start everything:
+
+```powershell
+docker compose up
+```
+
+Open the review screen at http://localhost:8501 and upload a PDF. The first start builds the images and downloads several gigabytes; the next ones do not. Stop with Ctrl+C; the documents and the figures are kept.
+
+| Service | Role | Address |
+|---|---|---|
+| `ui` | Review screen | http://localhost:8501 |
+| `api` | Receives the requests of the screen | http://localhost:8000/docs |
+| `worker` | Reads the uploaded documents | |
+| `migrate` | Creates or updates the tables, then stops | |
+| `db` | PostgreSQL with pgvector | `localhost:5433` (user, password and database: `credit_risk`) |
+| `mlflow` | Experiments and traces of the LLM calls | http://localhost:5000 |
+
+Every address is open to this machine only, because the application has no login.
+
+**NVIDIA GPU:** the worker reads the PDFs on the processor by default, so that it starts on any machine. With a GPU, it is much faster:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up
+```
+
+**After changing the code or getting a new version:** `docker compose up --build`.
+
+**On Linux**, Ollama only listens to the machine itself by default, and the containers cannot reach it: start it with `OLLAMA_HOST=0.0.0.0`, behind a firewall.
+
 ## Development setup
 
 Requires Python 3.12 or newer.
@@ -58,23 +97,20 @@ Settings are read from environment variables starting with `CREDIT_RISK_`, or fr
 
 ## Services
 
-PostgreSQL (with pgvector) and MLflow run in Docker. Start Docker Desktop, then:
+To work on the code, run only PostgreSQL (with pgvector) and MLflow in Docker:
 
 ```powershell
-docker compose up -d     # start the services
-docker compose ps        # check they are running
-docker compose stop      # stop them
+docker compose up -d db mlflow   # start them
+docker compose ps                # check they are running
+docker compose stop              # stop everything
 ```
 
-| Service | Address |
-|---|---|
-| PostgreSQL | `localhost:5433` (user, password and database: `credit_risk`) |
-| MLflow | http://localhost:5000 |
-## Running the application
+## Running the application without Docker
 
-With the services running, start each part in its own terminal (virtual environment activated):
+With these two services running, and the `api`, `worker` and `ui` containers stopped, start each part in its own terminal (virtual environment activated):
 
 ```powershell
+alembic upgrade head                        # creates or updates the tables
 uvicorn credit_risk.api.main:app --reload --reload-dir src   # the API; try it at http://localhost:8000/docs
 python -m credit_risk.worker                # processes the uploaded documents
 python -m credit_risk.watch                 # shows the jobs in progress, refreshed every 2 seconds

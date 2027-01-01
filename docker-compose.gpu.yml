@@ -1,0 +1,16 @@
+# The worker on an NVIDIA GPU, much faster on long documents and scans:
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up
+
+services:
+  worker:
+    image: credit-risk-app-gpu
+    build:
+      args:
+        TORCH_INDEX: https://download.pytorch.org/whl/cu132
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
