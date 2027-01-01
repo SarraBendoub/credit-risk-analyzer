@@ -127,7 +127,7 @@ def show(metrics: dict, language: str) -> None:
     if not metrics["documents"]:
         st.info(text(language, "no_document"))
         return
-    steps_side, calls_side = st.columns([3, 2], gap="large")
+    steps_side, calls_side = st.columns([3, 2], gap="small")
     with steps_side:
         st.subheader(text(language, "monitoring.steps"))
         st.dataframe(steps_table(metrics["steps"], language), hide_index=True, width="stretch")

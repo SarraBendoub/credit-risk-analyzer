@@ -39,5 +39,5 @@ COPY pyproject.toml README.md ./
 COPY src src
 # The import fails the build when the screen starts to need a library missing above.
 RUN pip install --no-deps . \
-    && python -c "import credit_risk.ui.client, credit_risk.ui.review, credit_risk.ui.design"
+    && python -c "import credit_risk.ui.client, credit_risk.ui.review, credit_risk.ui.design, credit_risk.ui.monitoring"
 CMD ["streamlit", "run", "src/credit_risk/ui/app.py", "--server.address=0.0.0.0", "--server.headless=true"]
