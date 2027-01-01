@@ -573,3 +573,35 @@ def test_several_notes_stuck_to_a_label_are_left_out():
     finder = FieldFinder(get_statement_type("non_financial"), "income_statement")
     assert not finder.knows("Charges de personnel 211 22")
     assert finder.knows(STUCK_NOTE.sub("", "Charges de personnel 211 22"))
+
+
+def test_a_plural_or_an_apostrophe_lost_does_not_hide_a_label():
+    finder = FieldFinder(get_statement_type("non_financial"), "income_statement")
+    assert finder.find("RESULTAT DES ACTIVITES ORDINAIRE AVANT IMPOT")[0] == "profit_before_tax"
+    finder = FieldFinder(get_statement_type("non_financial"), "cash_flow_statement")
+    assert finder.find("Trésorerie à la clôture de lexercice")[0] == "cash_at_end"
+
+
+def test_notes_written_with_a_spaced_dash_are_notes():
+    mapping = assets(["Stocks", "A - 4", "102 092 300", "112 903 881"])  # City Cars
+    assert values_of(mapping) == {"inventories": Decimal("102092300")}
+
+
+def test_an_abbreviated_provision_is_followed_by_the_net_row():
+    mapping = assets(  # AeTECH
+        ["Stocks", "", "1 175 846", "1 162 049"],
+        ["Prov : Stocks", "", "(682 346)", "(646 609)"],
+        ["", "3", "493 501", "515 440"],
+    )
+    assert values_of(mapping) == {"inventories": Decimal("493501")}
+
+
+def test_the_part_of_the_group_comes_before_the_result_of_the_whole():
+    rows = table(  # Délice
+        ["Résultat Net de l'exercice", "104 578 028", "100 839 566"],
+        ["Part revenant aux intérêts minoritaires", "(3 564 657)", "(3 058 199)"],
+        ["Résultat net consolidé (part revenant au groupe)", "101 013 371", "97 781 367"],
+    )
+    mapping = map_statements([(4, "income_statement", [rows], TWO_YEARS)], NON_FINANCIAL)
+    assert values_of(mapping)["net_income"] == Decimal("101013371")
+    assert {row.reason for row in mapping.unmatched} == {DUPLICATE}

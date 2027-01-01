@@ -37,6 +37,7 @@ statements:
       - Amt  # "Amt/dép. immobilisations incorporelles" (Land'Or)
       - Provision
       - Provisions
+      - Prov  # "Prov : Stocks" (AeTECH)
       - Dépréciation
       - Dépréciations
       - Dép  # "Dép. sur créances clients" (Land'Or)
@@ -74,6 +75,7 @@ statements:
             synonyms:
               - Total des clients et comptes rattachés
               - Clients et comptes rattachés nets
+              - Clients
           - id: other_current_assets
             label: Autres actifs courants
             synonyms: [Autres actifs courants nets]
@@ -144,9 +146,11 @@ statements:
               - Total des capitaux propres
               - Total des capitaux propres après résultat
               - Total des capitaux propres - part du groupe
+              - Total capitaux propres consolidés
               - Capitaux propres part du groupe
               - Total des capitaux propres avant affectation du résultat
               - Total capitaux propres avant affectation
+              - Total capitaux propres avant affectation du résultat
               - Total des capitaux propres avant affectation résultat
               - Total des capitaux propres consolidés avant affectation
               - Capitaux propres avant affectation
@@ -154,6 +158,7 @@ statements:
               - Total des capitaux propres après résultat de la période
           - id: minority_interests
             label: Total des intérêts minoritaires
+            synonyms: [Intérêts des minoritaires]
             optional: true
       - id: non_current_liabilities
         name: Non-current liabilities
@@ -226,6 +231,7 @@ statements:
               - Revenus nets
               - Total des revenus
               - Ventes, travaux et services
+              - Prestations de services et ventes
               - Ventes de biens immobiliers  # a property developer (Essoukna)
           - id: other_operating_income
             label: Autres produits d'exploitation
@@ -352,6 +358,7 @@ statements:
             # Consolidated statements. A charge or a gain: its sign says nothing about the
             # way the document prints its charges.
             label: Impôts sur les bénéfices différés
+            synonyms: [Impôts différés]
             expense: true
             net: true
             optional: true
@@ -388,12 +395,18 @@ statements:
             # printed positive when it is taken off, even beside negative charges.
             label: Intérêts minoritaires
             optional: true
+          - id: minority_share
+            # The same part, printed as a charge under the result of the whole (Délice).
+            label: Part revenant aux intérêts minoritaires
+            expense: true
+            optional: true
           - id: net_income
             label: Résultat net de l'exercice
             synonyms:
               - Résultat net
               - Résultat net consolidé de l'exercice
               - Résultat consolidé - part du groupe
+              - Résultat net consolidé (part revenant au groupe)
               - Résultat revenant à la société consolidante
               - Résultat net de la période
               - Résultat après modifications comptables
@@ -445,6 +458,11 @@ statements:
               - Flux de trésorerie provenant du financement
               - Flux de trésorerie liés aux opérations de financement
               - Total des flux de trésorerie liés aux opérations de financement
+          - id: short_term_investment_cash_flow
+            # A fourth flow some statements print (Délice, GIF Filter).
+            label: Flux de trésorerie provenant des activités de placement
+            synonyms: [Flux de trésorerie provenant des activités de placements]
+            optional: true
           - id: exchange_rate_effect
             label: Incidence des variations des taux de change sur les liquidités et équivalents de liquidités
             optional: true
@@ -544,9 +562,11 @@ checks:
     right: profit_before_tax - income_tax - deferred_tax - profit_contributions
     tolerance: 1
   - id: net_income_adds_up
-    description: Net income equals profit after tax plus extraordinary items
+    description: >-
+      Net income equals profit after tax plus extraordinary items, minus the part of the
+      minority interests
     left: net_income
-    right: profit_after_tax + extraordinary_items
+    right: profit_after_tax + extraordinary_items - minority_share
     tolerance: 1
   - id: integrated_result_adds_up
     description: The result of the integrated companies equals profit before tax minus the taxes
@@ -566,9 +586,11 @@ checks:
     right: equity_net_income
     tolerance: 1
   - id: cash_change_adds_up
-    description: Change in cash equals the sum of the three cash flows
+    description: Change in cash equals the sum of the cash flows
     left: cash_change
-    right: operating_cash_flow + investing_cash_flow + financing_cash_flow + exchange_rate_effect
+    right: >-
+      operating_cash_flow + investing_cash_flow + financing_cash_flow
+      + short_term_investment_cash_flow + exchange_rate_effect
     tolerance: 1
   - id: cash_change_matches_balances
     description: Change in cash equals cash at the end minus cash at the beginning

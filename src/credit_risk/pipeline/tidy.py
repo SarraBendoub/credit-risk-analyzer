@@ -35,6 +35,7 @@ MIN_CONFIRMED = 1000  # a sum of smaller amounts can be right by chance
 MIN_NOT_A_NOTE = 100
 MIN_SECTION_LABELS = 3
 MIN_STUCK_NOTES = 3
+DASHES = ("-", "–", "—", "−")
 STUCK_NOTE = re.compile(r"(\d{1,2}) (\d{1,3}(?: \d{3})*)")  # "13 3 936 920"
 
 
@@ -44,6 +45,8 @@ def tidy_tables(tables: list[dict], characters: list[Box] | None = None) -> None
     for table in tables:
         rows = rows_of_cells(table)
         if characters:
+            rows = realign_rows(rows)
+            fill_lost_rows(rows, characters)
             return_digits(rows, characters)
             swap_label_pieces(rows, characters)
             move_label_ends(rows, characters)
@@ -51,6 +54,7 @@ def tidy_tables(tables: list[dict], characters: list[Box] | None = None) -> None
             rows = part_notes(rows, characters)
         else:
             rows = part_stuck_notes(rows)
+            part_two_amounts(rows)
         for row in rows:
             for cell in row.values():
                 cell["text"] = RULE.sub(" ", cell["text"]).strip()
@@ -109,6 +113,81 @@ def amount_of(text: str) -> Decimal | None:
         return None
 
 
+def realign_rows(rows: list[Row]) -> list[Row]:
+    """Put the amounts back beside the label printed at their height. Where a net row has no
+    label, the table model can give it the label below, and shift every row down to the next
+    gap (City Cars): "Actifs courants" then held the total of the line above."""
+
+    def middle(cell: dict) -> float:
+        return (cell["position"][1] + cell["position"][3]) / 2
+
+    def apart(one: dict, other: dict) -> bool:
+        return one["position"][3] <= other["position"][1]
+
+    if any(not cell.get("position") for row in rows for cell in row.values()):
+        return rows
+    shifted = [
+        0 in row and len(row) > 1 and all(apart(cell, row[0]) for c, cell in row.items() if c)
+        for row in rows
+    ]
+    if not any(shifted):
+        return rows
+    result: list[Row] = []
+    for index, row in enumerate(rows):
+        pieces = [row]
+        if shifted[index]:
+            pieces = [{c: cell for c, cell in row.items() if c}, {0: row[0]}]
+        for piece in pieces:
+            above = result[-1] if result else {}
+            if (
+                (shifted[index] or (index and shifted[index - 1]))
+                and above
+                and not set(above) & set(piece)
+                and all(
+                    abs(middle(a) - middle(b)) <= 3 for a in above.values() for b in piece.values()
+                )
+            ):
+                result[-1] = above | piece
+            else:
+                result.append(piece)
+    return result
+
+
+def fill_lost_rows(rows: list[Row], characters: list[Box]) -> None:
+    """Read again on the page a row of which only the note was kept: the last line of a table,
+    "TRÉSORERIE À LA CLÔTURE DE L'EXERCICE", cut by the model (City Cars)."""
+    edges = {}  # the right edge of each column of amounts
+    for column in {column for row in rows for column in row if column}:
+        rights = [
+            row[column]["position"][2]
+            for row in rows
+            if column in row and row[column].get("position") and is_amount(row[column]["text"])
+        ]
+        if len(rights) >= 3:
+            edges[column] = median(rights)
+    for row in rows:
+        if len(row) != 1 or 0 in row:
+            continue
+        (note,) = row.values()
+        if not note.get("position") or is_amount(note["text"]) or WORDS.search(note["text"]):
+            continue
+        left, top, right, bottom = note["position"]
+        lines = lines_in([0, top, float("inf"), bottom], characters)
+        if len(lines) != 1:
+            continue
+        found: dict[int, list[Box]] = {}
+        for word in lines[0]:
+            if word.right <= left:
+                found.setdefault(0, []).append(word)
+            elif word.left >= right and is_amount_word(word) and edges:
+                column = min(edges, key=lambda c: abs(edges[c] - word.right))
+                if abs(edges[column] - word.right) <= 10:
+                    found.setdefault(column, []).append(word)
+        if 0 in found and set(found) == {0} | set(edges):
+            for column, words in found.items():
+                row[column] = {**note, "text": cell_text(words), "position": box_of(words)}
+
+
 def return_digits(rows: list[Row], characters: list[Box]) -> None:
     """Put back on its row the first digit of an amount that was read on the next one:
     "699" above "1 101 621", printed "1 699" above "101 621" (Office Plast)."""
@@ -120,8 +199,10 @@ def return_digits(rows: list[Row], characters: list[Box]) -> None:
             lefts, tops, rights, bottoms = zip(*(cell["position"] for cell in pair), strict=True)
             place = [min(lefts), min(tops), max(rights), max(bottoms)]
             lines = lines_in(place, characters)
+            # A dash is an amount too: "- 526" above "39 107", printed "-" above "39 107 526".
             if len(lines) != 2 or not all(
-                len(line) == 1 and is_amount_word(line[0]) for line in lines
+                len(line) == 1 and (is_amount_word(line[0]) or line[0].text in DASHES)
+                for line in lines
             ):
                 continue
             read = [digits(cell["text"]) for cell in pair]
@@ -308,6 +389,43 @@ def part_stuck_notes(rows: list[Row]) -> list[Row]:
         }
         parted[index][2] = {**cell, "text": amount, "position": after}
     return parted
+
+
+def part_two_amounts(rows: list[Row]) -> None:
+    """Give back its amount to an empty cell when the next one holds both: "96 719 928 75 936
+    408" (Simpar, scanned). Only when the thousands allow a single way to part them."""
+    for column in sorted({column for row in rows for column in row if column}):
+        beside = [row[column] for row in rows if column in row and is_amount(row[column]["text"])]
+        edges = [cell["position"][2] for cell in beside if cell.get("position")]
+        for row in rows:
+            if column in row or column + 1 not in row or len(beside) < 3:
+                continue
+            cell = row[column + 1]
+            pair = two_amounts(cell["text"])
+            if not pair:
+                continue
+            place = cell.get("position") if edges else None
+            edge = median(edges) if edges else 0
+            if place and not place[0] < edge < place[2]:
+                continue
+            row[column] = {**cell, "text": pair[0]}
+            row[column + 1] = {**cell, "text": pair[1]}
+            if place:
+                row[column]["position"] = [place[0], place[1], edge, place[3]]
+                row[column + 1]["position"] = [edge, *place[1:]]
+
+
+def two_amounts(text: str) -> tuple[str, str] | None:
+    """The two amounts of a cell, None when it is one amount or can be parted in several ways."""
+    groups = text.split()
+    if is_amount(text):
+        return None
+    ways = [(" ".join(groups[:count]), " ".join(groups[count:])) for count in range(1, len(groups))]
+    ways = [
+        way for way in ways
+        if all(is_amount(part) and abs(amount_of(part)) >= MIN_CONFIRMED for part in way)
+    ]  # fmt: skip
+    return ways[0] if len(ways) == 1 else None
 
 
 def join_cells(first: dict, second: dict) -> dict:

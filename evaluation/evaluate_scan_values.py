@@ -11,7 +11,7 @@ before, of which the 19 most needed lines were read by eye.
 
     python evaluation/evaluate_scan_values.py             # the three scans
     python evaluation/evaluate_scan_values.py servicom    # one of them
-    python evaluation/evaluate_scan_values.py --new [mip] [--llm qwen2.5:7b]
+    python evaluation/evaluate_scan_values.py --new [mip] [--llm qwen3:4b]
 """
 
 import argparse

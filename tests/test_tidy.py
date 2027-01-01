@@ -324,3 +324,52 @@ def test_real_statements_are_tidied(name, number, amount, label):
     page = read_pdf(str(path), number, number)[number]
     rows = [row for read in page.tables for row in texts(read) if amount in row]
     assert rows and rows[0][0].startswith(label)
+
+
+def test_amounts_read_beside_the_next_label_go_back_to_their_own():
+    # City Cars: a net row without label took the label below, and shifted the next rows.
+    page = Page()
+    rows = [("Provisions", "29 069"), ("", "112 874 812"), ("Clients", "15 959 950")]
+    places = [
+        (page.print(0, 20 * i, label) if label else None, page.print(300, 20 * i, amount))
+        for i, (label, amount) in enumerate(rows)
+    ]
+    read = {
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+            cell(0, 0, "Provisions", places[0][0]),
+            cell(0, 1, "29 069", places[0][1]),
+            cell(1, 0, "Clients", places[2][0]),
+            cell(1, 1, "112 874 812", places[1][1]),
+            cell(2, 1, "15 959 950", places[2][1]),
+        ],
+    }
+    tidy_tables([read], page.characters)
+    assert texts(read) == [list(row) for row in rows]
+
+
+def test_a_row_cut_down_to_its_note_is_read_again_on_the_page():
+    page = Page()
+    rows = [["Ventes", "R-1", "1 000"], ["Achats", "R-2", "2 000"], ["Frais", "R-3", "3 000"]]
+    rows.append(["Total", "R-4", "6 000"])
+    cells = []
+    for index, row in enumerate(rows):
+        for column, text in enumerate(row):
+            place = page.print(200 * column, 20 * index, text)
+            if index < 3 or column == 1:
+                cells.append(cell(index, column, text, place))
+    read = {"rows": 4, "columns": 3, "cells": cells}
+    tidy_tables([read], page.characters)
+    assert texts(read) == rows
+
+
+def test_two_amounts_in_one_cell_are_parted_when_there_is_one_way_only():
+    rows = [["Emprunts", "34 976 060", "27 746 669"]] * 3  # Simpar
+    assert tidied(*rows, ["TOTAL", "", "96 719 928 75 936 408"])[-1] == [
+        "TOTAL",
+        "96 719 928",
+        "75 936 408",
+    ]
+    several = ["TOTAL", "", "21 718 975 561 292 100"]
+    assert tidied(*rows, several)[-1] == several

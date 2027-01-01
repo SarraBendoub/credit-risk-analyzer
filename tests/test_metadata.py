@@ -323,3 +323,9 @@ def test_period_end_falls_back_on_the_first_column():
 
 def test_no_company_name_when_page_one_is_not_a_cover():
     assert company_name("Bilan\nActifs 2024 2023\nStocks 1 000 900") is None
+
+
+def test_a_header_cell_repeated_over_two_columns_counts_once():
+    # SIAME: both dates were read as one cell over the two columns.
+    page = "| | Notes | 31/12/2024 31/12/2023 | 31/12/2024 31/12/2023 |\n| Stocks | 2.1 | 10 | 9 |"
+    assert header_columns(page, DEC_2024) == columns((REAL, DEC_2024), (REAL, DEC_2023))

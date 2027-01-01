@@ -25,7 +25,9 @@ TRAILING_MARKS = re.compile(r"(\s*\(\*\)|[\s:.,;])+$")
 APOSTROPHES = re.compile(r"[’‘ʼ´`]")
 # "provenant de (affecté à) l'exploitation", "des (affectés aux) activités": the other way the
 # flow can go, printed between brackets.
-OTHER_WAY = re.compile(r"\bde?s? \(affecte?e?s? (a|aux)\)")
+OTHER_WAY = re.compile(r"\bde?s? \(affecte?e?s? (a|aux) ?\)")
+# "Résultat d'exploitation (I - II)": how the line is calculated (SIAME).
+ROMAN_FORMULA = re.compile(r"\( ?[ivx]+(?: ?[-+] ?[ivx]+)+ ?\)")
 # "affectés au <provenant du> financement": the words between < > are an alternative.
 ALTERNATIVE = re.compile(r"\s*<[^>]*>")
 
@@ -44,6 +46,7 @@ def normalize_label(text: str) -> str:
     text = ALTERNATIVE.sub("", text)
     text = re.sub(r"\s+", " ", text)
     text = OTHER_WAY.sub(lambda found: "des" if found[1] == "aux" else "de", text)
+    text = ROMAN_FORMULA.sub("", text)
     text = LEADING_SIGNS.sub("", text)
     text = TRAILING_MARKS.sub("", text)
     return re.sub(r"\s+", " ", text).strip()

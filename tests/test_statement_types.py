@@ -377,3 +377,24 @@ def test_net_income_adds_up_with_extraordinary_items():
     values = {"profit_after_tax": 1_000.0, "extraordinary_items": -200.0, "net_income": 800.0}
     assert check("net_income_adds_up", values)
     assert not check("net_income_adds_up", values | {"net_income": 1_000.0})
+
+
+def test_normalize_label_ignores_how_a_line_is_calculated():
+    assert normalize_label("RESULTAT D'EXPLOITATION ( I -II )") == "resultat d'exploitation"
+    assert normalize_label("Flux de trésorerie provenant de (affectés à ) l'exploitation") == (
+        "flux de tresorerie provenant de l'exploitation"
+    )
+
+
+def test_the_part_of_the_minority_interests_explains_the_net_income():
+    # Délice prints it as a charge, between the result of the whole and the group's.
+    values = NON_FINANCIAL.values_for_formulas(
+        {
+            "net_financial_expenses": -19_691_634,
+            "profit_after_tax": 104_578_028,
+            "minority_share": -3_564_657,
+            "net_income": 101_013_371,
+        }
+    )
+    (check,) = [item for item in NON_FINANCIAL.checks if item.id == "net_income_adds_up"]
+    assert evaluate(check.left, values) == evaluate(check.right, values)

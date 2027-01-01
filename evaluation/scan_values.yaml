@@ -172,6 +172,7 @@
     operating_cash_flow: [-310729, -1504784]
     investing_cash_flow: [83841, -333211]
     financing_cash_flow: [-805287, 1552789]
+    short_term_investment_cash_flow: [53437, 134977]
     cash_change: [-978738, -150229]
     cash_at_beginning: [-1338769, -1188540]
     cash_at_end: [-2317508, -1338769]

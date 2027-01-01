@@ -69,6 +69,7 @@ COLUMN_KEYWORD = (
     r"|(?P<pro_forma>pro[\s\-]?forma)"
     r"|(?P<variation>variations?|\bvar\b\.?)"  # "Var." (GIF Filter scan)
 )
+DATE_ALONE = re.compile(re.sub(r"\?P<\w+>", "?:", DATE))
 HEADER_TOKEN = re.compile(rf"{DATE}|{COLUMN_KEYWORD}")
 # "Exercice de 12 mois clos le 31 Décembre 2025" (Cellcom): a length, not an amount.
 DURATION = re.compile(r"\b\d{1,2} mois\b")
@@ -204,6 +205,19 @@ def without_spanning_title(line: str) -> str:
     return line
 
 
+def without_repeated_header(line: str) -> str:
+    """A table row where the cell that holds all the dates is written once: a header read as
+    one cell over two columns is repeated in each ("31/12/2024 31/12/2023", SIAME)."""
+    if not line.lstrip().startswith("|"):
+        return line
+    kept: list[str] = []
+    for cell in (cell.strip() for cell in line.strip().strip("|").split("|")):
+        if kept and cell == kept[-1] and len(re.findall(DATE_ALONE, plain(cell))) > 1:
+            continue
+        kept.append(cell)
+    return "| " + " | ".join(kept) + " |"
+
+
 def merged_rows(page: str) -> str:
     """The table rows whose cells all hold the same text, each written once."""
     merged = []
@@ -245,7 +259,7 @@ def header_columns(page: str, default_period: date | None) -> list[Column] | Non
     décembre 2020 ... en date du 26 décembre 2022", GIF Filter): the rows of the tables are
     read first.
     """
-    lines = [without_spanning_title(line) for line in page.splitlines()]
+    lines = [without_repeated_header(without_spanning_title(line)) for line in page.splitlines()]
     in_tables = "\n".join(line for line in lines if line.lstrip().startswith("|"))
     return (
         columns_in(lines_of(in_tables), default_period)
