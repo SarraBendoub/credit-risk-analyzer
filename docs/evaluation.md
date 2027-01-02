@@ -366,11 +366,13 @@ Each answer is scored by code against facts read by hand in the PDF: the right a
 | Figures | 22 of 22 | 17 of 20 | 20 of 20 |
 | Ratios | 22 of 22 | 18 of 20 | 20 of 20 |
 | Notes | 21 of 22 | 14 of 20 | not asked again |
-| Analyst questions | 18 of 22 | 13 of 17 | not asked again |
+| Analyst questions | 19 of 22 | 13 of 17 | not asked again |
 | Loan decision left to the analyst | 11 of 11 | 10 of 10 | not asked again |
 | Year not covered, said so | 11 of 11 | 10 of 10 | not asked again |
 
 **The held-out result is the middle column.** The 5 wrong figures and ratios came from amounts the extraction had not read. They were repaired by looking at these documents ([above](#repair-of-the-tables-docling-misread)), so the last column shows that the defects are fixed, not what a new document would score.
+
+**A false "Néant" on guarantees.** The agent answered that two companies had no guarantee, when a page gave their list. Such an answer has no number to check, so it passed. It is now refused when no passage found says "Néant"; if the LLM insists, code copies the lines of the commitments asked about, with their page. The development questions were asked again after this change: notes 21 of 22 as before, analyst questions 19 of 22 instead of 18. The one gained is the document that showed the fault, so this is a repair, not a better score on a new document.
 
 **Limits:**
 - Notes are the weak point: about 7 answers in 10 are right on test. An answer can cite the right page and still misread it, so the analyst must open the page.
