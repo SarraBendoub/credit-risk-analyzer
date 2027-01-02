@@ -1,6 +1,6 @@
 # Evaluation
 
-How each technical choice was measured. Every run is logged in MLflow with its settings and scores, so the comparisons can be opened side by side in the MLflow interface. The evaluation documents, the development/test split and the simulated scans are described in [architecture.md, section 9](architecture.md#9-quality-evaluation-and-monitoring).
+How each technical choice was measured. Every run is logged in MLflow with its settings, its scores and the version of its documents (tag `data_version`), so the comparisons can be opened side by side in the MLflow interface. The evaluation documents, the development/test split and the simulated scans are described in [architecture.md, section 9](architecture.md#9-quality-evaluation-and-monitoring).
 
 | Choice | MLflow experiment | Script | Chosen |
 |---|---|---|---|

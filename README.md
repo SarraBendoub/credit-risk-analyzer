@@ -153,6 +153,17 @@ python -m pytest -m real_pdfs
 
 Run them before changing how documents are read.
 
+**Evaluation documents.** They are versioned with [DVC](https://dvc.org): the repository holds their fingerprint (`data.dvc`), and each evaluation run in MLflow is tagged with it, so that two scores are compared on the same documents. The files are kept in a store on the development machine, so `dvc pull` works only where this store is:
+
+```powershell
+python -m pip install dvc
+dvc remote add --local -d store <folder of the store>
+dvc pull                       # restores data/
+dvc add data; dvc push         # after adding documents, then commit data.dvc
+```
+
+To run the evaluations elsewhere, download the public statements named in `evaluation/documents.yaml` into `data/`.
+
 ## Configuration
 
 Settings are read from environment variables starting with `CREDIT_RISK_`, or from a `.env` file. Copy `.env.example` to `.env` and change what you need. The defaults work for local development.
