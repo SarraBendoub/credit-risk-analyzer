@@ -27,6 +27,13 @@ AUDIT_TITLE = re.compile(
     r"|(mesdames,? (et )?)?messieurs les actionnaires)"
 )
 AUDIT_TITLE_LINES = 8
+# "2- Fondement de l'opinion avec réserve": a heading only an auditor's report has. It finds
+# a report whose title is damaged by the OCR or printed in the middle of a page.
+AUDIT_BASIS = re.compile(
+    r"^\W*(?:(?:\d{1,2}|[IVX]{1,4})\W+)?fondement\s+de\s+l\W?\s*opinion.{0,30}$", re.IGNORECASE
+)
+# Notes printed again after the auditor's report.
+MORE_NOTES = re.compile(r"^\W*notes? compl[ée]mentaires?\b", re.IGNORECASE)
 # "X. EVENEMENTS POSTERIEURS": the last note, printed above the title of the auditor's report.
 NOTE_TITLE = re.compile(r"^[IVX]{1,5}\s*[.\-–)]\s*\S")
 
@@ -108,6 +115,11 @@ def is_audit_report(lines: list[str]) -> bool:
     return any(AUDIT_TITLE.match(normalize_label(line)) for line in lines[:AUDIT_TITLE_LINES])
 
 
+def basis_line(lines: list[str]) -> int | None:
+    """The line of the page with the heading "Fondement de l'opinion"."""
+    return next((n for n, line in enumerate(lines) if AUDIT_BASIS.match(line)), None)
+
+
 def starts_with_a_note(lines: list[str]) -> bool:
     """Say whether the page opens with the title of a note."""
     return bool(lines) and bool(NOTE_TITLE.match(lines[0])) and "rapport" not in lines[0].lower()
@@ -120,7 +132,8 @@ def classify_pages(texts: list[str], statement_type: StatementType) -> list[str]
        MIN_FIELDS), and on the following pages that continue it.
     2. The auditor's report, which starts with recognizable words, runs until
        the next statement page or the end: "other". A page that opens with the last
-       note and holds the start of the report stays with the notes.
+       note and holds the start of the report stays with the notes, as a page where
+       the report starts after its first lines. Notes printed after the report are notes.
     3. Pages before the first statement (cover, contents) are "other"; the
        remaining pages after it are "notes".
     """
@@ -154,8 +167,12 @@ def classify_pages(texts: list[str], statement_type: StatementType) -> list[str]
         if kinds[number] is not None:
             in_audit_report = False
             continue
-        shared = not in_audit_report and starts_with_a_note(lines)
-        in_audit_report = in_audit_report or is_audit_report(lines)
+        if lines and MORE_NOTES.match(lines[0]):
+            in_audit_report = False
+        basis = basis_line(lines)
+        late = not is_audit_report(lines) and basis is not None and basis >= AUDIT_TITLE_LINES
+        shared = not in_audit_report and (starts_with_a_note(lines) or late)
+        in_audit_report = in_audit_report or is_audit_report(lines) or basis is not None
         other = (in_audit_report and not shared) or number < first_statement
         kinds[number] = OTHER if other else NOTES
     return kinds

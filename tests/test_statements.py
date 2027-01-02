@@ -193,3 +193,25 @@ Les états financiers sont arrêtés par le conseil d'administration.
 RAPPORT GENERAL DU COMMISSAIRE AUX COMPTES"""
     kinds = classify_pages([*DOCUMENT[:6], last, "Responsabilités de l'auditeur"], NON_FINANCIAL)
     assert kinds[-2:] == [NOTES, OTHER]
+
+
+def test_an_auditor_report_is_found_by_its_heading_on_the_opinion():
+    # ARTES: the report starts under the last note; Elbene: its title is damaged by the OCR.
+    shared = "\n".join([f"La note continue, ligne {n} du texte." for n in "abcdefghij"])
+    shared += "\nFondement de l'opinion\nNous avons effectué notre audit selon les normes."
+    damaged = "## OBJFT : RAPORT GENFRAL\n## 2-Fondement de l'opinion avec réserves\nNous avons..."
+    for first, kind in ((shared, NOTES), (damaged, OTHER)):
+        pages = [COVER, ASSETS, LIABILITIES, INCOME, CASH_FLOW, NOTES_START, first, AUDIT_NEXT]
+        assert classify_pages(pages, NON_FINANCIAL)[-2:] == [kind, OTHER]
+
+
+def test_notes_printed_after_the_auditor_report_are_notes():
+    more = "Notes complémentaires aux notes aux états financiers\nLes transactions en devises..."
+    pages = [COVER, ASSETS, LIABILITIES, INCOME, CASH_FLOW, AUDIT_START, AUDIT_NEXT, more, "Suite"]
+    assert classify_pages(pages, NON_FINANCIAL)[-4:] == [OTHER, OTHER, NOTES, NOTES]
+
+
+def test_an_opinion_named_in_a_note_is_not_a_report():
+    note = "Le fondement de l'opinion des auditeurs fait référence à un litige avec un client."
+    pages = [COVER, ASSETS, LIABILITIES, INCOME, CASH_FLOW, NOTES_START, note]
+    assert classify_pages(pages, NON_FINANCIAL)[-1] == NOTES
