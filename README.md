@@ -41,7 +41,7 @@ flowchart LR
 
 The most important choice is that **the AI never gives the figures of the tables**. It only says what a row means, for example "this row is the revenue". Normal code then reads the amount in the table. So the AI cannot invent a figure.
 
-After that, accounting rules check the result. For example, total assets must be equal to equity plus liabilities. If not, the analyst sees an alert.
+After that, 17 accounting rules check the result. For example, total assets must be equal to equity plus liabilities. The number of failed rules for each document is on the monitoring page. The review screen does not show yet which figure is concerned.
 
 ## Results
 
@@ -51,7 +51,7 @@ The real test is a document the application has never seen. I used 10 new ones, 
 |---|---|---|
 | **90%** | 8% | 2% |
 
-All the wrong figures were flagged by an accounting check. My target was 95%, so it is not reached yet, and the analyst still has to check each page.
+Every wrong figure made an accounting rule fail. My target was 95%, so it is not reached yet, and the analyst still has to check each page.
 
 For the questions, on 10 test documents:
 
