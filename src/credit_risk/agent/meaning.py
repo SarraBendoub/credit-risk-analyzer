@@ -33,6 +33,7 @@ NOTHING_TWICE = re.compile(r"\bn[ée]ant\b(?:\s+n[ée]ant\b)+", re.IGNORECASE)
 SAID_NOTHING = re.compile(r"^[ \t*\-•]*n[ée]ant\b[^\d\n]*$", re.IGNORECASE | re.MULTILINE)
 ESCOMPTE = re.compile(r"escompt", re.IGNORECASE)
 SAID_RECEIVED = re.compile(r"\bre[cç]ue?s?\b|\breceived\b|bénéfici|en faveur de la société", re.I)
+ASKED_GIVEN = re.compile(r"\bdonn|accord|\bgive|\bgave\b|\bgiven\b", re.IGNORECASE)
 SAID_DISCOUNTED = re.compile(r"escompt|discounted", re.IGNORECASE)
 GUARANTEE = re.compile(r"garanti|hypoth|nantissement|guarantee|mortgage", re.IGNORECASE)
 STATE_DEBT = re.compile(
@@ -161,23 +162,50 @@ def without_nothing(answer: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", SAID_NOTHING.sub("", answer)).strip()
 
 
+def commitment_lines(results: list[str]) -> list[tuple[str, str, int]]:
+    """The lines of commitments with an amount in the passages found: text, side, page."""
+    found = []
+    for note in passages(results):
+        for line in note["text"].split("\n"):
+            side = re.search(r"\s*\[(engagement \w+)\]", line)
+            if side and any(map(is_amount, numbers_of(line))):
+                found.append((line.replace(side.group(), "").strip(), side.group(1), note["page"]))
+    return found
+
+
 def nothing_problems(answer: str, results: list[str]) -> list[str]:
-    """An answer that says only "Néant" when the passages found give commitments with their
-    amounts, and say "Néant" of none."""
-    if amounts_in(answer) or not SAID_NOTHING.search(answer):
+    """An answer that says only "Néant" when no passage found says it. The analyst would read
+    that there are no guarantees, when the document gives them, maybe on a page not read."""
+    if amounts_in(answer) or not SAID_NOTHING.search(PAGE.sub("", answer)):
         return []
-    notes = [note["text"] for note in passages(results)]
-    if any(NOTHING.search(text) for text in notes):
+    if any(NOTHING.search(note["text"]) for note in passages(results)):
         return []
-    lines = [
-        line.strip()
-        for text in notes
-        for line in text.split("\n")
-        if re.search(r"\[engagement \w+\]", line) and any(map(is_amount, numbers_of(line)))
-    ]
+    lines = commitment_lines(results)
     if not lines:
-        return []
-    return ["Ce n'est pas « Néant ». Le document donne : " + " ; ".join(lines[:6]) + "."]
+        return [
+            "Aucun passage ne dit « Néant ». Ne l'écris pas : dis que l'information n'est pas "
+            "dans les passages lus."
+        ]
+    # Some lines of each side: the received ones often come after many given ones.
+    received = [f"{text} [{side}]" for text, side, _ in lines if side == RECEIVED]
+    others = [f"{text} [{side}]" for text, side, _ in lines if side != RECEIVED]
+    return [
+        "Ce n'est pas « Néant ». Le document donne : " + " ; ".join(others[:4] + received[:8]) + "."
+    ]
+
+
+def quoted_commitments(question: str, results: list[str], language: str = "fr") -> str | None:
+    """The lines of the document on the commitments asked about, copied by code: the answer
+    when the LLM insists that there are none. None when the passages have no such line."""
+    lines = commitment_lines(results)
+    received, given = SAID_RECEIVED.search(question), ASKED_GIVEN.search(question)
+    if bool(received) != bool(given):
+        lines = [line for line in lines if line[1] == (RECEIVED if received else GIVEN)]
+    if not lines:
+        return None
+    intro = "The document gives:" if language == "en" else "Le document donne :"
+    listed = dict.fromkeys(f"- {text} – {side} (page {page})" for text, side, page in lines)
+    return "\n".join([intro, "", *listed])
 
 
 DENIAL = re.compile(

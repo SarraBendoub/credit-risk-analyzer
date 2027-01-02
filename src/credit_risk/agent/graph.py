@@ -32,6 +32,7 @@ from credit_risk.agent.meaning import (
     denial_problems,
     meaning_problems,
     nothing_problems,
+    quoted_commitments,
     with_state_debts,
     with_wide_overdrafts,
     without_nothing,
@@ -625,6 +626,14 @@ class DocumentAgent:
         if state["attempts"] + 1 < ATTEMPTS:
             problems += denial_problems(draft, state["results"], tools.LINES)
         if problems and state["attempts"] + 1 >= ATTEMPTS:
+            if nothing_problems(draft, state["results"]):
+                quoted = quoted_commitments(state["question"], state["results"], state["language"])
+                if quoted:
+                    return {
+                        "attempts": state["attempts"] + 1,
+                        "problems": [],
+                        "messages": [AIMessage(quoted)],
+                    }
             signed = with_signs(draft, negative_numbers(state["results"], self.expenses))
             if not problems_of(signed, known, state["results"], self.expenses):
                 return {
