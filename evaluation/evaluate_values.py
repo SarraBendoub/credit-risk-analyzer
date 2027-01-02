@@ -33,6 +33,7 @@ import yaml
 from evaluate_statements import DATA, DOCUMENTS, OCR_TEXT, STATEMENT_IDS, expected_kinds, page_texts
 from read_statement_tables import cache_path
 from simulate_scans import simulated_documents
+from tracked_run import start_run
 
 from credit_risk.config import settings
 from credit_risk.pipeline.llm_labels import LabelMapper, map_unknown_rows
@@ -102,7 +103,7 @@ def main(
         kind = f" (simulated {simulated} scans, {engine})" if simulated else ""
         print(f"\n== {split}{kind}: {len(selected)} documents")
         if tracking:
-            mlflow.start_run(run_name=f"{model} values {split}")
+            start_run(run_name=f"{model} values {split}")
             mlflow.log_params({"model": model, "split": split, "documents": len(selected)})
         for document in selected:
             if simulated:

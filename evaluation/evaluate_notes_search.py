@@ -48,6 +48,7 @@ import yaml
 from evaluate_statements import DATA, DOCUMENTS
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
+from tracked_run import start_run
 
 from credit_risk.agent.search import HYBRID, MEANING, WORDS, search_notes
 from credit_risk.config import settings
@@ -94,7 +95,7 @@ def evaluate(split: str, model: str, size: int, labels: dict, documents: dict, p
     print(f"== {split}, {model}, passages of {size} characters: {len(documents)} documents")
     tracking = start_tracing("notes-search")
     if tracking:
-        mlflow.start_run(run_name=f"{model} {size} {split}")
+        start_run(run_name=f"{model} {size} {split}")
         mlflow.log_params(
             {
                 "split": split,

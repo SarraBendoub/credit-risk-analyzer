@@ -53,6 +53,7 @@ from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from evaluate_statements import DATA  # noqa: E402
 from sqlalchemy import select  # noqa: E402
+from tracked_run import start_run  # noqa: E402
 
 from credit_risk.agent import tools  # noqa: E402
 from credit_risk.agent.graph import (  # noqa: E402
@@ -247,7 +248,7 @@ def evaluate(
     mode += f" rows {tools.ROWS}"
     tracking = start_tracing("agent-answers")
     if tracking:
-        mlflow.start_run(run_name=f"{model} {split}{mode}")
+        start_run(run_name=f"{model} {split}{mode}")
         mlflow.log_params({"split": split, "model": model, "documents": len(ids)})
         mlflow.log_params({"notes_only": notes_only, "kinds": "+".join(sorted(asked))})
         mlflow.log_params({"rows": tools.ROWS})

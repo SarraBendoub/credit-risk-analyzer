@@ -34,6 +34,7 @@ from check_simulated_scans import DOCUMENTS, amounts, digital_amounts, real_scan
 from compare_label_models import mcnemar, wilson
 from lxml import html
 from simulate_scans import DATA, simulate, simulated_path
+from tracked_run import start_run
 
 from credit_risk.config import settings
 from credit_risk.pipeline.scanned import OCR_OPTIONS, read_scanned_pages
@@ -207,7 +208,7 @@ def main(engines: list[str], chosen: str | None, reason: str) -> None:
             f"{metrics['seconds_per_page']:.1f} s/page, {metrics['pages_failed']} pages failed"
         )
         if tracking:
-            with mlflow.start_run(run_name=f"{engine} ocr"):
+            with start_run(run_name=f"{engine} ocr"):
                 mlflow.log_params(
                     {"engine": engine, "kind": "docling" if engine in OCR_OPTIONS else "vision"}
                 )
@@ -225,7 +226,7 @@ def main(engines: list[str], chosen: str | None, reason: str) -> None:
     print("\n".join(lines))
     if not tracking:
         return
-    with mlflow.start_run(run_name="ocr engine comparison"):
+    with start_run(run_name="ocr engine comparison"):
         mlflow.log_param("engines", ", ".join(engines))
         mlflow.log_text("\n".join(lines), "comparison.txt")
         if chosen:

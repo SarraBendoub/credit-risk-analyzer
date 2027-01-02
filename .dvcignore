@@ -1,0 +1,4 @@
+# Results written by the evaluation scripts, and files for a demonstration: not test data.
+data/test/label_answers
+data/test/ocr_engines
+data/demo

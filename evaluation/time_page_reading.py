@@ -21,6 +21,7 @@ import mlflow
 import torch
 import yaml
 from evaluate_statements import DATA, DOCUMENTS
+from tracked_run import start_run
 
 from credit_risk.pipeline import digital
 from credit_risk.pipeline.statements import classify_pages
@@ -51,7 +52,7 @@ def main(split: str) -> None:
     digital.read_pdf(str(first), 1, 1)  # load the models before timing
     tracking = start_tracing("page-reading")
     if tracking:
-        mlflow.start_run(run_name=f"statement pages only {split}")
+        start_run(run_name=f"statement pages only {split}")
         mlflow.log_params({"split": split, "documents": len(documents), "device": device})
     totals = {
         "pages": 0,

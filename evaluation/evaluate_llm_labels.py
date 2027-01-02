@@ -18,6 +18,7 @@ from pathlib import Path
 import mlflow
 import ollama
 import yaml
+from tracked_run import start_run
 
 from credit_risk.config import settings
 from credit_risk.pipeline.llm_labels import LabelMapper, Row
@@ -73,7 +74,7 @@ def main(split: str, models: list[str], verbose: bool) -> None:
     tracking = start_tracing("label-mapping")
     for model in models:
         if tracking:
-            mlflow.start_run(run_name=f"{model} labels {split}")
+            start_run(run_name=f"{model} labels {split}")
             mlflow.log_params({"model": model, "split": split, "rows": len(rows)})
         s, answers = measure(model, rows, verbose)
         given = s["found"] + s["wrong_field"]  # the rows the model gave a field to
