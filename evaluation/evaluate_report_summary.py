@@ -37,6 +37,7 @@ import ollama
 import yaml
 from evaluate_statements import DATA, DOCUMENTS, OCR_TEXT, STATEMENT_IDS, expected_kinds, page_texts
 from evaluate_values import TABLES
+from tracked_run import start_run
 
 from credit_risk.config import settings
 from credit_risk.pipeline.metadata import REAL, detect_metadata
@@ -136,7 +137,7 @@ def main(split: str, models: list[str], verbose: bool) -> None:
         score = Counter()
         seconds, words, alerts, ratios, naming = [], [], [], [], []
         if tracking:
-            mlflow.start_run(run_name=f"{model} summary {split}")
+            start_run(run_name=f"{model} summary {split}")
             mlflow.log_params(
                 {
                     "model": model,

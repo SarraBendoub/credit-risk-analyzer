@@ -28,6 +28,7 @@ import mlflow
 import yaml
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
+from tracked_run import start_run
 
 from credit_risk.agent import tools
 from credit_risk.agent.local import embed_question, local_agent
@@ -151,7 +152,7 @@ def main() -> None:
         for line in missed:
             print("  missed", line)
         if tracking:
-            with mlflow.start_run(run_name=f"rows {rows} {arguments.split} {kind}"):
+            with start_run(run_name=f"rows {rows} {arguments.split} {kind}"):
                 mlflow.log_params(
                     {
                         "split": arguments.split,

@@ -20,6 +20,7 @@ from itertools import combinations
 
 import mlflow
 from evaluate_llm_labels import ANSWERS
+from tracked_run import start_run
 
 from credit_risk.tracing import start_tracing
 
@@ -118,7 +119,7 @@ def main(split: str, models: list[str], chosen: str | None, reason: str) -> None
         p_values[f"p_{first}_vs_{second}".replace(":", "_").replace(".", "_")] = p
 
     if tracking:
-        with mlflow.start_run(run_name=f"model comparison {split}"):
+        with start_run(run_name=f"model comparison {split}"):
             mlflow.log_params({"split": split, "models": ", ".join(models), "chosen": chosen})
             mlflow.log_metrics(p_values)
             mlflow.log_text("\n".join(lines), "comparison.txt")
