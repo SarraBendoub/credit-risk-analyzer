@@ -5,6 +5,7 @@ use stays visible, marked apart. How the screen looks is in design.py.
 """
 
 import re
+from dataclasses import dataclass
 from decimal import Decimal
 from io import BytesIO
 
@@ -176,6 +177,72 @@ def main_figures(figures: dict[str, Decimal], language: str = ENGLISH) -> list[t
         for name in MAIN_FIGURES
         if name in figures
     ]
+
+
+@dataclass(frozen=True)
+class FailedRule:
+    """A calculation that does not match, with the figures the analyst compares."""
+
+    rule: str
+    period: str
+    amounts: str | None  # both sides and their difference, for an accounting rule
+    figures: list[tuple[str, str, int]]  # the line as printed, its amount and its page
+    pages: frozenset[int]
+
+
+def printed_labels(statements: list[dict]) -> dict[int, str]:
+    """The label of the row each value was read from, in the words of the PDF."""
+    found = {}
+    for statement in statements:
+        for row in (row for rows in statement["tables"] for row in rows):
+            label = row[0].get("added_label") or row[0]["text"].strip()
+            for cell in row:
+                if cell["value_id"] is not None and label:
+                    found[cell["value_id"]] = label
+    return found
+
+
+def failed_rules(
+    values: list[dict], statements: list[dict], language: str = ENGLISH
+) -> list[FailedRule]:
+    """The rules that fail, each once for its column, with every figure they use: the rule
+    says that something is wrong, not which figure."""
+    labels = printed_labels(statements)
+    groups: dict[tuple, list[tuple[dict, dict]]] = {}
+    for value in values:
+        for failed in value["failed_checks"]:
+            key = (failed["check"], value["period_end"], value["column_type"])
+            if "left" not in failed["detail"]:  # a check of one value, not of a column
+                key += (value["id"],)
+            groups.setdefault(key, []).append((value, failed["detail"]))
+    rules = []
+    for (check, period_end, column_type, *_), used in groups.items():
+        detail = used[0][1]
+        amounts = None
+        if "left" in detail:
+            left, right = Decimal(str(detail["left"])), Decimal(str(detail["right"]))
+            sides = {"left": left, "right": right, "gap": abs(left - right)}
+            shown = {side: amount_text(str(amount)) for side, amount in sides.items()}
+            amounts = text(language, "rules.amounts", **shown)
+        kind = "" if column_type == "real" else f" {word(language, 'column_type', column_type)}"
+        figures = [
+            (
+                labels.get(value["id"]) or word(language, "field", value["field"]),
+                amount_text(value["value"]),
+                value["page_number"],
+            )
+            for value, _ in used
+        ]
+        rules.append(
+            FailedRule(
+                word(language, "rule", check),
+                f"{day(period_end)}{kind}",
+                amounts,
+                figures,
+                frozenset(page for *_, page in figures),
+            )
+        )
+    return rules
 
 
 def points_to_look_at(

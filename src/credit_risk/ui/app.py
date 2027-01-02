@@ -26,6 +26,7 @@ from credit_risk.ui.review import (
     document_details,
     documents_in,
     draw_frames,
+    failed_rules,
     figure_table,
     group_of,
     in_words,
@@ -540,17 +541,26 @@ with verify_tab:
         st.warning(t("no_statement"))
     else:
         by_number = {page["number"]: page for page in statements}
+        rules = failed_rules(list(values.values()), statements, language)
         number = st.radio(
             t("statement_page"),
             list(by_number),
-            format_func=lambda n: t(
-                "statement_option", number=n, name=word(language, "kind", by_number[n]["statement"])
+            format_func=lambda n: (
+                t(
+                    "statement_option",
+                    number=n,
+                    name=word(language, "kind", by_number[n]["statement"]),
+                )
+                + (" ⚠" if any(n in rule.pages for rule in rules) else "")
             ),
             horizontal=True,
             label_visibility="collapsed",
             key=f"verify_page_{document_id}",
         )
         page = by_number[number]
+        on_page = [rule for rule in rules if number in rule.pages]
+        if on_page:
+            st.html(design.rules_html(on_page, language))
         explained, correct, accept = st.columns([5, 2, 3], vertical_alignment="center")
         editing = bool(page["tables"]) and correct.toggle(
             t("edit.toggle"), key=f"edit_{document_id}_{number}"

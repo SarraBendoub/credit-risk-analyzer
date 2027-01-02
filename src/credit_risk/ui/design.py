@@ -15,7 +15,7 @@ from statistics import median
 
 from PIL import Image, ImageChops, ImageDraw
 
-from credit_risk.ui.review import cell_state, shown_text
+from credit_risk.ui.review import FailedRule, cell_state, shown_text
 from credit_risk.ui.texts import text, word
 
 NAVY = "#041d5d"
@@ -57,6 +57,14 @@ CSS = f"""<style>
 .cr-points {{ color: #a8231b; display: flex; flex-wrap: wrap; gap: 2px 26px; }}
 .cr-points.cr-better {{ color: #1b6b3a; }}
 .cr-points b {{ font-family: {FIGURES}; }}
+.cr-rules {{ border: 1px solid #b9c3da; background: #fff; padding: 12px 18px; margin: 4px 0 12px; }}
+.cr-rules-title {{ font-family: {FIGURES}; font-size: 1.1rem; }}
+.cr-rules p {{ margin: 2px 0 6px; }}
+.cr-rules ul {{ margin: 0; padding-left: 20px; }}
+.cr-rules li {{ margin: 8px 0; }}
+.cr-rules summary {{ cursor: pointer; }}
+.cr-rules td {{ padding: 2px 18px 2px 0; }}
+.cr-rules td:nth-child(2) {{ text-align: right; white-space: nowrap; }}
 .cr-note {{ color: #4d5877; font-size: 14px; }}
 .cr-verify {{ display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); gap: 32px;
   align-items: start; }}
@@ -166,6 +174,30 @@ def points_html(points: list[tuple[str, bool]], language: str) -> str:
             title = f"<b>{sign} {escape(text(language, key))}</b>"
             groups.append(f'<div class="cr-points{kind}">{title}{listed}</div>')
     return "".join(groups)
+
+
+def rules_html(rules: list[FailedRule], language: str) -> str:
+    """The calculations of a page that do not match, above its table. No red: the figures can
+    be right, when the PDF itself holds the difference."""
+    items = []
+    for rule in rules:
+        figures = "".join(
+            f"<tr><td>{escape(label)}</td><td>{escape(amount)}</td>"
+            f"<td>{escape(text(language, 'rules.page', number=page))}</td></tr>"
+            for label, amount, page in rule.figures
+        )
+        amounts = f"<p>{escape(rule.amounts)}</p>" if rule.amounts else ""
+        items.append(
+            f"<li><b>{escape(rule.rule)}</b> ({escape(rule.period)}){amounts}"
+            f"<details><summary>{escape(text(language, 'rules.figures'))}</summary>"
+            f"<table>{figures}</table></details></li>"
+        )
+    title = escape(text(language, "rules.title", count=len(rules)))
+    explained = escape(text(language, "rules.explained"))
+    return (
+        f'<div class="cr-rules"><b class="cr-rules-title">{title}</b><p>{explained}</p>'
+        f"<ul>{''.join(items)}</ul></div>"
+    )
 
 
 # --- The statement table next to its page -----------------------------------------------

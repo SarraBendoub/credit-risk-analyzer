@@ -225,6 +225,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "monitoring.failures.detail": "{part} of {whole} documents",
         "monitoring.per_page": "Time per page",
         "monitoring.per_page.detail": "median of {whole} documents",
+        "rules.title": "Calculations of this page to compare with the PDF: {count}",
+        "rules.explained": "A figure may be misread or on the wrong line, or the PDF itself may "
+        "hold the difference. If the figures are those of the PDF, you can accept them.",
+        "rules.amounts": "{left} ≠ {right} (difference: {gap})",
+        "rules.figures": "Figures used",
+        "rules.page": "p. {number}",
         "monitoring.checks": "Failed checks",
         "monitoring.checks.detail": "{part} of {whole} accounting checks",
         "monitoring.corrections": "Corrected figures",
@@ -589,6 +595,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "monitoring.failures.detail": "{part} documents sur {whole}",
         "monitoring.per_page": "Temps par page",
         "monitoring.per_page.detail": "médiane de {whole} documents",
+        "rules.title": "Calculs de cette page à comparer avec le PDF : {count}",
+        "rules.explained": "Un chiffre peut être mal lu ou sur la mauvaise ligne, ou l'écart peut "
+        "venir du PDF lui-même. Si les chiffres sont ceux du PDF, vous pouvez les accepter.",
+        "rules.amounts": "{left} ≠ {right} (écart : {gap})",
+        "rules.figures": "Chiffres utilisés",
+        "rules.page": "p. {number}",
         "monitoring.checks": "Contrôles en échec",
         "monitoring.checks.detail": "{part} contrôles comptables sur {whole}",
         "monitoring.corrections": "Chiffres corrigés",
@@ -791,6 +803,46 @@ WORDS: dict[str, dict[str, str]] = {
             "notes searched by their words only (embedding model unavailable)"
         ),
         # Required fields
+        "rule.balance_sheet_balances": "Total assets = total equity and liabilities",
+        "rule.assets_add_up": "Total assets = non-current assets + current assets",
+        "rule.fixed_assets_add_up": (
+            "Total fixed assets = intangible + tangible + financial assets (net)"
+        ),
+        "rule.current_assets_add_up": "Total current assets = the sum of its lines (net)",
+        "rule.liabilities_add_up": "Total liabilities = non-current + current liabilities",
+        "rule.equity_and_liabilities_add_up": (
+            "Total equity and liabilities = equity + minority interests + liabilities"
+        ),
+        "rule.equity_includes_net_income": (
+            "Total equity = equity before net income + net income of the year"
+        ),
+        "rule.operating_profit_adds_up": "Operating profit = operating income - operating expenses",
+        "rule.gross_margin_adds_up": "Gross margin = revenue - cost of sales",
+        "rule.operating_profit_by_function_adds_up": (
+            "Operating profit = gross margin + other income - other operating costs"
+        ),
+        "rule.profit_after_tax_adds_up": (
+            "Profit after tax = profit before tax - taxes and contributions"
+        ),
+        "rule.net_income_adds_up": (
+            "Net income = profit after tax + extraordinary items - share of the minority interests"
+        ),
+        "rule.integrated_result_adds_up": (
+            "Result of the integrated companies = profit before tax - taxes and contributions"
+        ),
+        "rule.group_net_income_adds_up": (
+            "Net income of the group = integrated result + share of the associates - "
+            "minority interests"
+        ),
+        "rule.net_income_matches_balance_sheet": (
+            "Net income is the same in the income statement and in the balance sheet"
+        ),
+        "rule.cash_change_adds_up": "Change in cash = the sum of the cash flows",
+        "rule.cash_change_matches_balances": (
+            "Change in cash = cash at the end - cash at the beginning"
+        ),
+        "rule.number_in_source_text": "The amount is printed in the text of its page",
+        "rule.unit_plausible": "Total assets have a plausible size in the unit of the document",
         "field.total_assets": "Total assets",
         "field.total_equity_and_liabilities": "Total equity and liabilities",
         "field.total_equity": "Total equity",
@@ -932,6 +984,52 @@ WORDS: dict[str, dict[str, str]] = {
         "warning.column_dates_repeated": "une date de colonne est répétée",
         "warning.notes_not_embedded": (
             "notes cherchées par leurs mots seulement (modèle d'embeddings indisponible)"
+        ),
+        "rule.balance_sheet_balances": "Total des actifs = total des capitaux propres et passifs",
+        "rule.assets_add_up": "Total des actifs = actifs non courants + actifs courants",
+        "rule.fixed_assets_add_up": (
+            "Total des actifs immobilisés = incorporels + corporels + financiers (nets)"
+        ),
+        "rule.current_assets_add_up": "Total des actifs courants = somme de ses lignes (nettes)",
+        "rule.liabilities_add_up": "Total des passifs = passifs non courants + passifs courants",
+        "rule.equity_and_liabilities_add_up": (
+            "Total des capitaux propres et passifs = capitaux propres + intérêts "
+            "minoritaires + passifs"
+        ),
+        "rule.equity_includes_net_income": (
+            "Total des capitaux propres = capitaux propres avant résultat + résultat de l'exercice"
+        ),
+        "rule.operating_profit_adds_up": (
+            "Résultat d'exploitation = produits - charges d'exploitation"
+        ),
+        "rule.gross_margin_adds_up": "Marge brute = revenus - coût des ventes",
+        "rule.operating_profit_by_function_adds_up": (
+            "Résultat d'exploitation = marge brute + autres produits - autres charges "
+            "d'exploitation"
+        ),
+        "rule.profit_after_tax_adds_up": (
+            "Résultat après impôt = résultat avant impôt - impôts et contributions"
+        ),
+        "rule.net_income_adds_up": (
+            "Résultat net = résultat après impôt + éléments extraordinaires - part des minoritaires"
+        ),
+        "rule.integrated_result_adds_up": (
+            "Résultat des sociétés intégrées = résultat avant impôt - impôts et contributions"
+        ),
+        "rule.group_net_income_adds_up": (
+            "Résultat net du groupe = résultat des sociétés intégrées + part des sociétés "
+            "associées - part des minoritaires"
+        ),
+        "rule.net_income_matches_balance_sheet": (
+            "Le résultat net est le même dans l'état de résultat et dans le bilan"
+        ),
+        "rule.cash_change_adds_up": "Variation de trésorerie = somme des flux de trésorerie",
+        "rule.cash_change_matches_balances": (
+            "Variation de trésorerie = trésorerie de fin - trésorerie de début"
+        ),
+        "rule.number_in_source_text": "Le montant est imprimé dans le texte de sa page",
+        "rule.unit_plausible": (
+            "Le total des actifs a une taille plausible dans l'unité du document"
         ),
         "field.total_assets": "Total des actifs",
         "field.total_equity_and_liabilities": "Total des capitaux propres et passifs",

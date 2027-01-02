@@ -11,15 +11,18 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+from sqlalchemy import update
 from streamlit.testing.v1 import AppTest
 
 from credit_risk.agent.graph import Answer
 from credit_risk.api import main
 from credit_risk.api.main import app
 from credit_risk.config import settings
-from credit_risk.db.models import Company, Document, ExtractedValue, Page
+from credit_risk.db.models import CheckResult, Company, Document, ExtractedValue, Page
 from credit_risk.db.session import SessionLocal
+from credit_risk.pipeline.checks import NUMBER_IN_SOURCE, UNIT_PLAUSIBLE
 from credit_risk.report.summary import SummaryWriter
+from credit_risk.statement_types import get_statement_type
 from credit_risk.ui import client as api_client
 from credit_risk.ui.background import workshop
 from credit_risk.ui.client import ApiClient, ApiError
@@ -41,6 +44,7 @@ from credit_risk.ui.review import (
     document_details,
     documents_in,
     draw_frames,
+    failed_rules,
     figure_table,
     group_of,
     in_words,
@@ -198,7 +202,7 @@ def html_of(tab) -> str:
 def test_the_statement_table_is_shown_next_to_its_page(screen, reviewed_document):
     assert not screen.exception
     page = screen.radio(key=f"verify_page_{reviewed_document}")
-    assert page.options == ["Page 2 · Balance sheet - equity and liabilities"]
+    assert page.options == ["Page 2 · Balance sheet - equity and liabilities ⚠"]
     html = html_of(screen.tabs[1])
     assert html.count("<tr ") == 7  # every row of the table, the one not read included
     assert "data:image/jpeg;base64," in html  # the page itself
@@ -849,3 +853,47 @@ def test_the_company_tab_shows_its_years_and_opens_another_document(reviewed_doc
     company_tab.button(key=f"open_{other_id}").click().run()
     assert not screen.exception
     assert screen.session_state["document_id"] == other_id  # from the list of scans
+
+
+def test_a_rule_that_fails_is_shown_with_its_figures(screen):
+    # The balance sheet of the document does not balance: one amount was misread.
+    html = html_of(screen.tabs[1])
+    assert "Calculations of this page to compare with the PDF: 1" in html
+    assert "Total assets = total equity and liabilities" in html
+    assert "874 050 799 ≠ 874 050 701 (difference: 98)" in html
+
+
+def test_a_page_whose_rules_pass_has_no_message(reviewed_document, screen):
+    with SessionLocal() as session:
+        session.execute(
+            update(CheckResult)
+            .where(CheckResult.document_id == reviewed_document)
+            .values(passed=True)
+        )
+        session.commit()
+    screen.run()
+    assert "cr-rules" not in html_of(screen.tabs[1])
+    assert "⚠" not in screen.radio(key=f"verify_page_{reviewed_document}").options[0]
+
+
+def test_a_failed_rule_uses_the_words_of_the_pdf_and_every_page_it_reads():
+    failed = {"check": "net_income_matches_balance_sheet", "detail": {"left": 100.0, "right": 90.0}}
+    common = {"period_end": "2024-12-31", "column_type": "real", "failed_checks": [failed]}
+    values = [
+        common | {"id": 1, "field": "equity_net_income", "value": "90.000", "page_number": 3},
+        common | {"id": 2, "field": "net_income", "value": "100.000", "page_number": 4},
+    ]
+    statements = [{"tables": [[[cell("Résultat net de l'exercice"), cell("90", value_id=1)]]]}]
+    [rule] = failed_rules(values, statements, FRENCH)
+    assert (rule.amounts, rule.period, rule.pages) == (
+        "100 ≠ 90 (écart : 10)",
+        "31/12/2024",
+        {3, 4},
+    )
+    assert rule.figures == [("Résultat net de l'exercice", "90", 3), ("Résultat net", "100", 4)]
+
+
+def test_every_rule_has_its_sentence_in_both_languages():
+    rules = {check.id for check in get_statement_type("non_financial").checks}
+    for rule in rules | {NUMBER_IN_SOURCE, UNIT_PLAUSIBLE}:
+        assert all(f"rule.{rule}" in WORDS[language] for language in (ENGLISH, FRENCH))
