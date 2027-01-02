@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
@@ -257,3 +259,16 @@ def test_a_year_outside_the_document_is_still_said_absent(ask):
         "Quel était le total du bilan en 2010 ?",
     )
     assert (answer.text, answer.checked) == (denial, True)
+
+
+def test_the_lines_of_the_document_answer_when_the_llm_insists_on_nothing(ask, monkeypatch):
+    text = (
+        "Engagements donnés\nHypothèque 796 443 346 [engagement donné]\n"
+        "Engagements reçus\nCaution client 250 000 [engagement reçu]"
+    )
+    found = json.dumps([{"page": 38, "heading": "NOTE 29", "text": text}])
+    monkeypatch.setattr(DocumentAgent, "search_topics", lambda *_: found)
+    llm = ScriptedLLM(AIMessage("Néant."), *[AIMessage("Néant (page 38), aucune garantie.")] * 3)
+    answer = ask(llm, "Quelles garanties la société a-t-elle reçues ?", notes_only=True)
+    assert answer.checked and answer.pages == [38]
+    assert "Caution client 250 000" in answer.text and "796 443 346" not in answer.text

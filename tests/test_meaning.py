@@ -6,6 +6,7 @@ from credit_risk.agent.meaning import (
     denial_problems,
     meaning_problems,
     nothing_problems,
+    quoted_commitments,
     with_sides,
     with_state_debts,
     with_wide_overdrafts,
@@ -136,3 +137,28 @@ def test_nothing_alone_is_refused_when_the_note_gives_commitments():
     # The note itself says "Néant" of something: the answer can be right.
     assert nothing_problems(answer, found_note(COMMITMENTS)) == []
     assert nothing_problems("Hypothèques : 796 443 346 (page 38)", found_note(MORTGAGES)) == []
+
+
+def test_nothing_is_refused_when_no_passage_says_it():
+    # Somocer: the guarantees received are on a page the search did not give.
+    found = found_note("Engagements hors bilan avec les parties liées\nTotal 6 726 040")
+    [problem] = nothing_problems("Néant (page 29).", found)
+    assert "Aucun passage" in problem
+
+
+def test_the_commitments_received_are_shown_after_many_given_ones():
+    given = "\n".join(f"Hypothèque {n} 1 000 00{n}" for n in range(9))
+    text = f"Engagements donnés\n{given}\nEngagements reçus\nCaution client 250 000"
+    [problem] = nothing_problems("Néant (page 38).", found_note(text))
+    assert "250 000" in problem
+
+
+def test_the_commitments_asked_about_are_copied_by_code():
+    found = found_note(MORTGAGES)
+    received = quoted_commitments("Quelles garanties a-t-elle reçues ?", found)
+    assert received.splitlines()[2:] == ["- *Cautionnements 9 530 000 – engagement reçu (page 38)"]
+    given = quoted_commitments("What guarantees did the company give?", found, "en")
+    assert "796 443 346" in given and "9 530 000" not in given
+    both = quoted_commitments("Quelles sont les garanties ?", found)
+    assert "796 443 346" in both and "9 530 000" in both
+    assert quoted_commitments("Quelles garanties ?", found_note("Rien ici")) is None

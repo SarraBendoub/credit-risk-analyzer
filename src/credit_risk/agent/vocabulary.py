@@ -73,7 +73,8 @@ TOPICS = [
         "engagements hors bilan, garanties données, hypothèques, nantissements, cautions",
         remark="Un engagement donné est accordé par la société ; un engagement reçu lui est "
         "accordé par d'autres : ne les mélange pas. « Néant » veut dire aucun. Les effets "
-        "escomptés ne sont pas une garantie. Nomme les banques qui ont reçu les garanties.",
+        "escomptés ne sont pas une garantie. Nomme qui a reçu les garanties "
+        "données, et qui a donné les garanties reçues.",
         headings=r"engagements?\b|hors bilan",
     ),
     Topic(
