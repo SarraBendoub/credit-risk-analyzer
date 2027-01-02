@@ -6,6 +6,10 @@ Credit analysts retype the figures of financial statements by hand, from PDFs th
 
 Everything runs on one machine, **with a local LLM: no document leaves the bank**.
 
+![From the upload of a PDF to the report](docs/demo/demo.gif)
+
+[Watch the demonstration](docs/demo/demo.mp4) (1 min 44, captions in English)
+
 ![The ratios of a company, each made of the lines cut out of the PDF](docs/images/ratios.png)
 
 ## How it works
@@ -59,7 +63,7 @@ The faults found on the ten new documents were then repaired (99% right on those
 
 ![A statement next to its table: pointing at a row highlights its amounts on the page](docs/images/verify.png)
 
-Project documents: [scope](docs/scope.md) · [architecture](docs/architecture.md) · [decisions](docs/decisions/) · [evaluation](docs/evaluation.md) · [data audit](docs/data-audit.md)
+Project documents: [scope](docs/scope.md) · [architecture](docs/architecture.md) · [decisions](docs/decisions/) · [evaluation](docs/evaluation.md) · [data audit](docs/data-audit.md) · [lessons learned](docs/lessons-learned.md)
 
 ## Start the application
 
